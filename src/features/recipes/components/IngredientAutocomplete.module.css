@@ -1,0 +1,72 @@
+.picker {
+  position: relative;
+}
+
+.input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 0.85rem;
+  color: var(--text);
+  outline: none;
+}
+
+.input:focus {
+  border-color: var(--coral);
+}
+
+.dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 12px 28px rgba(31, 26, 23, 0.14);
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.catHeader {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 6px 8px 3px;
+}
+
+.option {
+  width: 100%;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+
+.option:hover,
+.option:focus {
+  background: var(--bg);
+  outline: none;
+}
+
+.optionImg {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f5efe9;
+  flex-shrink: 0;
+}

@@ -1,0 +1,35 @@
+.wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 12px;
+}
+
+.bar {
+  width: 3px;
+  border-radius: 2px;
+  background: #dcd4cc;
+}
+
+.b1 {
+  height: 5px;
+}
+
+.b2 {
+  height: 8px;
+}
+
+.b3 {
+  height: 12px;
+}
+
+.on {
+  background: var(--text);
+}

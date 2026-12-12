@@ -1,0 +1,45 @@
+.pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.pill:hover {
+  border-color: #d6ccc1;
+}
+
+.active {
+  background: var(--text);
+  color: #ffffff;
+  border-color: var(--text);
+}
+
+.coralActive {
+  background: var(--coral);
+  color: #ffffff;
+  border-color: var(--coral);
+}
+
+.iconOnly {
+  padding: 6px 11px;
+}
+
+.iconOnly svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hasAccent {
+  border-color: var(--coral);
+  color: var(--coral);
+}
