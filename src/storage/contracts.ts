@@ -2,7 +2,12 @@ import type { PopoteDataPack } from "../domain/models/dataPack";
 import type { Household } from "../domain/models/household";
 import type { RawIngredient } from "../domain/models/ingredient";
 import type { Recipe } from "../domain/models/recipe";
-import type { AddStockInput, StockItem, UpdateStockInput } from "../domain/models/stock";
+import type {
+  AddStockInput,
+  StockItem,
+  StorageZone,
+  UpdateStockInput,
+} from "../domain/models/stock";
 
 export interface HouseholdRepository {
   ensureDefaultHousehold(): Promise<Household>;
@@ -42,6 +47,19 @@ export interface StockRepository {
   upsertStockItems(items: StockItem[]): Promise<void>;
 }
 
+export interface ZoneRepository {
+  ensureDefaultZones(householdId: string): Promise<StorageZone[]>;
+  listZones(householdId: string): Promise<StorageZone[]>;
+  createZone(householdId: string, label: string): Promise<StorageZone>;
+  renameZone(householdId: string, zoneId: string, label: string): Promise<StorageZone | null>;
+  reorderZones(householdId: string, orderedZoneIds: string[]): Promise<StorageZone[]>;
+  deleteZone(
+    householdId: string,
+    zoneId: string,
+    reassignToZoneId?: string
+  ): Promise<void>;
+}
+
 export interface AppMetaRepository {
   getFlag(key: string): Promise<boolean>;
   setFlag(key: string, value: boolean): Promise<void>;
@@ -52,6 +70,7 @@ export interface StorageAdapter {
   recipes: RecipeRepository;
   interactions: RecipeInteractionRepository;
   stock: StockRepository;
+  zones: ZoneRepository;
   meta: AppMetaRepository;
   close?: () => void;
 }

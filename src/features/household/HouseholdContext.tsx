@@ -15,6 +15,7 @@ import type {
   AddStockInput,
   RecipeDeductionResult,
   StockItem,
+  StorageZone,
   UpdateStockInput,
 } from "../../domain/models/stock";
 import { buildIngredientCatalog } from "../../domain/services/ingredientCategorizer";
@@ -30,6 +31,7 @@ interface HouseholdContextValue {
   ingredientCatalog: Map<string, CatalogIngredient>;
   favoriteIds: Set<string>;
   stockItems: StockItem[];
+  zones: StorageZone[];
   isLoading: boolean;
   error: string | null;
   toggleFavorite: (recipeId: string) => Promise<void>;
@@ -44,6 +46,10 @@ interface HouseholdContextValue {
     constituents: RecipeConstituent[],
     covers: number
   ) => Promise<RecipeDeductionResult>;
+  createZone: (label: string) => Promise<StorageZone>;
+  renameZone: (zoneId: string, label: string) => Promise<void>;
+  reorderZones: (orderedZoneIds: string[]) => Promise<void>;
+  deleteZone: (zoneId: string, reassignToZoneId?: string) => Promise<void>;
 }
 
 const HouseholdContext = createContext<HouseholdContextValue | null>(null);
@@ -55,21 +61,25 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [ingredients, setIngredients] = useState<RawIngredient[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
+  const [zones, setZones] = useState<StorageZone[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadHouseholdData = useCallback(
     async (householdId: string) => {
-      const [loadedRecipes, loadedIngredients, loadedFavs, loadedStock] = await Promise.all([
-        storage.recipes.listRecipes(householdId),
-        storage.recipes.listIngredients(householdId),
-        storage.interactions.listFavoriteIds(householdId),
-        storage.stock.listStock(householdId),
-      ]);
+      const [loadedRecipes, loadedIngredients, loadedFavs, loadedStock, loadedZones] =
+        await Promise.all([
+          storage.recipes.listRecipes(householdId),
+          storage.recipes.listIngredients(householdId),
+          storage.interactions.listFavoriteIds(householdId),
+          storage.stock.listStock(householdId),
+          storage.zones.ensureDefaultZones(householdId),
+        ]);
       setRecipes(loadedRecipes);
       setIngredients(loadedIngredients);
       setFavoriteIds(loadedFavs);
       setStockItems(loadedStock);
+      setZones(loadedZones);
     },
     [storage]
   );
@@ -199,6 +209,44 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     [storage, activeHousehold.id, stockItems, reloadStock]
   );
 
+  const createZone = useCallback(
+    async (label: string) => {
+      const created = await storage.zones.createZone(activeHousehold.id, label);
+      setZones(await storage.zones.listZones(activeHousehold.id));
+      return created;
+    },
+    [storage, activeHousehold.id]
+  );
+
+  const renameZone = useCallback(
+    async (zoneId: string, label: string) => {
+      await storage.zones.renameZone(activeHousehold.id, zoneId, label);
+      setZones(await storage.zones.listZones(activeHousehold.id));
+    },
+    [storage, activeHousehold.id]
+  );
+
+  const reorderZones = useCallback(
+    async (orderedZoneIds: string[]) => {
+      const next = await storage.zones.reorderZones(activeHousehold.id, orderedZoneIds);
+      setZones(next);
+    },
+    [storage, activeHousehold.id]
+  );
+
+  const deleteZone = useCallback(
+    async (zoneId: string, reassignToZoneId?: string) => {
+      await storage.zones.deleteZone(activeHousehold.id, zoneId, reassignToZoneId);
+      const [nextZones, nextStock] = await Promise.all([
+        storage.zones.listZones(activeHousehold.id),
+        storage.stock.listStock(activeHousehold.id),
+      ]);
+      setZones(nextZones);
+      setStockItems(nextStock);
+    },
+    [storage, activeHousehold.id]
+  );
+
   const value: HouseholdContextValue = useMemo(
     () => ({
       activeHousehold,
@@ -207,6 +255,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ingredientCatalog,
       favoriteIds,
       stockItems,
+      zones,
       isLoading,
       error,
       toggleFavorite,
@@ -218,6 +267,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       removeStockItem,
       removeExpiredStock,
       deductRecipeFromStock,
+      createZone,
+      renameZone,
+      reorderZones,
+      deleteZone,
     }),
     [
       activeHousehold,
@@ -226,6 +279,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ingredientCatalog,
       favoriteIds,
       stockItems,
+      zones,
       isLoading,
       error,
       toggleFavorite,
@@ -237,6 +291,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       removeStockItem,
       removeExpiredStock,
       deductRecipeFromStock,
+      createZone,
+      renameZone,
+      reorderZones,
+      deleteZone,
     ]
   );
 

@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { Household } from "../../../domain/models/household";
 import type { RawIngredient } from "../../../domain/models/ingredient";
 import type { Recipe } from "../../../domain/models/recipe";
-import type { StockItem } from "../../../domain/models/stock";
+import type { StockItem, StorageZone } from "../../../domain/models/stock";
 
 export interface StoredRecipeRecord {
   householdId: string;
@@ -77,6 +77,13 @@ export interface PopoteDBSchema extends DBSchema {
       by_household: string;
     };
   };
+  household_zones: {
+    key: [string, string];
+    value: StorageZone;
+    indexes: {
+      by_household: string;
+    };
+  };
   app_meta: {
     key: string;
     value: AppMetaRecord;
@@ -86,7 +93,7 @@ export interface PopoteDBSchema extends DBSchema {
 export type PopoteDatabase = IDBPDatabase<PopoteDBSchema>;
 
 export async function openPopoteDb(dbName = "popote_db"): Promise<PopoteDatabase> {
-  return openDB<PopoteDBSchema>(dbName, 2, {
+  return openDB<PopoteDBSchema>(dbName, 3, {
     upgrade(db) {
       if (!db.objectStoreNames.contains("households")) {
         db.createObjectStore("households", { keyPath: "id" });
@@ -126,6 +133,13 @@ export async function openPopoteDb(dbName = "popote_db"): Promise<PopoteDatabase
           keyPath: ["householdId", "uid"],
         });
         stockStore.createIndex("by_household", "householdId");
+      }
+
+      if (!db.objectStoreNames.contains("household_zones")) {
+        const zoneStore = db.createObjectStore("household_zones", {
+          keyPath: ["householdId", "id"],
+        });
+        zoneStore.createIndex("by_household", "householdId");
       }
 
       if (!db.objectStoreNames.contains("app_meta")) {

@@ -1,8 +1,13 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
-import { STOCK_UNITS, STOCK_ZONES, type AddStockInput, type StockZone } from "../../../domain/models/stock";
+import {
+  STOCK_UNITS,
+  type AddStockInput,
+  type StockZone,
+  type StorageZone,
+} from "../../../domain/models/stock";
 import { offsetIsoDate } from "../../../domain/services/stockService";
 import { normalizeText } from "../../../domain/services/textNormalizer";
 import styles from "./StockAddSheet.module.css";
@@ -11,6 +16,7 @@ interface StockAddSheetProps {
   open: boolean;
   onClose: () => void;
   ingredientCatalog: Map<string, CatalogIngredient>;
+  zones: StorageZone[];
   defaultZone?: StockZone;
   onAdd: (input: AddStockInput) => Promise<void>;
 }
@@ -26,17 +32,25 @@ export function StockAddSheet({
   open,
   onClose,
   ingredientCatalog,
-  defaultZone = "frigo",
+  zones,
+  defaultZone,
   onAdd,
 }: StockAddSheetProps) {
+  const fallbackZone = defaultZone || zones[0]?.id || "frigo";
   const [name, setName] = useState("");
   const [selectedIngredient, setSelectedIngredient] = useState<CatalogIngredient | null>(null);
   const [qty, setQty] = useState("1");
   const [unit, setUnit] = useState("pièce");
-  const [zone, setZone] = useState<StockZone>(defaultZone);
+  const [zone, setZone] = useState<StockZone>(fallbackZone);
   const [expiresAt, setExpiresAt] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setZone(defaultZone || zones[0]?.id || "frigo");
+    }
+  }, [open, defaultZone, zones]);
 
   const suggestions = useMemo(() => {
     const q = normalizeText(name).trim();
@@ -63,7 +77,7 @@ export function StockAddSheet({
     setSelectedIngredient(null);
     setQty("1");
     setUnit("pièce");
-    setZone(defaultZone);
+    setZone(fallbackZone);
     setExpiresAt("");
     setError(null);
   };
@@ -216,12 +230,12 @@ export function StockAddSheet({
         <div className={styles.field}>
           <span className={styles.label}>Zone de rangement</span>
           <div className={styles.pillRow}>
-            {STOCK_ZONES.map((z) => (
+            {zones.map((z) => (
               <button
-                key={z.value}
+                key={z.id}
                 type="button"
-                className={`${styles.choicePill} ${zone === z.value ? styles.choicePillActive : ""}`}
-                onClick={() => setZone(z.value)}
+                className={`${styles.choicePill} ${zone === z.id ? styles.choicePillActive : ""}`}
+                onClick={() => setZone(z.id)}
               >
                 {z.label}
               </button>
