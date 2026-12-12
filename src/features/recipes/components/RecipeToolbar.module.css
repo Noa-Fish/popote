@@ -47,14 +47,3 @@
   font-size: 0.72rem;
   font-weight: 700;
 }
-
-.sortSelect {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 6px 12px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-}
