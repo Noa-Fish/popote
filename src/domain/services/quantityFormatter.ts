@@ -9,7 +9,7 @@ export function formatDuration(minutes?: number | null): string {
 }
 
 export function formatRating(rating?: number | null): string {
-  if (rating == null) return "—";
+  if (rating == null || rating < 0) return "—";
   return String(rating).replace(".", ",");
 }
 

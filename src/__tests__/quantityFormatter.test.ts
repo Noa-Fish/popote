@@ -107,6 +107,7 @@ describe("quantityFormatter", () => {
     expect(formatDuration(75)).toBe("1 h 15 min");
 
     expect(formatRating(null)).toBe("—");
+    expect(formatRating(-5)).toBe("—");
     expect(formatRating(4.6)).toBe("4,6");
 
     expect(formatLikes(0)).toBe("0");
