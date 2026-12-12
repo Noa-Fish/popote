@@ -1,10 +1,16 @@
 import { SmartImage } from "../../../components/ui/SmartImage";
-import { STOCK_ZONES, type StockItem, type StockZone, type UpdateStockInput } from "../../../domain/models/stock";
+import type {
+  StockItem,
+  StockZone,
+  StorageZone,
+  UpdateStockInput,
+} from "../../../domain/models/stock";
 import { getExpiryInfo } from "../../../domain/services/stockService";
 import styles from "./StockItemRow.module.css";
 
 interface StockItemRowProps {
   item: StockItem;
+  zones: StorageZone[];
   onUpdate: (uid: string, patch: UpdateStockInput) => Promise<void>;
   onRemove: (uid: string) => Promise<void>;
 }
@@ -17,7 +23,7 @@ function getStepDelta(unit: string): number {
   return 1;
 }
 
-export function StockItemRow({ item, onUpdate, onRemove }: StockItemRowProps) {
+export function StockItemRow({ item, zones, onUpdate, onRemove }: StockItemRowProps) {
   const expiry = getExpiryInfo(item.expiresAt);
   const step = getStepDelta(item.unit);
 
@@ -49,8 +55,8 @@ export function StockItemRow({ item, onUpdate, onRemove }: StockItemRowProps) {
                 void onUpdate(item.uid, { zone: e.target.value as StockZone })
               }
             >
-              {STOCK_ZONES.map((z) => (
-                <option key={z.value} value={z.value}>
+              {zones.map((z) => (
+                <option key={z.id} value={z.id}>
                   {z.label}
                 </option>
               ))}
