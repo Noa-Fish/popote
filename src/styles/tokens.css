@@ -1,0 +1,19 @@
+:root {
+  --bg: #faf2ea;
+  --brand-cream: #fcf4e1;
+  --surface: #ffffff;
+  --surface-subtle: #fcfaf7;
+  --text: #1f1a17;
+  --muted: #6e655f;
+  --coral: #f05a3e;
+  --terracotta: #d95330;
+  --blue: #1664ff;
+  --gold: #f5b423;
+  --border: #e9e2da;
+  --shadow: 0 6px 20px rgba(45, 25, 10, 0.06);
+  --radius-card: 22px;
+
+  --font-display: "Bricolage Grotesque", "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display-weight: 700;
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
