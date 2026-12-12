@@ -12,6 +12,7 @@ import {
   formatRating,
   formatUtensils,
 } from "../../../domain/services/quantityFormatter";
+import { findMatchingStockItem } from "../../../domain/services/stockService";
 import { useStorage } from "../../../storage/StorageContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { HeroMediaStage, type HeroMediaStageHandle } from "../components/HeroMediaStage";
@@ -35,7 +36,15 @@ export function RecipeDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const storage = useStorage();
-  const { activeHousehold, recipes, favoriteIds, isLoading, toggleFavorite } = useHousehold();
+  const {
+    activeHousehold,
+    recipes,
+    favoriteIds,
+    stockItems,
+    isLoading,
+    toggleFavorite,
+    deductRecipeFromStock,
+  } = useHousehold();
   const { supported: wakeLockSupported, enabled: wakeEnabled, setWakeLockEnabled } = useWakeLock();
 
   const decodedSlug = slug ? decodeURIComponent(slug) : "";
@@ -45,6 +54,7 @@ export function RecipeDetailPage() {
   const [playingVideo, setPlayingVideo] = useState(false);
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
   const [note, setNote] = useState("");
+  const [deductionMsg, setDeductionMsg] = useState<string | null>(null);
   const noteSaveTimerRef = useRef<number | null>(null);
   const heroStageRef = useRef<HeroMediaStageHandle | null>(null);
 
@@ -270,22 +280,53 @@ export function RecipeDetailPage() {
           </div>
 
           <ul className={styles.ingredientsGrid}>
-            {(recipe.constituents || []).map((c, idx) => (
-              <li key={`${c.id || c.name}-${idx}`} className={styles.ingredientTile}>
-                <div className={styles.ingredientThumbWrap}>
-                  <SmartImage
-                    src={c.imageUrl}
-                    fallbackSrc={c.remoteImageUrl}
-                    alt=""
-                    className={styles.ingredientThumb}
-                  />
-                  {c.isOptional ? <span className={styles.optPill}>facultatif</span> : null}
-                </div>
-                <div className={styles.ingredientQty}>{formatIngredientQty(c, covers)}</div>
-                <div className={styles.ingredientName}>{c.name}</div>
-              </li>
-            ))}
+            {(recipe.constituents || []).map((c, idx) => {
+              const inStock = Boolean(findMatchingStockItem(stockItems, c));
+              return (
+                <li key={`${c.id || c.name}-${idx}`} className={styles.ingredientTile}>
+                  <div className={styles.ingredientThumbWrap}>
+                    <SmartImage
+                      src={c.imageUrl}
+                      fallbackSrc={c.remoteImageUrl}
+                      alt=""
+                      className={styles.ingredientThumb}
+                    />
+                    {c.isOptional ? <span className={styles.optPill}>facultatif</span> : null}
+                    {inStock ? <span className={styles.inStockPill}>En stock</span> : null}
+                  </div>
+                  <div className={styles.ingredientQty}>{formatIngredientQty(c, covers)}</div>
+                  <div className={styles.ingredientName}>{c.name}</div>
+                </li>
+              );
+            })}
           </ul>
+
+          <div className={styles.stockActionRow}>
+            <button
+              type="button"
+              className={styles.deductBtn}
+              disabled={
+                !(recipe.constituents || []).some((c) =>
+                  Boolean(findMatchingStockItem(stockItems, c))
+                )
+              }
+              onClick={() => {
+                void deductRecipeFromStock(recipe.constituents || [], covers).then((res) => {
+                  const count = res.deductedNames.length;
+                  setDeductionMsg(
+                    count > 0
+                      ? `${count} ingrédient${count > 1 ? "s" : ""} déduit${
+                          count > 1 ? "s" : ""
+                        } du stock.`
+                      : "Aucun ingrédient correspondant en stock."
+                  );
+                });
+              }}
+            >
+              Déduire du stock ({covers} pers.)
+            </button>
+            {deductionMsg ? <span className={styles.deductionMsg}>{deductionMsg}</span> : null}
+          </div>
 
           {utensilsText ? (
             <>

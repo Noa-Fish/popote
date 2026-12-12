@@ -2,6 +2,7 @@ import type { PopoteDataPack } from "../domain/models/dataPack";
 import type { Household } from "../domain/models/household";
 import type { RawIngredient } from "../domain/models/ingredient";
 import type { Recipe } from "../domain/models/recipe";
+import type { AddStockInput, StockItem, UpdateStockInput } from "../domain/models/stock";
 
 export interface HouseholdRepository {
   ensureDefaultHousehold(): Promise<Household>;
@@ -28,6 +29,19 @@ export interface RecipeInteractionRepository {
   saveNote(householdId: string, recipeId: string, content: string): Promise<void>;
 }
 
+export interface StockRepository {
+  listStock(householdId: string): Promise<StockItem[]>;
+  addStockItem(householdId: string, input: AddStockInput): Promise<StockItem>;
+  updateStockItem(
+    householdId: string,
+    uid: string,
+    patch: UpdateStockInput
+  ): Promise<StockItem | null>;
+  removeStockItem(householdId: string, uid: string): Promise<void>;
+  removeManyStockItems(householdId: string, uids: string[]): Promise<void>;
+  upsertStockItems(items: StockItem[]): Promise<void>;
+}
+
 export interface AppMetaRepository {
   getFlag(key: string): Promise<boolean>;
   setFlag(key: string, value: boolean): Promise<void>;
@@ -37,6 +51,7 @@ export interface StorageAdapter {
   households: HouseholdRepository;
   recipes: RecipeRepository;
   interactions: RecipeInteractionRepository;
+  stock: StockRepository;
   meta: AppMetaRepository;
   close?: () => void;
 }

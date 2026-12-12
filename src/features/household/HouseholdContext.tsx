@@ -10,8 +10,15 @@ import {
 import type { PopoteDataPack } from "../../domain/models/dataPack";
 import { DEFAULT_LOCAL_HOUSEHOLD, type Household } from "../../domain/models/household";
 import type { CatalogIngredient, RawIngredient } from "../../domain/models/ingredient";
-import type { Recipe } from "../../domain/models/recipe";
+import type { Recipe, RecipeConstituent } from "../../domain/models/recipe";
+import type {
+  AddStockInput,
+  RecipeDeductionResult,
+  StockItem,
+  UpdateStockInput,
+} from "../../domain/models/stock";
 import { buildIngredientCatalog } from "../../domain/services/ingredientCategorizer";
+import { computeRecipeDeduction, getExpiryInfo } from "../../domain/services/stockService";
 import { bootstrapLocalDataPackIfNeeded } from "../../storage/localPackBootstrap";
 import { migrateLegacyLocalStorage } from "../../storage/migrations/migrateLegacyKeys";
 import { useStorage } from "../../storage/StorageContext";
@@ -22,12 +29,21 @@ interface HouseholdContextValue {
   ingredients: RawIngredient[];
   ingredientCatalog: Map<string, CatalogIngredient>;
   favoriteIds: Set<string>;
+  stockItems: StockItem[];
   isLoading: boolean;
   error: string | null;
   toggleFavorite: (recipeId: string) => Promise<void>;
   importPack: (pack: PopoteDataPack) => Promise<{ recipes: number; ingredients: number }>;
   exportPack: () => PopoteDataPack;
   clearCatalog: () => Promise<void>;
+  addStockItem: (input: AddStockInput) => Promise<StockItem>;
+  updateStockItem: (uid: string, patch: UpdateStockInput) => Promise<void>;
+  removeStockItem: (uid: string) => Promise<void>;
+  removeExpiredStock: () => Promise<number>;
+  deductRecipeFromStock: (
+    constituents: RecipeConstituent[],
+    covers: number
+  ) => Promise<RecipeDeductionResult>;
 }
 
 const HouseholdContext = createContext<HouseholdContextValue | null>(null);
@@ -38,19 +54,22 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [ingredients, setIngredients] = useState<RawIngredient[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const loadHouseholdData = useCallback(
     async (householdId: string) => {
-      const [loadedRecipes, loadedIngredients, loadedFavs] = await Promise.all([
+      const [loadedRecipes, loadedIngredients, loadedFavs, loadedStock] = await Promise.all([
         storage.recipes.listRecipes(householdId),
         storage.recipes.listIngredients(householdId),
         storage.interactions.listFavoriteIds(householdId),
+        storage.stock.listStock(householdId),
       ]);
       setRecipes(loadedRecipes);
       setIngredients(loadedIngredients);
       setFavoriteIds(loadedFavs);
+      setStockItems(loadedStock);
     },
     [storage]
   );
@@ -127,6 +146,59 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     await loadHouseholdData(activeHousehold.id);
   }, [storage, activeHousehold.id, loadHouseholdData]);
 
+  const reloadStock = useCallback(async () => {
+    const next = await storage.stock.listStock(activeHousehold.id);
+    setStockItems(next);
+  }, [storage, activeHousehold.id]);
+
+  const addStockItem = useCallback(
+    async (input: AddStockInput) => {
+      const created = await storage.stock.addStockItem(activeHousehold.id, input);
+      await reloadStock();
+      return created;
+    },
+    [storage, activeHousehold.id, reloadStock]
+  );
+
+  const updateStockItem = useCallback(
+    async (uid: string, patch: UpdateStockInput) => {
+      await storage.stock.updateStockItem(activeHousehold.id, uid, patch);
+      await reloadStock();
+    },
+    [storage, activeHousehold.id, reloadStock]
+  );
+
+  const removeStockItem = useCallback(
+    async (uid: string) => {
+      await storage.stock.removeStockItem(activeHousehold.id, uid);
+      await reloadStock();
+    },
+    [storage, activeHousehold.id, reloadStock]
+  );
+
+  const removeExpiredStock = useCallback(async () => {
+    const expiredUids = stockItems
+      .filter((item) => getExpiryInfo(item.expiresAt).level === "expired")
+      .map((item) => item.uid);
+    if (expiredUids.length === 0) return 0;
+    await storage.stock.removeManyStockItems(activeHousehold.id, expiredUids);
+    await reloadStock();
+    return expiredUids.length;
+  }, [storage, activeHousehold.id, stockItems, reloadStock]);
+
+  const deductRecipeFromStock = useCallback(
+    async (constituents: RecipeConstituent[], covers: number) => {
+      const result = computeRecipeDeduction(stockItems, constituents, covers);
+      await Promise.all([
+        storage.stock.upsertStockItems(result.updatedItems),
+        storage.stock.removeManyStockItems(activeHousehold.id, result.removedUids),
+      ]);
+      await reloadStock();
+      return result;
+    },
+    [storage, activeHousehold.id, stockItems, reloadStock]
+  );
+
   const value: HouseholdContextValue = useMemo(
     () => ({
       activeHousehold,
@@ -134,12 +206,18 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ingredients,
       ingredientCatalog,
       favoriteIds,
+      stockItems,
       isLoading,
       error,
       toggleFavorite,
       importPack,
       exportPack,
       clearCatalog,
+      addStockItem,
+      updateStockItem,
+      removeStockItem,
+      removeExpiredStock,
+      deductRecipeFromStock,
     }),
     [
       activeHousehold,
@@ -147,12 +225,18 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ingredients,
       ingredientCatalog,
       favoriteIds,
+      stockItems,
       isLoading,
       error,
       toggleFavorite,
       importPack,
       exportPack,
       clearCatalog,
+      addStockItem,
+      updateStockItem,
+      removeStockItem,
+      removeExpiredStock,
+      deductRecipeFromStock,
     ]
   );
 

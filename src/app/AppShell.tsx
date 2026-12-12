@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Topbar } from "../components/ui/Topbar";
+import { getExpiryInfo } from "../domain/services/stockService";
 import { useHousehold } from "../features/household/HouseholdContext";
 import { DataPackModal } from "../features/recipes/components/DataPackModal";
 
@@ -16,11 +17,25 @@ export function AppShell({
   onCloseCatalogModal,
   children,
 }: AppShellProps) {
-  const { recipes } = useHousehold();
+  const { recipes, stockItems } = useHousehold();
+
+  const stockAlertCount = useMemo(
+    () =>
+      stockItems.filter((item) => {
+        const lvl = getExpiryInfo(item.expiresAt).level;
+        return lvl === "expired" || lvl === "soon";
+      }).length,
+    [stockItems]
+  );
 
   return (
     <>
-      <Topbar recipeCount={recipes.length} onOpenCatalogModal={onOpenCatalogModal} />
+      <Topbar
+        recipeCount={recipes.length}
+        stockCount={stockItems.length}
+        stockAlertCount={stockAlertCount}
+        onOpenCatalogModal={onOpenCatalogModal}
+      />
       {children}
       <DataPackModal open={catalogModalOpen} onClose={onCloseCatalogModal} />
     </>
