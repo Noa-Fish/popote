@@ -36,6 +36,25 @@ export interface AppMetaRecord {
   value: boolean;
 }
 
+export type SyncEntity =
+  | "household_recipes"
+  | "household_ingredients"
+  | "recipe_favorites"
+  | "recipe_notes"
+  | "household_stock";
+
+export type SyncOperation = "upsert" | "delete" | "replace_pack" | "clear_pack";
+
+export interface SyncQueueRecord {
+  id?: number;
+  entity: SyncEntity;
+  op: SyncOperation;
+  householdId: string;
+  recordKey: string;
+  payload: unknown;
+  createdAt: string;
+}
+
 export interface PopoteDBSchema extends DBSchema {
   households: {
     key: string;
@@ -81,12 +100,19 @@ export interface PopoteDBSchema extends DBSchema {
     key: string;
     value: AppMetaRecord;
   };
+  sync_queue: {
+    key: number;
+    value: SyncQueueRecord;
+    indexes: {
+      by_household: string;
+    };
+  };
 }
 
 export type PopoteDatabase = IDBPDatabase<PopoteDBSchema>;
 
 export async function openPopoteDb(dbName = "popote_db"): Promise<PopoteDatabase> {
-  return openDB<PopoteDBSchema>(dbName, 2, {
+  return openDB<PopoteDBSchema>(dbName, 3, {
     upgrade(db) {
       if (!db.objectStoreNames.contains("households")) {
         db.createObjectStore("households", { keyPath: "id" });
@@ -130,6 +156,14 @@ export async function openPopoteDb(dbName = "popote_db"): Promise<PopoteDatabase
 
       if (!db.objectStoreNames.contains("app_meta")) {
         db.createObjectStore("app_meta", { keyPath: "key" });
+      }
+
+      if (!db.objectStoreNames.contains("sync_queue")) {
+        const queueStore = db.createObjectStore("sync_queue", {
+          keyPath: "id",
+          autoIncrement: true,
+        });
+        queueStore.createIndex("by_household", "householdId");
       }
     },
   });
