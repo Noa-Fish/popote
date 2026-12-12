@@ -1,0 +1,114 @@
+.root {
+  position: relative;
+  display: inline-block;
+}
+
+.trigger {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 6px 12px 6px 14px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(45, 25, 10, 0.04);
+  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.trigger:hover {
+  border-color: #d6ccc1;
+}
+
+.triggerOpen,
+.trigger:focus-visible {
+  outline: none;
+  border-color: #cfc3b7;
+  box-shadow: 0 4px 14px rgba(45, 25, 10, 0.08);
+}
+
+.triggerLabel {
+  display: inline-block;
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--text);
+  flex-shrink: 0;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 196px;
+  background: var(--surface);
+  border: 1px solid rgba(233, 226, 218, 0.9);
+  border-radius: 20px;
+  padding: 8px;
+  box-shadow: 0 12px 32px rgba(45, 25, 10, 0.12), 0 2px 8px rgba(45, 25, 10, 0.05);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: dropdownFadeIn 130ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.option {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.option:hover,
+.option:focus-visible {
+  outline: none;
+  background: var(--bg);
+}
+
+.optionSelected {
+  font-weight: 600;
+  background: rgba(240, 90, 62, 0.08);
+}
+
+.optionSelected:hover,
+.optionSelected:focus-visible {
+  background: rgba(240, 90, 62, 0.12);
+}
+
+.checkIcon {
+  width: 15px;
+  height: 15px;
+  color: var(--coral);
+  flex-shrink: 0;
+}
+
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
