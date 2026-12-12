@@ -5,7 +5,7 @@ import type {
 } from "../../../domain/models/stock";
 import {
   isSameStockMergeKey,
-  sortStockByUrgency,
+  sortStockByName,
   toIsoDate,
 } from "../../../domain/services/stockService";
 import type { StockRepository } from "../../contracts";
@@ -24,7 +24,7 @@ export class IndexedDbStockRepo implements StockRepository {
   async listStock(householdId: string): Promise<StockItem[]> {
     const db = await this.dbPromise;
     const rows = await db.getAllFromIndex("household_stock", "by_household", householdId);
-    return sortStockByUrgency(rows);
+    return sortStockByName(rows);
   }
 
   async addStockItem(householdId: string, input: AddStockInput): Promise<StockItem> {

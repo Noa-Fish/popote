@@ -6,7 +6,7 @@ import {
   filterStockItems,
   findMatchingStockItem,
   getExpiryInfo,
-  sortStockByUrgency,
+  sortStockByName,
 } from "../domain/services/stockService";
 
 function makeStockItem(overrides: Partial<StockItem>): StockItem {
@@ -53,7 +53,7 @@ describe("stockService", () => {
     });
   });
 
-  it("sorts stock items by urgency (expired first, no-DLC last) and filters by zone/query", () => {
+  it("sorts stock items alphabetically and filters by zone/query", () => {
     const items = [
       makeStockItem({ uid: "1", name: "Pâtes", zone: "placard", expiresAt: "" }),
       makeStockItem({ uid: "2", name: "Lait", zone: "frigo", expiresAt: "2026-12-14" }),
@@ -61,12 +61,12 @@ describe("stockService", () => {
       makeStockItem({ uid: "4", name: "Petits pois", zone: "congelateur", expiresAt: "2026-12-25" }),
     ];
 
-    const sorted = sortStockByUrgency(items, refDate);
-    expect(sorted.map((i) => i.uid)).toEqual(["3", "2", "4", "1"]);
+    const sorted = sortStockByName(items);
+    expect(sorted.map((i) => i.uid)).toEqual(["2", "1", "4", "3"]);
 
     expect(filterStockItems(sorted, { zone: "frigo", query: "" }).map((i) => i.uid)).toEqual([
-      "3",
       "2",
+      "3",
     ]);
     expect(filterStockItems(sorted, { zone: "all", query: "pates" }).map((i) => i.uid)).toEqual([
       "1",

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { STOCK_ZONES, type StockZone } from "../../../domain/models/stock";
-import { filterStockItems, getExpiryInfo } from "../../../domain/services/stockService";
+import { filterStockItems } from "../../../domain/services/stockService";
 import { useHousehold } from "../../household/HouseholdContext";
 import { StockAddSheet } from "../components/StockAddSheet";
 import { StockItemRow } from "../components/StockItemRow";
@@ -16,7 +16,6 @@ export function StockPage() {
     addStockItem,
     updateStockItem,
     removeStockItem,
-    removeExpiredStock,
   } = useHousehold();
 
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("all");
@@ -24,8 +23,6 @@ export function StockPage() {
   const [addSheetOpen, setAddSheetOpen] = useState(false);
 
   const stats = useMemo(() => {
-    let expired = 0;
-    let soon = 0;
     const byZone: Record<StockZone, number> = {
       frigo: 0,
       placard: 0,
@@ -34,12 +31,9 @@ export function StockPage() {
 
     for (const item of stockItems) {
       byZone[item.zone] += 1;
-      const lvl = getExpiryInfo(item.expiresAt).level;
-      if (lvl === "expired") expired += 1;
-      else if (lvl === "soon") soon += 1;
     }
 
-    return { total: stockItems.length, expired, soon, byZone };
+    return { total: stockItems.length, byZone };
   }, [stockItems]);
 
   const filteredItems = useMemo(
@@ -54,27 +48,12 @@ export function StockPage() {
           <h1 className={styles.title}>Mon stock cuisine</h1>
           <p className={styles.subtitle}>
             {stats.total === 0
-              ? "Suivez vos ingrédients et consommez en priorité ce qui périme bientôt."
-              : `${stats.total} article${stats.total > 1 ? "s" : ""} en stock${
-                  stats.expired + stats.soon > 0
-                    ? ` · ${stats.expired + stats.soon} alerte${
-                        stats.expired + stats.soon > 1 ? "s" : ""
-                      } DLC`
-                    : ""
-                }`}
+              ? "Gérez vos ingrédients par zone (frigo, placard, congélateur)."
+              : `${stats.total} article${stats.total > 1 ? "s" : ""} en stock`}
           </p>
         </div>
 
         <div className={styles.headerActions}>
-          {stats.expired > 0 ? (
-            <button
-              type="button"
-              className={styles.cleanBtn}
-              onClick={() => void removeExpiredStock()}
-            >
-              Nettoyer {stats.expired} expiré{stats.expired > 1 ? "s" : ""}
-            </button>
-          ) : null}
           <button
             type="button"
             className={styles.addBtn}

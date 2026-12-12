@@ -4,14 +4,12 @@ import styles from "./Topbar.module.css";
 interface TopbarProps {
   recipeCount: number;
   stockCount: number;
-  stockAlertCount: number;
   onOpenCatalogModal: () => void;
 }
 
 export function Topbar({
   recipeCount,
   stockCount,
-  stockAlertCount,
   onOpenCatalogModal,
 }: TopbarProps) {
   const { pathname } = useLocation();
@@ -44,13 +42,7 @@ export function Topbar({
             className={`${styles.navTab} ${isStockRoute ? styles.navTabActive : ""}`}
           >
             <span>Stock</span>
-            {stockAlertCount > 0 ? (
-              <span className={styles.navCount} title="Alertes DLC">
-                {stockAlertCount}
-              </span>
-            ) : stockCount > 0 ? (
-              <span className={styles.navCount}>{stockCount}</span>
-            ) : null}
+            {stockCount > 0 ? <span className={styles.navCount}>{stockCount}</span> : null}
           </Link>
           <button
             type="button"

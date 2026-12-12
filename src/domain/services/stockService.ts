@@ -65,16 +65,8 @@ export function getExpiryInfo(
   return { level: "ok", days, label: `J-${days}` };
 }
 
-export function sortStockByUrgency(
-  items: StockItem[],
-  referenceDate: Date = new Date()
-): StockItem[] {
-  return [...items].sort((a, b) => {
-    const infoA = getExpiryInfo(a.expiresAt, referenceDate);
-    const infoB = getExpiryInfo(b.expiresAt, referenceDate);
-    if (infoA.days !== infoB.days) return infoA.days - infoB.days;
-    return a.name.localeCompare(b.name, "fr");
-  });
+export function sortStockByName(items: StockItem[]): StockItem[] {
+  return [...items].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
 export function filterStockItems(
