@@ -16,11 +16,15 @@ export function AppShell({
   onCloseCatalogModal,
   children,
 }: AppShellProps) {
-  const { recipes } = useHousehold();
+  const { recipes, stockItems } = useHousehold();
 
   return (
     <>
-      <Topbar recipeCount={recipes.length} onOpenCatalogModal={onOpenCatalogModal} />
+      <Topbar
+        recipeCount={recipes.length}
+        stockCount={stockItems.length}
+        onOpenCatalogModal={onOpenCatalogModal}
+      />
       {children}
       <DataPackModal open={catalogModalOpen} onClose={onCloseCatalogModal} />
     </>

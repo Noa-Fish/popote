@@ -273,6 +273,56 @@
   white-space: nowrap;
 }
 
+.inStockPill {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  background: #e8f5ee;
+  color: #157347;
+  border: 1px solid #b7dfc7;
+  font-size: 0.62rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.stockActionRow {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.deductBtn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.deductBtn:hover:not(:disabled) {
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
+.deductBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.deductionMsg {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #157347;
+}
+
 .ingredientQty {
   font-size: 0.8rem;
   font-weight: 700;

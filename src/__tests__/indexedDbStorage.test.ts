@@ -77,19 +77,64 @@ describe("IndexedDbStorageAdapter & DataPack", () => {
     expect((await storage.recipes.listRecipes(householdB)).length).toBe(1);
   });
 
-  it("migrates legacy prototype favorites and notes once into the default household", async () => {
+  it("migrates legacy prototype favorites, notes, and stock once into the default household", async () => {
     const storage = createTestAdapter("migration");
     const household = await storage.households.ensureDefaultHousehold();
 
     window.localStorage.setItem("jow_favs", JSON.stringify(["r1", "r2"]));
     window.localStorage.setItem("jow_notes", JSON.stringify({ r1: "Cuire 2 min de moins" }));
+    window.localStorage.setItem(
+      "jow_stock_v1",
+      JSON.stringify([
+        { id: "ing-1", name: "Tomate", qty: 3, unit: "pièce", zone: "frigo", expiresAt: "2026-12-18" },
+      ])
+    );
 
     await migrateLegacyLocalStorage(storage, household.id);
 
     const favs = await storage.interactions.listFavoriteIds(household.id);
     expect([...favs].sort()).toEqual(["r1", "r2"]);
     expect(await storage.interactions.getNote(household.id, "r1")).toBe("Cuire 2 min de moins");
+    const stock = await storage.stock.listStock(household.id);
+    expect(stock).toHaveLength(1);
+    expect(stock[0].name).toBe("Tomate");
+    expect(stock[0].qty).toBe(3);
     expect(window.localStorage.getItem("jow_favs")).toBeNull();
     expect(window.localStorage.getItem("jow_notes")).toBeNull();
+    expect(window.localStorage.getItem("jow_stock_v1")).toBeNull();
+  });
+
+  it("persists, merges, updates, and removes stock items in IndexedDbStockRepo", async () => {
+    const storage = createTestAdapter("stock");
+    const household = await storage.households.ensureDefaultHousehold();
+
+    const first = await storage.stock.addStockItem(household.id, {
+      name: "Lait",
+      qty: 1,
+      unit: "L",
+      zone: "frigo",
+      expiresAt: "2026-12-20",
+    });
+
+    const merged = await storage.stock.addStockItem(household.id, {
+      name: "lait",
+      qty: 1.5,
+      unit: "L",
+      zone: "frigo",
+      expiresAt: "2026-12-20",
+    });
+
+    expect(merged.uid).toBe(first.uid);
+    expect(merged.qty).toBe(2.5);
+
+    const updated = await storage.stock.updateStockItem(household.id, first.uid, {
+      qty: 1,
+      zone: "placard",
+    });
+    expect(updated?.qty).toBe(1);
+    expect(updated?.zone).toBe("placard");
+
+    await storage.stock.updateStockItem(household.id, first.uid, { qty: 0 });
+    expect(await storage.stock.listStock(household.id)).toEqual([]);
   });
 });

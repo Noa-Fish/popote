@@ -3,6 +3,7 @@ import { openPopoteDb, type PopoteDatabase } from "./db";
 import { IndexedDbHouseholdRepo } from "./IndexedDbHouseholdRepo";
 import { IndexedDbInteractionRepo } from "./IndexedDbInteractionRepo";
 import { IndexedDbRecipeRepo } from "./IndexedDbRecipeRepo";
+import { IndexedDbStockRepo } from "./IndexedDbStockRepo";
 
 class IndexedDbMetaRepo implements AppMetaRepository {
   constructor(private readonly dbPromise: Promise<PopoteDatabase>) {}
@@ -27,6 +28,7 @@ export function createIndexedDbStorageAdapter(dbName = "popote_db"): StorageAdap
     households: new IndexedDbHouseholdRepo(dbPromise),
     recipes: new IndexedDbRecipeRepo(dbPromise),
     interactions: new IndexedDbInteractionRepo(dbPromise),
+    stock: new IndexedDbStockRepo(dbPromise),
     meta: new IndexedDbMetaRepo(dbPromise),
     close: () => {
       if (closed) return;

@@ -3,12 +3,18 @@ import styles from "./Topbar.module.css";
 
 interface TopbarProps {
   recipeCount: number;
+  stockCount: number;
   onOpenCatalogModal: () => void;
 }
 
-export function Topbar({ recipeCount, onOpenCatalogModal }: TopbarProps) {
+export function Topbar({
+  recipeCount,
+  stockCount,
+  onOpenCatalogModal,
+}: TopbarProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
+  const isStockRoute = pathname === "/stock";
 
   return (
     <header className={styles.topbar}>
@@ -30,6 +36,13 @@ export function Topbar({ recipeCount, onOpenCatalogModal }: TopbarProps) {
             className={`${styles.navTab} ${isRecipesRoute ? styles.navTabActive : ""}`}
           >
             Recettes
+          </Link>
+          <Link
+            to="/stock"
+            className={`${styles.navTab} ${isStockRoute ? styles.navTabActive : ""}`}
+          >
+            <span>Stock</span>
+            {stockCount > 0 ? <span className={styles.navCount}>{stockCount}</span> : null}
           </Link>
           <button
             type="button"
