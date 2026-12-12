@@ -1,0 +1,137 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-top: 44px;
+  cursor: pointer;
+}
+
+.imageWrap {
+  position: relative;
+  z-index: 2;
+  width: 74%;
+  max-width: 152px;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto -48px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f3ebe2;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.1);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.body {
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 58px 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.card:hover .body,
+.card:active .body {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(45, 25, 10, 0.1);
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 0.93rem;
+  line-height: 1.28;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.55em;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.metaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.starIcon {
+  color: var(--gold);
+  font-size: 0.92rem;
+  line-height: 1;
+}
+
+.clockIcon {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+
+.priceWrap {
+  margin-bottom: 14px;
+}
+
+.actions {
+  margin-top: auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.favBtn {
+  background: none;
+  border: none;
+  padding: 6px;
+  cursor: pointer;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+
+.favBtn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.favBtnActive {
+  color: var(--coral);
+}
+
+.viewBtn {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.viewBtn:hover {
+  background: #faf6f2;
+}
