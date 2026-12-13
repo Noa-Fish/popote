@@ -153,7 +153,7 @@
 
 .statsBand {
   background-color: var(--pattern-color, #14532d);
-  color: #ffffff;
+  color: var(--pattern-text, #ffffff);
   margin: 0 -18px 20px;
   padding: 14px 12px;
   display: grid;
@@ -232,10 +232,10 @@
   list-style: none;
   margin: 0 0 12px;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  justify-items: center;
-  gap: 14px 8px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px 14px;
 }
 
 .pantryBox {
@@ -271,6 +271,7 @@
 }
 
 .ingredientTile {
+  width: 92px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -653,6 +654,85 @@
   cursor: pointer;
 }
 
+.tipCard {
+  margin: 14px 0 6px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--brand-cream);
+  border: 1px solid var(--border);
+}
+
+.tipHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.tipAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.tipTitle {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.tipAuthor {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.tipBody {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.priceTierList {
+  display: flex;
+  flex-direction: column;
+}
+
+.priceTierRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  border-bottom: 1px dashed var(--border);
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.priceTierRow:last-child {
+  border-bottom: none;
+}
+
+.priceTierSymbol {
+  font-weight: 800;
+  min-width: 36px;
+}
+
+.priceTierActive {
+  color: #0b6e4f;
+  font-weight: 700;
+}
+
+.priceDisclaimer {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
 @media (min-width: 900px) {
   .layout {
     display: grid;
@@ -688,9 +768,5 @@
 
   .checkerSep {
     margin: 0 -22px 18px;
-  }
-
-  .ingredientsGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

@@ -142,8 +142,27 @@ export function RecipeDetailPage() {
   const green = (recipe.scores || []).find((s) => s.id === "greenscore");
   const utensilsText = formatUtensils(recipe.utensils);
 
+  const bgColor = recipe.backgroundColor || "#14532d";
+  const patternText = (() => {
+    const clean = bgColor.replace("#", "").trim();
+    const full =
+      clean.length === 3
+        ? clean
+            .split("")
+            .map((c) => c + c)
+            .join("")
+        : clean;
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#ffffff";
+    const r = parseInt(full.slice(0, 2), 16) / 255;
+    const g = parseInt(full.slice(2, 4), 16) / 255;
+    const b = parseInt(full.slice(4, 6), 16) / 255;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return lum > 0.58 ? "#1f1a17" : "#ffffff";
+  })();
+
   const layoutStyle = {
-    "--pattern-color": recipe.backgroundColor || "#14532d",
+    "--pattern-color": bgColor,
+    "--pattern-text": patternText,
     "--pattern-img": recipe.backgroundPatternUrl
       ? `url('${recipe.backgroundPatternUrl}')`
       : "none",
@@ -351,6 +370,32 @@ export function RecipeDetailPage() {
             </>
           ) : null}
 
+          {recipe.tip?.description ? (
+            <div className={styles.tipCard}>
+              <div className={styles.tipHeader}>
+                {recipe.tip.authorImageUrl ? (
+                  <SmartImage
+                    src={recipe.tip.authorImageUrl}
+                    alt=""
+                    className={styles.tipAvatar}
+                  />
+                ) : null}
+                <div>
+                  <div className={styles.tipTitle}>
+                    {recipe.tip.title || "Astuce du créateur"}
+                  </div>
+                  {recipe.tip.authorName ? (
+                    <div className={styles.tipAuthor}>
+                      {recipe.tip.authorName}
+                      {recipe.tip.authorRole ? ` · ${recipe.tip.authorRole}` : ""}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+              <p className={styles.tipBody}>{recipe.tip.description}</p>
+            </div>
+          ) : null}
+
           <div className={styles.sectionHeader}>
             <h2>Recette</h2>
           </div>
@@ -463,7 +508,7 @@ export function RecipeDetailPage() {
             </details>
           ) : null}
 
-          {recipe.priceLabel ? (
+          {recipe.priceLevel > 0 || recipe.priceLabel ? (
             <details className={styles.accordion}>
               <summary>
                 <span>Prix par portion</span>
@@ -473,7 +518,27 @@ export function RecipeDetailPage() {
                 </span>
               </summary>
               <div className={styles.accordionBody}>
-                <p>{recipe.priceLabel}</p>
+                <div className={styles.priceTierList}>
+                  {[
+                    { level: 1, symbol: "€", text: "Nos recettes à -2 € par portion" },
+                    { level: 2, symbol: "€€", text: "Nos recettes entre 2 € et 4 € par portion" },
+                    { level: 3, symbol: "€€€", text: "Nos recettes à +4 € par portion" },
+                  ].map((tier) => (
+                    <div
+                      key={tier.level}
+                      className={`${styles.priceTierRow} ${
+                        recipe.priceLevel === tier.level ? styles.priceTierActive : ""
+                      }`}
+                    >
+                      <span className={styles.priceTierSymbol}>{tier.symbol}</span>
+                      <span>{tier.text}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className={styles.priceDisclaimer}>
+                  Le prix proposé est indicatif et dépend de votre enseigne, de la disponibilité
+                  des produits et de la marque choisie.
+                </p>
               </div>
             </details>
           ) : null}
