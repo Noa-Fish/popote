@@ -151,6 +151,70 @@
   border-right: none;
 }
 
+.recipeActionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.addToMenuBtn {
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: none;
+  background: var(--coral);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.addToMenuBtn:hover {
+  background: var(--terracotta);
+}
+
+.recipeActionIcons {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.iconActionBtn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 6px;
+}
+
+.iconActionBtn:hover {
+  background: #faf5ef;
+}
+
+.iconActionBtn svg {
+  width: 19px;
+  height: 19px;
+}
+
+.actionToast {
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--coral);
+  margin: -6px 0 10px;
+}
+
 .statsBand {
   background-color: var(--pattern-color, #14532d);
   color: var(--pattern-text, #ffffff);
@@ -239,16 +303,14 @@
 }
 
 .pantryBox {
-  margin: 8px 0 12px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
+  margin: 12px 0 6px;
+  padding: 12px 6px 4px;
+  border-top: 1px solid var(--border);
   text-align: center;
 }
 
 .pantryTitle {
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 700;
   color: var(--text);
   margin-bottom: 4px;
@@ -258,16 +320,16 @@
   margin: 0;
   font-size: 0.82rem;
   color: var(--muted);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .stockActionRow {
-  margin-top: 12px;
+  margin-top: 22px;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ingredientTile {

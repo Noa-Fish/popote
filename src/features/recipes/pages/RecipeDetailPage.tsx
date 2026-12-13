@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DifficultyBars } from "../../../components/ui/DifficultyBars";
-import { FlameIcon, HeartIcon, KnifeIcon, PotIcon } from "../../../components/ui/Icons";
+import {
+  FlameIcon,
+  HeartIcon,
+  KnifeIcon,
+  PotIcon,
+  PrintIcon,
+  ShareIcon,
+} from "../../../components/ui/Icons";
 import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { ScoreBadge } from "../../../components/ui/ScoreBadge";
 import { SmartImage } from "../../../components/ui/SmartImage";
@@ -55,6 +62,7 @@ export function RecipeDetailPage() {
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
   const [note, setNote] = useState("");
   const [deductionMsg, setDeductionMsg] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<string>("");
   const noteSaveTimerRef = useRef<number | null>(null);
   const heroStageRef = useRef<HeroMediaStageHandle | null>(null);
 
@@ -198,16 +206,6 @@ export function RecipeDetailPage() {
             <button type="button" className={styles.backBtn} onClick={goBack}>
               ← Retour
             </button>
-
-            <button
-              type="button"
-              className={`${styles.likesBtn} ${isFav ? styles.likesBtnActive : ""}`}
-              aria-label={isFav ? "Retirer des favoris" : "Ajouter aux favoris"}
-              onClick={() => void toggleFavorite(recipe.id)}
-            >
-              <HeartIcon filled={isFav} />
-              <span>{formatLikes(recipe.likes)}</span>
-            </button>
           </div>
 
           {recipe.author?.name ? (
@@ -256,6 +254,63 @@ export function RecipeDetailPage() {
               )}
             </div>
           </div>
+
+          <div className={styles.recipeActionsRow}>
+            <button
+              type="button"
+              className={styles.addToMenuBtn}
+              onClick={() => {
+                setActionToast("Planificateur hebdomadaire bientôt disponible (E3)");
+                window.setTimeout(() => setActionToast(""), 2600);
+              }}
+            >
+              + Ajouter au menu
+            </button>
+
+            <div className={styles.recipeActionIcons}>
+              <button
+                type="button"
+                className={styles.iconActionBtn}
+                aria-label="Partager la recette"
+                title="Partager"
+                onClick={() => {
+                  const url = window.location.href;
+                  if (navigator.share) {
+                    void navigator.share({ title: recipe.title, url }).catch(() => {});
+                  } else if (navigator.clipboard) {
+                    void navigator.clipboard.writeText(url).then(() => {
+                      setActionToast("Lien copié dans le presse-papiers !");
+                      window.setTimeout(() => setActionToast(""), 2200);
+                    });
+                  }
+                }}
+              >
+                <ShareIcon />
+              </button>
+
+              <button
+                type="button"
+                className={styles.iconActionBtn}
+                aria-label="Imprimer la recette"
+                title="Imprimer"
+                onClick={() => window.print()}
+              >
+                <PrintIcon />
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.likesBtn} ${isFav ? styles.likesBtnActive : ""}`}
+                aria-label={isFav ? "Retirer des favoris" : "Ajouter aux favoris"}
+                onClick={() => void toggleFavorite(recipe.id)}
+              >
+                <HeartIcon filled={isFav} />
+                <span>{formatLikes(recipe.likes)}</span>
+              </button>
+            </div>
+          </div>
+
+          {actionToast ? <div className={styles.actionToast}>{actionToast}</div> : null}
 
           <div className={styles.statsBand}>
             <div className={styles.statItem}>
@@ -334,33 +389,6 @@ export function RecipeDetailPage() {
             </div>
           ) : null}
 
-          <div className={styles.stockActionRow}>
-            <button
-              type="button"
-              className={styles.deductBtn}
-              disabled={
-                !(recipe.constituents || []).some((c) =>
-                  Boolean(findMatchingStockItem(stockItems, c))
-                )
-              }
-              onClick={() => {
-                void deductRecipeFromStock(recipe.constituents || [], covers).then((res) => {
-                  const count = res.deductedNames.length;
-                  setDeductionMsg(
-                    count > 0
-                      ? `${count} ingrédient${count > 1 ? "s" : ""} déduit${
-                          count > 1 ? "s" : ""
-                        } du stock.`
-                      : "Aucun ingrédient correspondant en stock."
-                  );
-                });
-              }}
-            >
-              Déduire du stock ({covers} pers.)
-            </button>
-            {deductionMsg ? <span className={styles.deductionMsg}>{deductionMsg}</span> : null}
-          </div>
-
           {utensilsText ? (
             <>
               <div className={styles.sectionHeader}>
@@ -438,6 +466,33 @@ export function RecipeDetailPage() {
               );
             })}
           </ol>
+
+          <div className={styles.stockActionRow}>
+            <button
+              type="button"
+              className={styles.deductBtn}
+              disabled={
+                !(recipe.constituents || []).some((c) =>
+                  Boolean(findMatchingStockItem(stockItems, c))
+                )
+              }
+              onClick={() => {
+                void deductRecipeFromStock(recipe.constituents || [], covers).then((res) => {
+                  const count = res.deductedNames.length;
+                  setDeductionMsg(
+                    count > 0
+                      ? `${count} ingrédient${count > 1 ? "s" : ""} déduit${
+                          count > 1 ? "s" : ""
+                        } du stock.`
+                      : "Aucun ingrédient correspondant en stock."
+                  );
+                });
+              }}
+            >
+              J&apos;ai cuisiné · Déduire du stock ({covers} pers.)
+            </button>
+            {deductionMsg ? <span className={styles.deductionMsg}>{deductionMsg}</span> : null}
+          </div>
 
           <div className={styles.notesCard}>
             <h3>Notes perso</h3>
