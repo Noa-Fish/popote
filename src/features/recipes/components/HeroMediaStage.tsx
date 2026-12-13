@@ -171,17 +171,19 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
         <div className={`${styles.heroBanner} ${playingVideo ? styles.heroBannerPlaying : ""}`}>
           {playingVideo && hasVideo ? (
             <div className={styles.videoStage}>
-              <div className={styles.stageTop}>
-                <span />
-                <button type="button" className={styles.stageClose} onClick={onCloseVideo}>
-                  ✕ Fermer la vidéo
-                </button>
-              </div>
+              <button
+                type="button"
+                className={styles.stageClose}
+                aria-label="Fermer la vidéo"
+                onClick={onCloseVideo}
+              >
+                ✕
+              </button>
 
               <div className={styles.videoRow}>
                 <button
                   type="button"
-                  className={styles.stepArrow}
+                  className={`${styles.stepArrow} ${styles.stepArrowPrev}`}
                   aria-label="Étape précédente"
                   disabled={activeStepIndex < 0}
                   onClick={() => seekToStep(Math.max(-1, activeStepIndex - 1))}
@@ -217,7 +219,7 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
 
                 <button
                   type="button"
-                  className={styles.stepArrow}
+                  className={`${styles.stepArrow} ${styles.stepArrowNext}`}
                   aria-label="Étape suivante"
                   disabled={activeStepIndex >= (recipe.directions?.length || 0) - 1}
                   onClick={() =>
@@ -264,14 +266,19 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
                     return (
                       <div key={`${c.id || c.name}-${idx}`} className={styles.stageIng}>
                         {c.imageUrl || c.remoteImageUrl ? (
-                          <SmartImage
-                            src={c.imageUrl}
-                            fallbackSrc={c.remoteImageUrl}
-                            alt=""
-                            className={styles.stageIngImg}
-                          />
+                          <div className={styles.stageIngThumbWrap}>
+                            <SmartImage
+                              src={c.imageUrl}
+                              fallbackSrc={c.remoteImageUrl}
+                              alt=""
+                              className={styles.stageIngImg}
+                            />
+                            {c.isOptional ? (
+                              <span className={styles.stageOptPill}>Facultatif</span>
+                            ) : null}
+                          </div>
                         ) : null}
-                        <div>
+                        <div className={styles.stageIngMeta}>
                           {qty ? <strong>{qty}</strong> : null}
                           <span>{c.name}</span>
                         </div>
