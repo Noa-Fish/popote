@@ -34,10 +34,18 @@ function createMockSupabaseClient(options?: { failOnWrite?: boolean }) {
             },
             order(col: string, opts?: { ascending?: boolean }) {
               rows.sort((a, b) => {
-                const av = Number(a[col] ?? 0);
-                const bv = Number(b[col] ?? 0);
-                return opts?.ascending === false ? bv - av : av - bv;
+                const av = a[col];
+                const bv = b[col];
+                if (typeof av === "number" && typeof bv === "number") {
+                  return opts?.ascending === false ? bv - av : av - bv;
+                }
+                const cmp = String(av ?? "").localeCompare(String(bv ?? ""));
+                return opts?.ascending === false ? -cmp : cmp;
               });
+              return chain;
+            },
+            range(from: number, to: number) {
+              rows = rows.slice(from, to + 1);
               return Promise.resolve({ data: rows, error: null });
             },
             then(resolve: (value: { data: Record<string, unknown>[]; error: null }) => void) {

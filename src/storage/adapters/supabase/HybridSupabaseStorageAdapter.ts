@@ -335,17 +335,44 @@ export function createHybridSupabaseStorageAdapter(
     return remaining === 0;
   }
 
+  async function fetchAllPages<T>(
+    buildQuery: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: { message: string } | null }>
+  ): Promise<T[]> {
+    const pageSize = 1000;
+    const all: T[] = [];
+    let from = 0;
+
+    while (true) {
+      const to = from + pageSize - 1;
+      const { data, error } = await buildQuery(from, to);
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as T[];
+      all.push(...rows);
+      if (rows.length < pageSize) break;
+      from += pageSize;
+    }
+
+    return all;
+  }
+
   async function pullHousehold(householdId: string): Promise<boolean> {
-    const [recipesRes, ingredientsRes, favsRes, notesRes, stockRes] = await Promise.all([
-      client
-        .from("household_recipes")
-        .select("household_id,id,slug,sort_order,payload,updated_at")
-        .eq("household_id", householdId)
-        .order("sort_order", { ascending: true }),
-      client
-        .from("household_ingredients")
-        .select("household_id,id,payload,updated_at")
-        .eq("household_id", householdId),
+    const [remoteRecipes, remoteIngredients, favsRes, notesRes, stockRes] = await Promise.all([
+      fetchAllPages<RemoteRecipeRow>((from, to) =>
+        client
+          .from("household_recipes")
+          .select("household_id,id,slug,sort_order,payload,updated_at")
+          .eq("household_id", householdId)
+          .order("sort_order", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPages<RemoteIngredientRow>((from, to) =>
+        client
+          .from("household_ingredients")
+          .select("household_id,id,payload,updated_at")
+          .eq("household_id", householdId)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
       client
         .from("recipe_favorites")
         .select("household_id,recipe_id,updated_at")
@@ -362,15 +389,11 @@ export function createHybridSupabaseStorageAdapter(
         .eq("household_id", householdId),
     ]);
 
-    if (recipesRes.error) throw new Error(recipesRes.error.message);
-    if (ingredientsRes.error) throw new Error(ingredientsRes.error.message);
     if (favsRes.error) throw new Error(favsRes.error.message);
     if (notesRes.error) throw new Error(notesRes.error.message);
     if (stockRes.error) throw new Error(stockRes.error.message);
 
     const db = await dbPromise;
-    const remoteRecipes = (recipesRes.data ?? []) as RemoteRecipeRow[];
-    const remoteIngredients = (ingredientsRes.data ?? []) as RemoteIngredientRow[];
     const remoteFavs = (favsRes.data ?? []) as RemoteFavoriteRow[];
     const remoteNotes = (notesRes.data ?? []) as RemoteNoteRow[];
     const remoteStock = (stockRes.data ?? []) as RemoteStockRow[];
