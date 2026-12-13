@@ -301,6 +301,20 @@ export function RecipeDetailPage() {
             })}
           </ul>
 
+          {(recipe.additionalConstituents?.length ?? 0) > 0 ? (
+            <div className={styles.pantryBox}>
+              <div className={styles.pantryTitle}>Assurez-vous d&apos;avoir…</div>
+              <p className={styles.pantryList}>
+                {recipe.additionalConstituents!
+                  .map((ac) => {
+                    const qty = formatIngredientQty(ac, covers);
+                    return qty ? `${ac.name} (${qty})` : ac.name;
+                  })
+                  .join(", ")}
+              </p>
+            </div>
+          ) : null}
+
           <div className={styles.stockActionRow}>
             <button
               type="button"

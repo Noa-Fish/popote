@@ -73,21 +73,40 @@ describe("quantityFormatter", () => {
     expect(formatIngredientQty(milk, 6)).toBe("1,5 L");
   });
 
-  it("supports inverse rules and fallback units when abbreviations are absent", () => {
-    const inverseIng: RecipeConstituent = {
+  it("formats inverse rules as fractions and falls back cleanly when abbreviations are absent", () => {
+    const carrot: RecipeConstituent = {
       id: "5",
-      name: "Citron",
+      name: "Carotte",
       quantityPerCover: 0.5,
       isOptional: false,
       imageUrl: "",
       unit: {
         name: "Pièce",
         abbreviations: [
-          { minAmount: 0, maxAmount: 1, digits: 0, divisor: 1, inverse: true, label: "demi" },
+          { minAmount: 0, maxAmount: 1, digits: 0, divisor: 1, inverse: true, label: " " },
+          { minAmount: 1, maxAmount: null, digits: 1, divisor: 1, inverse: false, label: " " },
         ],
       },
     };
-    expect(formatIngredientQty(inverseIng, 1)).toBe("2 demi");
+    expect(formatIngredientQty(carrot, 1)).toBe("1/2");
+    expect(formatIngredientQty(carrot, 3)).toBe("1,5");
+
+    const basil: RecipeConstituent = {
+      id: "5b",
+      name: "Basilic",
+      quantityPerCover: 0.1,
+      isOptional: false,
+      imageUrl: "",
+      unit: {
+        name: "Bouquet",
+        abbreviations: [
+          { minAmount: 0, maxAmount: 1, digits: 0, divisor: 1, inverse: true, label: "bou." },
+        ],
+      },
+    };
+    expect(formatIngredientQty(basil, 1)).toBe("1/10 bou.");
+    expect(formatIngredientQty(basil, 2)).toBe("1/5 bou.");
+    expect(formatIngredientQty(basil, 5)).toBe("1/2 bou.");
 
     const plainIng: RecipeConstituent = {
       id: "6",

@@ -91,5 +91,6 @@ export interface Recipe {
   video: string | null;
   remoteVideoUrl?: string;
   constituents: RecipeConstituent[];
+  additionalConstituents?: RecipeConstituent[];
   directions: RecipeDirection[];
 }

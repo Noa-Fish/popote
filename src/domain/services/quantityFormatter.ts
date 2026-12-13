@@ -25,6 +25,22 @@ export function formatUtensils(list?: string[] | null): string {
   return `${list.slice(0, -1).join(", ")} et ${list[list.length - 1]}.`;
 }
 
+function formatFraction(value: number): string {
+  const commonFractions: Array<[number, string]> = [
+    [2 / 3, "2/3"],
+    [3 / 4, "3/4"],
+    [2 / 5, "2/5"],
+    [3 / 5, "3/5"],
+    [4 / 5, "4/5"],
+  ];
+  for (const [target, label] of commonFractions) {
+    if (Math.abs(value - target) < 0.04) return label;
+  }
+  const denom = Math.max(1, Math.round(1 / value));
+  if (denom === 1) return "1";
+  return `1/${denom}`;
+}
+
 export function formatIngredientQty(constituent: RecipeConstituent, covers: number): string {
   const total = (constituent.quantityPerCover || 0) * covers;
   if (total <= 0) return "";
@@ -41,8 +57,15 @@ export function formatIngredientQty(constituent: RecipeConstituent, covers: numb
     return `${rounded}${unitName}`.trim();
   }
 
-  const rawVal = rule.inverse ? 1 / total : total * (rule.divisor || 1);
+  const cleanLabel = rule.label?.trim() || "";
+  const scaled = total * (rule.divisor || 1);
+
+  if (rule.inverse && scaled > 0 && scaled < 1) {
+    const frac = formatFraction(scaled);
+    return cleanLabel ? `${frac} ${cleanLabel}` : frac;
+  }
+
   const digits = rule.digits ?? 0;
-  const formatted = Number(rawVal.toFixed(digits)).toLocaleString("fr-FR");
-  return rule.label ? `${formatted} ${rule.label}` : formatted;
+  const formatted = Number(scaled.toFixed(digits)).toLocaleString("fr-FR");
+  return cleanLabel ? `${formatted} ${cleanLabel}` : formatted;
 }

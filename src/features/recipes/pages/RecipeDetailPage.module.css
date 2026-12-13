@@ -185,9 +185,12 @@
 
 .sectionHeader {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  margin: 18px 0 14px;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+  margin: 20px 0 14px;
 }
 
 .sectionHeader h2 {
@@ -231,7 +234,40 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  justify-items: center;
   gap: 14px 8px;
+}
+
+.pantryBox {
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.pantryTitle {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.pantryList {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.stockActionRow {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 
 .ingredientTile {
@@ -287,14 +323,6 @@
   white-space: nowrap;
 }
 
-.stockActionRow {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
 .deductBtn {
   min-height: 44px;
   padding: 0 16px;
@@ -339,6 +367,7 @@
   margin: 0 0 8px;
   font-size: 0.9rem;
   color: var(--text);
+  text-align: center;
 }
 
 .stepsList {
