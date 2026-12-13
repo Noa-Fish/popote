@@ -395,7 +395,11 @@ export function RecipeDetailPage() {
                   aria-label="Informations sur les ingrédients d'assaisonnement"
                   onClick={() => setPantryInfoOpen(true)}
                 >
-                  i
+                  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                    <circle cx="10" cy="10" r="10" fill="#0b5d2a" />
+                    <circle cx="10" cy="6" r="1.25" fill="#ffffff" />
+                    <rect x="9" y="8.8" width="2" height="5.8" rx="1" fill="#ffffff" />
+                  </svg>
                 </button>
               </p>
             </div>

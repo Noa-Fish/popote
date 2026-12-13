@@ -336,18 +336,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  padding: 0;
   border: none;
-  background: #0b5d2a;
-  color: #ffffff;
-  font-size: 0.74rem;
-  font-weight: 800;
-  font-style: normal;
-  line-height: 1;
-  vertical-align: middle;
-  margin-left: 4px;
+  background: transparent;
+  vertical-align: -3px;
+  margin-left: 5px;
   cursor: pointer;
 }
 
