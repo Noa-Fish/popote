@@ -83,11 +83,9 @@
   width: 100%;
   background-color: var(--pattern-color, #14532d);
   color: var(--pattern-text, #ffffff);
-  padding: 12px 0 20px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0;
+  align-items: stretch;
 }
 
 .stageClose {
@@ -110,6 +108,21 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
+.videoUpperZone {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.26);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.videoCenterArea {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .videoRow {
   position: relative;
   width: 100%;
@@ -127,23 +140,23 @@
   height: 38px;
   border-radius: 50%;
   border: none;
-  background: rgba(255, 255, 255, 0.94);
-  color: var(--coral);
-  font-size: 1.4rem;
+  background: var(--pattern-color, #9e1f1c);
+  color: var(--pattern-text, #ffffff);
+  font-size: 1.45rem;
   font-weight: 800;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.26);
 }
 
 .stepArrowPrev {
-  left: 12px;
+  left: 14px;
 }
 
 .stepArrowNext {
-  right: 12px;
+  right: 14px;
 }
 
 .stepArrow:disabled {
@@ -159,22 +172,25 @@
 
 .videoBox video {
   width: 100%;
+  aspect-ratio: 16 / 9;
   max-height: 52vh;
+  object-fit: contain;
   display: block;
 }
 
 .segments {
   width: 100%;
   display: flex;
-  gap: 4px;
-  padding: 10px 14px 4px;
+  gap: 5px;
+  padding: 10px 12px 8px;
+  flex-shrink: 0;
 }
 
 .seg {
   flex: 1;
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.32);
+  height: 7px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.34);
   border: none;
   padding: 0;
   cursor: pointer;
@@ -187,13 +203,41 @@
 }
 
 .segActive {
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.45);
 }
 
 .segFill {
   height: 100%;
   background: #ffffff;
   width: 0%;
+}
+
+.stageCaptionSection {
+  position: relative;
+  width: 100%;
+  height: var(--locked-caption-h, auto);
+  flex-shrink: 0;
+  overflow-y: auto;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  background-color: var(--pattern-color, #14532d);
+}
+
+.stageMeasureWrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: grid;
+  justify-items: center;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.stageMeasureSlide {
+  grid-area: 1 / 1;
 }
 
 .stageCaption {
@@ -204,7 +248,7 @@
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  padding: 14px 18px 8px;
+  padding: 18px 18px 20px;
 }
 
 .stageStepLabel {
@@ -328,16 +372,29 @@
   .heroBannerPlaying {
     height: 100%;
     background-image: none;
-    align-items: center;
-    justify-content: center;
+    align-items: stretch;
+    justify-content: stretch;
     padding: 0;
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   .videoStage {
-    min-height: 100%;
-    justify-content: center;
-    padding: 0 0 24px;
+    height: 100%;
+  }
+
+  .videoUpperZone {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .videoCenterArea {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .videoBox video {
+    max-height: var(--video-max-h, 52vh);
   }
 
   .heroMedia {
