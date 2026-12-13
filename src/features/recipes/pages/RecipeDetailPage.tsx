@@ -63,6 +63,7 @@ export function RecipeDetailPage() {
   const [note, setNote] = useState("");
   const [deductionMsg, setDeductionMsg] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<string>("");
+  const [pantryInfoOpen, setPantryInfoOpen] = useState(false);
   const noteSaveTimerRef = useRef<number | null>(null);
   const heroStageRef = useRef<HeroMediaStageHandle | null>(null);
 
@@ -145,7 +146,6 @@ export function RecipeDetailPage() {
   }
 
   const isFav = favoriteIds.has(recipe.id);
-  const hasVideo = Boolean(recipe.video || recipe.remoteVideoUrl);
   const nutri = (recipe.scores || []).find((s) => s.id === "nutriscore");
   const green = (recipe.scores || []).find((s) => s.id === "greenscore");
   const utensilsText = formatUtensils(recipe.utensils);
@@ -365,7 +365,7 @@ export function RecipeDetailPage() {
                       alt=""
                       className={styles.ingredientThumb}
                     />
-                    {c.isOptional ? <span className={styles.optPill}>facultatif</span> : null}
+                    {c.isOptional ? <span className={styles.optPill}>Facultatif</span> : null}
                     {inStock ? <span className={styles.inStockPill}>En stock</span> : null}
                   </div>
                   <div className={styles.ingredientQty}>{formatIngredientQty(c, covers)}</div>
@@ -377,25 +377,37 @@ export function RecipeDetailPage() {
 
           {(recipe.additionalConstituents?.length ?? 0) > 0 ? (
             <div className={styles.pantryBox}>
-              <div className={styles.pantryTitle}>Assurez-vous d&apos;avoir…</div>
+              <div className={styles.pantryTitle}>Assurez-vous d&apos;avoir...</div>
               <p className={styles.pantryList}>
-                {recipe.additionalConstituents!
-                  .map((ac) => {
-                    const qty = formatIngredientQty(ac, covers);
-                    return qty ? `${ac.name} (${qty})` : ac.name;
-                  })
-                  .join(", ")}
+                {recipe.additionalConstituents!.map((ac, idx) => {
+                  const qty = formatIngredientQty(ac, covers);
+                  return (
+                    <span key={`${ac.id || ac.name}-${idx}`}>
+                      {idx > 0 ? ", " : ""}
+                      <span className={styles.pantryName}>{ac.name}</span>
+                      {qty ? <span className={styles.pantryQty}> ({qty})</span> : null}
+                    </span>
+                  );
+                })}{" "}
+                <button
+                  type="button"
+                  className={styles.pantryInfoBtn}
+                  aria-label="Informations sur les ingrédients d'assaisonnement"
+                  onClick={() => setPantryInfoOpen(true)}
+                >
+                  i
+                </button>
               </p>
             </div>
           ) : null}
 
           {utensilsText ? (
-            <>
+            <div className={styles.utensilsSection}>
               <div className={styles.sectionHeader}>
                 <h2>Ustensiles</h2>
               </div>
               <p className={styles.utensilsText}>{utensilsText}</p>
-            </>
+            </div>
           ) : null}
 
           {recipe.tip?.description ? (
@@ -430,23 +442,12 @@ export function RecipeDetailPage() {
 
           <ol className={styles.stepsList}>
             {(recipe.directions || []).map((step, idx) => {
-              const hasSeek = Boolean(hasVideo && step.videoTimecodeStart != null);
               const thumbs = (step.involvedIngredients || [])
                 .filter((ing) => Boolean(ing.imageUrl || ing.remoteImageUrl))
                 .slice(0, 2);
 
               return (
-                <li
-                  key={idx}
-                  className={`${styles.stepItem} ${hasSeek ? styles.stepSeekable : ""} ${
-                    idx === activeStepIndex ? styles.stepActive : ""
-                  }`}
-                  onClick={() => {
-                    if (hasSeek && step.videoTimecodeStart != null) {
-                      heroStageRef.current?.seekToTime(Number(step.videoTimecodeStart));
-                    }
-                  }}
-                >
+                <li key={idx} className={styles.stepItem}>
                   <div className={styles.stepThumbs}>
                     {thumbs.map((ing, tIdx) => (
                       <SmartImage
@@ -466,6 +467,36 @@ export function RecipeDetailPage() {
               );
             })}
           </ol>
+
+          {pantryInfoOpen ? (
+            <div
+              className={styles.modalBackdrop}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pantry-modal-title"
+              onClick={() => setPantryInfoOpen(false)}
+            >
+              <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+                <h3 id="pantry-modal-title" className={styles.modalTitle}>
+                  Assaisonnement
+                </h3>
+                <p className={styles.modalLead}>
+                  Vous avez déjà sûrement ces ingrédients dans vos placards (eau, sel, ...).
+                </p>
+                <p className={styles.modalBody}>
+                  Ces produits ne sont pas ajoutés à votre panier. Ajoutez-les manuellement à
+                  votre panier si il vous en manque.
+                </p>
+                <button
+                  type="button"
+                  className={styles.modalOkBtn}
+                  onClick={() => setPantryInfoOpen(false)}
+                >
+                  Okay
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           <div className={styles.stockActionRow}>
             <button
