@@ -14,6 +14,8 @@ import type { Recipe, RecipeConstituent } from "../../../domain/models/recipe";
 import { formatIngredientQty } from "../../../domain/services/quantityFormatter";
 import styles from "./HeroMediaStage.module.css";
 
+export const MAX_STEP_REPLAYS = 5;
+
 export interface HeroMediaStageHandle {
   seekToTime: (seconds: number) => void;
 }
@@ -60,6 +62,13 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
     const measureRef = useRef<HTMLDivElement | null>(null);
     const pendingSeekRef = useRef<number | null>(null);
 
+    // Track step-loop state via refs so rAF / media callbacks stay synchronous and race-free
+    const replaysRef = useRef(0);
+    const isLoopSeekingRef = useRef(false);
+    const pausedAtStepEndRef = useRef(false);
+    const activeStepRef = useRef(activeStepIndex);
+    activeStepRef.current = activeStepIndex;
+
     const [videoSrc, setVideoSrc] = useState(recipe.video || recipe.remoteVideoUrl || "");
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
@@ -73,7 +82,18 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
       setCurrentTime(0);
       setDuration(0);
       pendingSeekRef.current = null;
+      replaysRef.current = 0;
+      isLoopSeekingRef.current = false;
+      pausedAtStepEndRef.current = false;
     }, [recipe.id, recipe.video, recipe.remoteVideoUrl]);
+
+    useEffect(() => {
+      if (!playingVideo) {
+        replaysRef.current = 0;
+        isLoopSeekingRef.current = false;
+        pausedAtStepEndRef.current = false;
+      }
+    }, [playingVideo]);
 
     const stepTimecodes = useMemo(
       () =>
@@ -95,54 +115,153 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
       [stepTimecodes]
     );
 
-    const syncFromVideo = useCallback(
+    const getStepBounds = useCallback(
+      (stepIdx: number, videoDur: number): { start: number; end: number | null } => {
+        const start = stepIdx < 0 ? 0 : (stepTimecodes[stepIdx] ?? 0);
+        const nextIdx = stepIdx + 1;
+        if (nextIdx >= 0 && nextIdx < stepTimecodes.length) {
+          const nextTc = stepTimecodes[nextIdx];
+          if (nextTc != null && nextTc > start) {
+            return { start, end: nextTc };
+          }
+        }
+        if (Number.isFinite(videoDur) && videoDur > start) {
+          return { start, end: videoDur };
+        }
+        return { start, end: null };
+      },
+      [stepTimecodes]
+    );
+
+    const handleStepBoundaryReached = useCallback(
+      (videoEl: HTMLVideoElement, start: number, end: number) => {
+        if (isLoopSeekingRef.current || pausedAtStepEndRef.current) return;
+
+        if (replaysRef.current < MAX_STEP_REPLAYS) {
+          isLoopSeekingRef.current = true;
+          replaysRef.current += 1;
+          videoEl.currentTime = start;
+          setCurrentTime(start);
+          void videoEl.play().catch(() => {});
+        } else {
+          pausedAtStepEndRef.current = true;
+          videoEl.pause();
+          const holdTime = Math.max(start, end - 0.05);
+          if (Math.abs((videoEl.currentTime || 0) - holdTime) > 0.05) {
+            videoEl.currentTime = holdTime;
+          }
+          setCurrentTime(end);
+        }
+      },
+      []
+    );
+
+    const checkVideoProgress = useCallback(
       (videoEl: HTMLVideoElement | null) => {
         if (!videoEl) return;
         const t = videoEl.currentTime || 0;
-        const dur = videoEl.duration || 0;
-        setCurrentTime(t);
-        setDuration(dur);
-        onActiveStepChange(findStepAtTime(t));
-      },
-      [findStepAtTime, onActiveStepChange]
-    );
+        const rawDur = videoEl.duration;
+        const dur = Number.isFinite(rawDur) && rawDur > 0 ? rawDur : duration;
+        if (dur > 0 && dur !== duration) {
+          setDuration(dur);
+        }
 
-    const applySeek = useCallback(
-      (seconds: number) => {
-        const videoEl = videoRef.current;
-        if (!videoEl) {
-          pendingSeekRef.current = seconds;
+        const { start, end } = getStepBounds(activeStepRef.current, dur);
+
+        if (isLoopSeekingRef.current) {
+          if (end == null || t < end - 0.2) {
+            isLoopSeekingRef.current = false;
+          } else {
+            return;
+          }
+        }
+
+        if (pausedAtStepEndRef.current) {
           return;
         }
-        videoEl.currentTime = seconds;
-        void videoEl.play().catch(() => {});
-        syncFromVideo(videoEl);
+
+        if (end != null && t >= end - 0.05) {
+          handleStepBoundaryReached(videoEl, start, end);
+          return;
+        }
+
+        if (t < start - 0.2) {
+          isLoopSeekingRef.current = true;
+          videoEl.currentTime = start;
+          setCurrentTime(start);
+          return;
+        }
+
+        setCurrentTime(t);
       },
-      [syncFromVideo]
+      [duration, getStepBounds, handleStepBoundaryReached]
+    );
+
+    // High-precision rAF polling while playing so step cuts don't leak frames of the next step
+    useEffect(() => {
+      if (!playingVideo) return;
+      let rafId = 0;
+      const tick = () => {
+        const v = videoRef.current;
+        if (v && !v.paused && !v.seeking) {
+          checkVideoProgress(v);
+        }
+        rafId = window.requestAnimationFrame(tick);
+      };
+      rafId = window.requestAnimationFrame(tick);
+      return () => window.cancelAnimationFrame(rafId);
+    }, [playingVideo, checkVideoProgress]);
+
+    const goToStep = useCallback(
+      (idx: number) => {
+        const clamped = Math.max(-1, Math.min((recipe.directions?.length || 0) - 1, idx));
+        const target =
+          clamped < 0 ? 0 : Number(recipe.directions[clamped]?.videoTimecodeStart ?? 0);
+
+        replaysRef.current = 0;
+        pausedAtStepEndRef.current = false;
+        activeStepRef.current = clamped;
+        onActiveStepChange(clamped);
+
+        const videoEl = videoRef.current;
+        if (!videoEl) {
+          pendingSeekRef.current = target;
+          return;
+        }
+
+        isLoopSeekingRef.current = true;
+        videoEl.currentTime = target;
+        setCurrentTime(target);
+        void videoEl.play().catch(() => {});
+      },
+      [recipe.directions, onActiveStepChange]
     );
 
     useImperativeHandle(
       ref,
       () => ({
         seekToTime(seconds: number) {
+          const targetStep = findStepAtTime(seconds);
+          replaysRef.current = 0;
+          pausedAtStepEndRef.current = false;
+          activeStepRef.current = targetStep;
+          onActiveStepChange(targetStep);
+
           if (!playingVideo) {
             pendingSeekRef.current = seconds;
             onStartVideo();
           } else {
-            applySeek(seconds);
+            const videoEl = videoRef.current;
+            if (videoEl) {
+              isLoopSeekingRef.current = true;
+              videoEl.currentTime = seconds;
+              setCurrentTime(seconds);
+              void videoEl.play().catch(() => {});
+            }
           }
         },
       }),
-      [playingVideo, onStartVideo, applySeek]
-    );
-
-    const seekToStep = useCallback(
-      (idx: number) => {
-        const target =
-          idx < 0 ? 0 : (recipe.directions[idx]?.videoTimecodeStart ?? 0);
-        applySeek(target);
-      },
-      [recipe.directions, applySeek]
+      [playingVideo, onStartVideo, findStepAtTime, onActiveStepChange]
     );
 
     const hasVideo = Boolean(recipe.video || recipe.remoteVideoUrl);
@@ -288,6 +407,8 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
         );
       });
 
+    const activeSegmentIndex = activeStepIndex + 1;
+
     return (
       <div className={`${styles.hero} ${playingVideo ? styles.heroPlaying : ""}`}>
         <button type="button" className={styles.backFab} onClick={onBack}>
@@ -314,7 +435,7 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
                       className={`${styles.stepArrow} ${styles.stepArrowPrev}`}
                       aria-label="Étape précédente"
                       disabled={activeStepIndex < 0}
-                      onClick={() => seekToStep(Math.max(-1, activeStepIndex - 1))}
+                      onClick={() => goToStep(activeStepIndex - 1)}
                     >
                       ‹
                     </button>
@@ -329,14 +450,45 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
                         src={videoSrc}
                         onLoadedMetadata={(e) => {
                           const v = e.currentTarget;
+                          if (Number.isFinite(v.duration) && v.duration > 0) {
+                            setDuration(v.duration);
+                          }
                           if (pendingSeekRef.current != null) {
+                            isLoopSeekingRef.current = true;
                             v.currentTime = pendingSeekRef.current;
+                            setCurrentTime(pendingSeekRef.current);
                             pendingSeekRef.current = null;
                             void v.play().catch(() => {});
+                          } else {
+                            checkVideoProgress(v);
                           }
-                          syncFromVideo(v);
                         }}
-                        onTimeUpdate={(e) => syncFromVideo(e.currentTarget)}
+                        onTimeUpdate={(e) => checkVideoProgress(e.currentTarget)}
+                        onSeeked={() => {
+                          isLoopSeekingRef.current = false;
+                        }}
+                        onPlay={(e) => {
+                          const v = e.currentTarget;
+                          if (pausedAtStepEndRef.current) {
+                            const rawDur = v.duration;
+                            const dur =
+                              Number.isFinite(rawDur) && rawDur > 0 ? rawDur : duration;
+                            const { start } = getStepBounds(activeStepRef.current, dur);
+                            pausedAtStepEndRef.current = false;
+                            replaysRef.current = 0;
+                            isLoopSeekingRef.current = true;
+                            v.currentTime = start;
+                            setCurrentTime(start);
+                          }
+                        }}
+                        onEnded={(e) => {
+                          const v = e.currentTarget;
+                          const rawDur = v.duration;
+                          const dur =
+                            Number.isFinite(rawDur) && rawDur > 0 ? rawDur : duration;
+                          const { start, end } = getStepBounds(activeStepRef.current, dur);
+                          handleStepBoundaryReached(v, start, end ?? (v.currentTime || dur || 0));
+                        }}
                         onError={() => {
                           if (recipe.remoteVideoUrl && videoSrc !== recipe.remoteVideoUrl) {
                             setVideoSrc(recipe.remoteVideoUrl);
@@ -350,39 +502,41 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
                       className={`${styles.stepArrow} ${styles.stepArrowNext}`}
                       aria-label="Étape suivante"
                       disabled={activeStepIndex >= (recipe.directions?.length || 0) - 1}
-                      onClick={() =>
-                        seekToStep(
-                          Math.min((recipe.directions?.length || 1) - 1, activeStepIndex + 1)
-                        )
-                      }
+                      onClick={() => goToStep(activeStepIndex + 1)}
                     >
                       ›
                     </button>
                   </div>
                 </div>
 
-                <div ref={segmentsRef} className={styles.segments}>
+                <div
+                  ref={segmentsRef}
+                  className={styles.segments}
+                  aria-label="Progression des étapes"
+                >
                   {Array.from({ length: totalSegments }).map((_, idx) => {
                     const start = segStarts[idx] ?? 0;
                     const end = segStarts[idx + 1] ?? (duration || start + 5);
-                    const isDone = currentTime >= end && idx < totalSegments - 1;
-                    const isActive = !isDone && currentTime >= start;
+                    const isDone = idx < activeSegmentIndex;
+                    const isActive = idx === activeSegmentIndex;
                     const pct = isDone
                       ? 100
                       : isActive && end > start
-                        ? Math.min(100, Math.max(0, ((currentTime - start) / (end - start)) * 100))
+                        ? pausedAtStepEndRef.current
+                          ? 100
+                          : Math.min(
+                              100,
+                              Math.max(0, ((currentTime - start) / (end - start)) * 100)
+                            )
                         : 0;
 
                     return (
-                      <button
+                      <div
                         key={idx}
-                        type="button"
                         className={`${styles.seg} ${isDone ? styles.segDone : ""} ${isActive ? styles.segActive : ""}`}
-                        aria-label={`Aller à l'étape ${idx}`}
-                        onClick={() => seekToStep(idx - 1)}
                       >
                         <div className={styles.segFill} style={{ width: `${pct}%` }} />
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
