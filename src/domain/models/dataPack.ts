@@ -9,87 +9,95 @@ export interface PopoteDataPack {
   ingredients: RawIngredient[];
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  Boolean(v) && typeof v === "object" && !Array.isArray(v);
+const str = (v: unknown, fallback = ""): string => (typeof v === "string" ? v : fallback);
+const num = (v: unknown, fallback = 0): number => (typeof v === "number" ? v : fallback);
+const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const normalizeList = <T>(raw: unknown, normalize: (item: unknown) => T | null): T[] =>
+  arr(raw).map(normalize).filter((item): item is T => item !== null);
+
 function normalizeRecipe(input: unknown): Recipe | null {
-  if (!input || typeof input !== "object") return null;
-  const r = input as Record<string, unknown>;
-  const title = typeof r.title === "string" ? r.title.trim() : "";
-  const id = typeof r.id === "string" && r.id.trim() ? r.id.trim() : "";
-  const slug = typeof r.slug === "string" && r.slug.trim() ? r.slug.trim() : id;
+  if (!isRecord(input)) return null;
+  const title = str(input.title).trim();
+  const id = str(input.id).trim();
+  const slug = str(input.slug).trim() || id;
   if (!title || !id || !slug) return null;
+
+  const preparationTime = num(input.preparationTime);
+  const cookingTime = num(input.cookingTime);
+  const covers = num(input.covers);
+  const remoteImageUrl = str(input.remoteImageUrl);
+  const remoteVideoUrl = str(input.remoteVideoUrl);
+  const video = str(input.video);
 
   return {
     id,
     slug,
     title,
-    description: typeof r.description === "string" ? r.description : "",
-    author:
-      r.author && typeof r.author === "object"
-        ? {
-            name: String((r.author as Record<string, unknown>).name || ""),
-            imageUrl: String((r.author as Record<string, unknown>).imageUrl || ""),
-          }
-        : null,
-    backgroundColor: typeof r.backgroundColor === "string" ? r.backgroundColor : "#14532d",
-    backgroundPatternUrl: typeof r.backgroundPatternUrl === "string" ? r.backgroundPatternUrl : "",
-    difficulty: typeof r.difficulty === "number" ? r.difficulty : 1,
-    likes: typeof r.likes === "number" ? r.likes : 0,
-    votesCount: typeof r.votesCount === "number" ? r.votesCount : 0,
-    calories: typeof r.calories === "number" ? r.calories : null,
-    nutritionalFacts: Array.isArray(r.nutritionalFacts) ? r.nutritionalFacts : [],
-    utensils: Array.isArray(r.utensils) ? r.utensils.filter((u): u is string => typeof u === "string") : [],
-    scores: Array.isArray(r.scores) ? r.scores : [],
-    rating: typeof r.rating === "number" ? r.rating : null,
-    preparationTime: typeof r.preparationTime === "number" ? r.preparationTime : 0,
-    cookingTime: typeof r.cookingTime === "number" ? r.cookingTime : 0,
-    totalTime:
-      typeof r.totalTime === "number"
-        ? r.totalTime
-        : (typeof r.preparationTime === "number" ? r.preparationTime : 0) +
-          (typeof r.cookingTime === "number" ? r.cookingTime : 0),
-    covers: typeof r.covers === "number" && r.covers > 0 ? r.covers : 2,
-    priceLevel: typeof r.priceLevel === "number" ? r.priceLevel : 1,
-    priceLabel: typeof r.priceLabel === "string" ? r.priceLabel : "",
-    eatingHabits:
-      r.eatingHabits && typeof r.eatingHabits === "object"
-        ? (r.eatingHabits as Recipe["eatingHabits"])
-        : {},
-    image: typeof r.image === "string" ? r.image : "",
-    ...(typeof r.remoteImageUrl === "string" && r.remoteImageUrl
-      ? { remoteImageUrl: r.remoteImageUrl }
+    description: str(input.description),
+    author: isRecord(input.author)
+      ? {
+          name: String(input.author.name || ""),
+          imageUrl: String(input.author.imageUrl || ""),
+        }
+      : null,
+    backgroundColor: str(input.backgroundColor, "#14532d"),
+    backgroundPatternUrl: str(input.backgroundPatternUrl),
+    difficulty: num(input.difficulty, 1),
+    likes: num(input.likes),
+    votesCount: num(input.votesCount),
+    calories: typeof input.calories === "number" ? input.calories : null,
+    nutritionalFacts: arr(input.nutritionalFacts).filter(
+      isRecord
+    ) as unknown as Recipe["nutritionalFacts"],
+    utensils: arr(input.utensils).filter((u): u is string => typeof u === "string"),
+    scores: arr(input.scores).filter(isRecord) as unknown as Recipe["scores"],
+    rating: typeof input.rating === "number" ? input.rating : null,
+    preparationTime,
+    cookingTime,
+    totalTime: num(input.totalTime, preparationTime + cookingTime),
+    covers: covers > 0 ? covers : 2,
+    priceLevel: num(input.priceLevel, 1),
+    priceLabel: str(input.priceLabel),
+    eatingHabits: isRecord(input.eatingHabits)
+      ? (input.eatingHabits as Recipe["eatingHabits"])
+      : {},
+    image: str(input.image),
+    ...(remoteImageUrl ? { remoteImageUrl } : {}),
+    video: video || null,
+    ...(remoteVideoUrl ? { remoteVideoUrl } : {}),
+    ...(isRecord(input.tip) ? { tip: input.tip as unknown as Recipe["tip"] } : {}),
+    constituents: arr(input.constituents).filter(isRecord) as unknown as Recipe["constituents"],
+    ...(Array.isArray(input.additionalConstituents)
+      ? {
+          additionalConstituents: input.additionalConstituents.filter(
+            isRecord
+          ) as unknown as Recipe["additionalConstituents"],
+        }
       : {}),
-    video: typeof r.video === "string" && r.video ? r.video : null,
-    ...(typeof r.remoteVideoUrl === "string" && r.remoteVideoUrl
-      ? { remoteVideoUrl: r.remoteVideoUrl }
-      : {}),
-    ...(r.tip && typeof r.tip === "object" ? { tip: r.tip as Recipe["tip"] } : {}),
-    constituents: Array.isArray(r.constituents) ? r.constituents : [],
-    ...(Array.isArray(r.additionalConstituents)
-      ? { additionalConstituents: r.additionalConstituents }
-      : {}),
-    directions: Array.isArray(r.directions) ? r.directions : [],
+    directions: arr(input.directions).filter(isRecord) as unknown as Recipe["directions"],
   };
 }
 
 function normalizeIngredient(input: unknown): RawIngredient | null {
-  if (!input || typeof input !== "object") return null;
-  const i = input as Record<string, unknown>;
-  const id = typeof i.id === "string" ? i.id.trim() : "";
-  const name = typeof i.name === "string" ? i.name.trim() : "";
+  if (!isRecord(input)) return null;
+  const id = str(input.id).trim();
+  const name = str(input.name).trim();
   if (!id || !name) return null;
+  const remoteImageUrl = str(input.remoteImageUrl);
   return {
     id,
     name,
-    imageUrl: typeof i.imageUrl === "string" ? i.imageUrl : "",
-    ...(typeof i.remoteImageUrl === "string" && i.remoteImageUrl
-      ? { remoteImageUrl: i.remoteImageUrl }
-      : {}),
-    isBasicIngredient: Boolean(i.isBasicIngredient),
+    imageUrl: str(input.imageUrl),
+    ...(remoteImageUrl ? { remoteImageUrl } : {}),
+    isBasicIngredient: Boolean(input.isBasicIngredient),
   };
 }
 
 export function parsePopoteDataPack(raw: unknown): PopoteDataPack {
   if (Array.isArray(raw)) {
-    const recipes = raw.map(normalizeRecipe).filter((r): r is Recipe => r !== null);
+    const recipes = normalizeList(raw, normalizeRecipe);
     if (recipes.length === 0) {
       throw new Error("Aucune recette valide trouvée dans le fichier JSON.");
     }
@@ -102,29 +110,24 @@ export function parsePopoteDataPack(raw: unknown): PopoteDataPack {
     };
   }
 
-  if (!raw || typeof raw !== "object") {
+  if (!isRecord(raw)) {
     throw new Error("Format JSON invalide : objet ou tableau de recettes attendu.");
   }
 
-  const obj = raw as Record<string, unknown>;
-  if (!Array.isArray(obj.recipes)) {
+  if (!Array.isArray(raw.recipes)) {
     throw new Error("Champ 'recipes' manquant dans le fichier PopoteDataPack.");
   }
 
-  const recipes = obj.recipes.map(normalizeRecipe).filter((r): r is Recipe => r !== null);
+  const recipes = normalizeList(raw.recipes, normalizeRecipe);
   if (recipes.length === 0) {
     throw new Error("Le catalogue ne contient aucune recette valide.");
   }
 
-  const ingredients = Array.isArray(obj.ingredients)
-    ? obj.ingredients.map(normalizeIngredient).filter((i): i is RawIngredient => i !== null)
-    : [];
-
   return {
     format: "popote-data-pack",
-    version: typeof obj.version === "number" ? obj.version : 1,
-    exportedAt: typeof obj.exportedAt === "string" ? obj.exportedAt : new Date().toISOString(),
+    version: num(raw.version, 1),
+    exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : new Date().toISOString(),
     recipes,
-    ingredients,
+    ingredients: normalizeList(raw.ingredients, normalizeIngredient),
   };
 }

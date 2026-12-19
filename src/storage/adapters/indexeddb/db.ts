@@ -1,4 +1,10 @@
-import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import {
+  openDB,
+  type DBSchema,
+  type IDBPDatabase,
+  type IDBPObjectStore,
+  type StoreNames,
+} from "idb";
 import type { Household } from "../../../domain/models/household";
 import type { RawIngredient } from "../../../domain/models/ingredient";
 import type { Recipe } from "../../../domain/models/recipe";
@@ -111,6 +117,24 @@ export interface PopoteDBSchema extends DBSchema {
 
 export type PopoteDatabase = IDBPDatabase<PopoteDBSchema>;
 
+type HouseholdStoreName =
+  | "household_recipes"
+  | "household_ingredients"
+  | "recipe_favorites"
+  | "recipe_notes"
+  | "household_stock";
+
+function ensureHouseholdStore<Name extends HouseholdStoreName>(
+  db: PopoteDatabase,
+  name: Name,
+  idField: keyof PopoteDBSchema[Name]["value"] & string
+): IDBPObjectStore<PopoteDBSchema, StoreNames<PopoteDBSchema>[], Name, "versionchange"> | null {
+  if (db.objectStoreNames.contains(name)) return null;
+  const store = db.createObjectStore(name, { keyPath: ["householdId", idField] });
+  store.createIndex("by_household", "householdId");
+  return store;
+}
+
 export async function openPopoteDb(dbName = "popote_db"): Promise<PopoteDatabase> {
   return openDB<PopoteDBSchema>(dbName, 3, {
     upgrade(db) {
@@ -118,41 +142,12 @@ export async function openPopoteDb(dbName = "popote_db"): Promise<PopoteDatabase
         db.createObjectStore("households", { keyPath: "id" });
       }
 
-      if (!db.objectStoreNames.contains("household_recipes")) {
-        const recipeStore = db.createObjectStore("household_recipes", {
-          keyPath: ["householdId", "id"],
-        });
-        recipeStore.createIndex("by_household", "householdId");
-        recipeStore.createIndex("by_household_slug", ["householdId", "slug"]);
-      }
-
-      if (!db.objectStoreNames.contains("household_ingredients")) {
-        const ingStore = db.createObjectStore("household_ingredients", {
-          keyPath: ["householdId", "id"],
-        });
-        ingStore.createIndex("by_household", "householdId");
-      }
-
-      if (!db.objectStoreNames.contains("recipe_favorites")) {
-        const favStore = db.createObjectStore("recipe_favorites", {
-          keyPath: ["householdId", "recipeId"],
-        });
-        favStore.createIndex("by_household", "householdId");
-      }
-
-      if (!db.objectStoreNames.contains("recipe_notes")) {
-        const noteStore = db.createObjectStore("recipe_notes", {
-          keyPath: ["householdId", "recipeId"],
-        });
-        noteStore.createIndex("by_household", "householdId");
-      }
-
-      if (!db.objectStoreNames.contains("household_stock")) {
-        const stockStore = db.createObjectStore("household_stock", {
-          keyPath: ["householdId", "uid"],
-        });
-        stockStore.createIndex("by_household", "householdId");
-      }
+      const recipeStore = ensureHouseholdStore(db, "household_recipes", "id");
+      recipeStore?.createIndex("by_household_slug", ["householdId", "slug"]);
+      ensureHouseholdStore(db, "household_ingredients", "id");
+      ensureHouseholdStore(db, "recipe_favorites", "recipeId");
+      ensureHouseholdStore(db, "recipe_notes", "recipeId");
+      ensureHouseholdStore(db, "household_stock", "uid");
 
       if (!db.objectStoreNames.contains("app_meta")) {
         db.createObjectStore("app_meta", { keyPath: "key" });

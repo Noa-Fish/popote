@@ -11,6 +11,8 @@ import {
 import type { StockRepository } from "../../contracts";
 import type { PopoteDatabase } from "./db";
 
+const roundQty = (value: number): number => Number(value.toFixed(2));
+
 function generateUid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();
@@ -45,34 +47,30 @@ export class IndexedDbStockRepo implements StockRepository {
       })
     );
 
-    if (mergeCandidate) {
-      const updated: StockItem = {
-        ...mergeCandidate,
-        qty: Number((mergeCandidate.qty + qtyToAdd).toFixed(2)),
-        imageUrl: mergeCandidate.imageUrl || input.imageUrl || "",
-        ingredientId: mergeCandidate.ingredientId || input.ingredientId || "",
-        updatedAt: nowIso,
-      };
-      await db.put("household_stock", updated);
-      return updated;
-    }
+    const item: StockItem = mergeCandidate
+      ? {
+          ...mergeCandidate,
+          qty: roundQty(mergeCandidate.qty + qtyToAdd),
+          imageUrl: mergeCandidate.imageUrl || input.imageUrl || "",
+          ingredientId: mergeCandidate.ingredientId || input.ingredientId || "",
+          updatedAt: nowIso,
+        }
+      : {
+          uid: generateUid(),
+          householdId,
+          ingredientId: input.ingredientId || "",
+          name: trimmedName,
+          qty: roundQty(qtyToAdd),
+          unit: normalizedUnit,
+          zone: input.zone,
+          expiresAt: normalizedExp,
+          imageUrl: input.imageUrl || "",
+          addedAt: toIsoDate(),
+          updatedAt: nowIso,
+        };
 
-    const created: StockItem = {
-      uid: generateUid(),
-      householdId,
-      ingredientId: input.ingredientId || "",
-      name: trimmedName,
-      qty: Number(qtyToAdd.toFixed(2)),
-      unit: normalizedUnit,
-      zone: input.zone,
-      expiresAt: normalizedExp,
-      imageUrl: input.imageUrl || "",
-      addedAt: toIsoDate(),
-      updatedAt: nowIso,
-    };
-
-    await db.put("household_stock", created);
-    return created;
+    await db.put("household_stock", item);
+    return item;
   }
 
   async updateStockItem(
@@ -84,7 +82,7 @@ export class IndexedDbStockRepo implements StockRepository {
     const current = await db.get("household_stock", [householdId, uid]);
     if (!current) return null;
 
-    const nextQty = patch.qty !== undefined ? Number(patch.qty.toFixed(2)) : current.qty;
+    const nextQty = patch.qty !== undefined ? roundQty(patch.qty) : current.qty;
     if (nextQty <= 0) {
       await db.delete("household_stock", [householdId, uid]);
       return null;
@@ -112,9 +110,7 @@ export class IndexedDbStockRepo implements StockRepository {
     if (uids.length === 0) return;
     const db = await this.dbPromise;
     const tx = db.transaction("household_stock", "readwrite");
-    for (const uid of uids) {
-      await tx.store.delete([householdId, uid]);
-    }
+    await Promise.all(uids.map((uid) => tx.store.delete([householdId, uid])));
     await tx.done;
   }
 
@@ -122,9 +118,7 @@ export class IndexedDbStockRepo implements StockRepository {
     if (items.length === 0) return;
     const db = await this.dbPromise;
     const tx = db.transaction("household_stock", "readwrite");
-    for (const item of items) {
-      await tx.store.put(item);
-    }
+    await Promise.all(items.map((item) => tx.store.put(item)));
     await tx.done;
   }
 }

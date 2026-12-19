@@ -45,48 +45,40 @@ export function countActiveAdvancedFilters(filters: RecipeFilterState): number {
   );
 }
 
+const SORT_COMPARATORS: Partial<Record<RecipeSortOption, (a: Recipe, b: Recipe) => number>> = {
+  rating: (a, b) => (b.rating || 0) - (a.rating || 0),
+  time: (a, b) => (a.totalTime || 999) - (b.totalTime || 999),
+  likes: (a, b) => (b.likes || 0) - (a.likes || 0),
+};
+
 export function filterAndSortRecipes(
   recipes: Recipe[],
   filters: RecipeFilterState,
   favoriteIds: Set<string>
 ): Recipe[] {
   const q = normalizeText(filters.searchQuery.trim());
+  const selectedNeedles = filters.selectedIngredients.map(normalizeText);
 
   const filtered = recipes.filter((r) => {
     if (filters.quickFilter === "favs" && !favoriteIds.has(r.id)) return false;
 
-    if (filters.selectedIngredients.length > 0) {
+    if (selectedNeedles.length > 0) {
       const recipeIngs = (r.constituents || []).map((c) => normalizeText(c.name));
-      const hasAll = filters.selectedIngredients.every((sel) => {
-        const needle = normalizeText(sel);
-        return recipeIngs.some((ri) => ri.includes(needle));
-      });
-      if (!hasAll) return false;
+      if (!selectedNeedles.every((needle) => recipeIngs.some((ri) => ri.includes(needle)))) {
+        return false;
+      }
     }
 
-    for (const h of filters.selectedHabits) {
-      if (!r.eatingHabits?.[h]) return false;
-    }
+    if (!filters.selectedHabits.every((h) => r.eatingHabits?.[h])) return false;
 
     if (filters.maxTime && r.totalTime > filters.maxTime) return false;
     if (filters.priceLevel && r.priceLevel !== filters.priceLevel) return false;
     if (filters.videoOnly && !r.video) return false;
 
     if (!q) return true;
-    return (
-      normalizeText(r.title).includes(q) || normalizeText(r.description).includes(q)
-    );
+    return normalizeText(r.title).includes(q) || normalizeText(r.description).includes(q);
   });
 
-  if (filters.sortBy === "rating") {
-    return [...filtered].sort((a, b) => (b.rating || 0) - (a.rating || 0));
-  }
-  if (filters.sortBy === "time") {
-    return [...filtered].sort((a, b) => (a.totalTime || 999) - (b.totalTime || 999));
-  }
-  if (filters.sortBy === "likes") {
-    return [...filtered].sort((a, b) => (b.likes || 0) - (a.likes || 0));
-  }
-
-  return filtered;
+  const comparator = SORT_COMPARATORS[filters.sortBy];
+  return comparator ? [...filtered].sort(comparator) : filtered;
 }

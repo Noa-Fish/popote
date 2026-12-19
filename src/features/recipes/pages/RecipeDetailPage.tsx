@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DifficultyBars } from "../../../components/ui/DifficultyBars";
 import {
@@ -25,6 +25,8 @@ import { useHousehold } from "../../household/HouseholdContext";
 import { HeroMediaStage, type HeroMediaStageHandle } from "../components/HeroMediaStage";
 import { useWakeLock } from "../hooks/useWakeLock";
 import styles from "./RecipeDetailPage.module.css";
+
+const SAFE_CSS_URL_RE = /^(https?:\/\/|\/)[^'"()\r\n\\]+$/;
 
 function StarsRow({ rating }: { rating: number | null }) {
   const filledCount = rating ? Math.round(rating) : 0;
@@ -54,7 +56,7 @@ export function RecipeDetailPage() {
   } = useHousehold();
   const { supported: wakeLockSupported, enabled: wakeEnabled, setWakeLockEnabled } = useWakeLock();
 
-  const decodedSlug = slug ? decodeURIComponent(slug) : "";
+  const decodedSlug = slug ?? "";
   const recipe = recipes.find((r) => r.slug === decodedSlug) || null;
 
   const [covers, setCovers] = useState(4);
@@ -64,12 +66,33 @@ export function RecipeDetailPage() {
   const [deductionMsg, setDeductionMsg] = useState<string | null>(null);
   const [actionToast, setActionToast] = useState<string>("");
   const [pantryInfoOpen, setPantryInfoOpen] = useState(false);
+  const [deducting, setDeducting] = useState(false);
   const noteSaveTimerRef = useRef<number | null>(null);
+  const pendingNoteRef = useRef<{
+    householdId: string;
+    recipeId: string;
+    content: string;
+  } | null>(null);
   const heroStageRef = useRef<HeroMediaStageHandle | null>(null);
+
+  const flushNoteSave = useCallback(() => {
+    if (noteSaveTimerRef.current !== null) {
+      window.clearTimeout(noteSaveTimerRef.current);
+      noteSaveTimerRef.current = null;
+    }
+    const pending = pendingNoteRef.current;
+    if (!pending) return;
+    pendingNoteRef.current = null;
+    void storage.interactions.saveNote(pending.householdId, pending.recipeId, pending.content);
+  }, [storage]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [decodedSlug]);
+
+  useEffect(() => {
+    setDeductionMsg(null);
+  }, [recipe?.id]);
 
   useEffect(() => {
     if (!recipe) return;
@@ -86,37 +109,22 @@ export function RecipeDetailPage() {
 
     return () => {
       cancelled = true;
+      flushNoteSave();
     };
-  }, [recipe, storage, activeHousehold.id]);
-
-  useEffect(() => {
-    return () => {
-      if (noteSaveTimerRef.current !== null) {
-        window.clearTimeout(noteSaveTimerRef.current);
-      }
-    };
-  }, []);
+  }, [recipe, storage, activeHousehold.id, flushNoteSave]);
 
   const handleNoteChange = (nextVal: string) => {
     setNote(nextVal);
     if (!recipe) return;
+    pendingNoteRef.current = {
+      householdId: activeHousehold.id,
+      recipeId: recipe.id,
+      content: nextVal,
+    };
     if (noteSaveTimerRef.current !== null) {
       window.clearTimeout(noteSaveTimerRef.current);
     }
-    const targetRecipeId = recipe.id;
-    const targetHouseholdId = activeHousehold.id;
-    noteSaveTimerRef.current = window.setTimeout(() => {
-      void storage.interactions.saveNote(targetHouseholdId, targetRecipeId, nextVal);
-    }, 300);
-  };
-
-  const flushNoteSave = () => {
-    if (!recipe) return;
-    if (noteSaveTimerRef.current !== null) {
-      window.clearTimeout(noteSaveTimerRef.current);
-      noteSaveTimerRef.current = null;
-    }
-    void storage.interactions.saveNote(activeHousehold.id, recipe.id, note);
+    noteSaveTimerRef.current = window.setTimeout(flushNoteSave, 300);
   };
 
   if (isLoading) {
@@ -145,10 +153,19 @@ export function RecipeDetailPage() {
     );
   }
 
+  const constituents = recipe.constituents || [];
+  const scores = recipe.scores || [];
+  const inStockFlags = constituents.map((c) => Boolean(findMatchingStockItem(stockItems, c)));
+  const hasStockMatch = inStockFlags.some(Boolean);
   const isFav = favoriteIds.has(recipe.id);
-  const nutri = (recipe.scores || []).find((s) => s.id === "nutriscore");
-  const green = (recipe.scores || []).find((s) => s.id === "greenscore");
+  const [nutri, green] = ["nutriscore", "greenscore"].map((id) =>
+    scores.find((s) => s.id === id)
+  );
   const utensilsText = formatUtensils(recipe.utensils);
+  const safePatternUrl =
+    recipe.backgroundPatternUrl && SAFE_CSS_URL_RE.test(recipe.backgroundPatternUrl)
+      ? recipe.backgroundPatternUrl
+      : null;
 
   const bgColor = recipe.backgroundColor || "#14532d";
   const patternText = (() => {
@@ -171,10 +188,23 @@ export function RecipeDetailPage() {
   const layoutStyle = {
     "--pattern-color": bgColor,
     "--pattern-text": patternText,
-    "--pattern-img": recipe.backgroundPatternUrl
-      ? `url('${recipe.backgroundPatternUrl}')`
-      : "none",
+    "--pattern-img": safePatternUrl ? `url('${safePatternUrl}')` : "none",
   } as CSSProperties;
+
+  const setVideoPlaying = (playing: boolean) => {
+    setPlayingVideo(playing);
+    setActiveStepIndex(-1);
+  };
+
+  const stats = [
+    { icon: <KnifeIcon />, value: formatDuration(recipe.preparationTime), label: "Préparation" },
+    { icon: <PotIcon />, value: formatDuration(recipe.cookingTime), label: "Cuisson" },
+    {
+      icon: <FlameIcon />,
+      value: recipe.calories != null ? `${recipe.calories} kcal` : "—",
+      label: "Par portion",
+    },
+  ];
 
   const goBack = () => navigate("/");
 
@@ -187,14 +217,8 @@ export function RecipeDetailPage() {
           covers={covers}
           playingVideo={playingVideo}
           activeStepIndex={activeStepIndex}
-          onStartVideo={() => {
-            setPlayingVideo(true);
-            setActiveStepIndex(-1);
-          }}
-          onCloseVideo={() => {
-            setPlayingVideo(false);
-            setActiveStepIndex(-1);
-          }}
+          onStartVideo={() => setVideoPlaying(true)}
+          onCloseVideo={() => setVideoPlaying(false)}
           onActiveStepChange={setActiveStepIndex}
           onBack={goBack}
         />
@@ -313,21 +337,13 @@ export function RecipeDetailPage() {
           {actionToast ? <div className={styles.actionToast}>{actionToast}</div> : null}
 
           <div className={styles.statsBand}>
-            <div className={styles.statItem}>
-              <KnifeIcon />
-              <strong>{formatDuration(recipe.preparationTime)}</strong>
-              <span>Préparation</span>
-            </div>
-            <div className={styles.statItem}>
-              <PotIcon />
-              <strong>{formatDuration(recipe.cookingTime)}</strong>
-              <span>Cuisson</span>
-            </div>
-            <div className={styles.statItem}>
-              <FlameIcon />
-              <strong>{recipe.calories != null ? `${recipe.calories} kcal` : "—"}</strong>
-              <span>Par portion</span>
-            </div>
+            {stats.map(({ icon, value, label }) => (
+              <div key={label} className={styles.statItem}>
+                {icon}
+                <strong>{value}</strong>
+                <span>{label}</span>
+              </div>
+            ))}
           </div>
 
           <div className={styles.sectionHeader}>
@@ -354,25 +370,22 @@ export function RecipeDetailPage() {
           </div>
 
           <ul className={styles.ingredientsGrid}>
-            {(recipe.constituents || []).map((c, idx) => {
-              const inStock = Boolean(findMatchingStockItem(stockItems, c));
-              return (
-                <li key={`${c.id || c.name}-${idx}`} className={styles.ingredientTile}>
-                  <div className={styles.ingredientThumbWrap}>
-                    <SmartImage
-                      src={c.imageUrl}
-                      fallbackSrc={c.remoteImageUrl}
-                      alt=""
-                      className={styles.ingredientThumb}
-                    />
-                    {c.isOptional ? <span className={styles.optPill}>Facultatif</span> : null}
-                    {inStock ? <span className={styles.inStockPill}>En stock</span> : null}
-                  </div>
-                  <div className={styles.ingredientQty}>{formatIngredientQty(c, covers)}</div>
-                  <div className={styles.ingredientName}>{c.name}</div>
-                </li>
-              );
-            })}
+            {constituents.map((c, idx) => (
+              <li key={`${c.id || c.name}-${idx}`} className={styles.ingredientTile}>
+                <div className={styles.ingredientThumbWrap}>
+                  <SmartImage
+                    src={c.imageUrl}
+                    fallbackSrc={c.remoteImageUrl}
+                    alt=""
+                    className={styles.ingredientThumb}
+                  />
+                  {c.isOptional ? <span className={styles.optPill}>Facultatif</span> : null}
+                  {inStockFlags[idx] ? <span className={styles.inStockPill}>En stock</span> : null}
+                </div>
+                <div className={styles.ingredientQty}>{formatIngredientQty(c, covers)}</div>
+                <div className={styles.ingredientName}>{c.name}</div>
+              </li>
+            ))}
           </ul>
 
           {(recipe.additionalConstituents?.length ?? 0) > 0 ? (
@@ -506,22 +519,23 @@ export function RecipeDetailPage() {
             <button
               type="button"
               className={styles.deductBtn}
-              disabled={
-                !(recipe.constituents || []).some((c) =>
-                  Boolean(findMatchingStockItem(stockItems, c))
-                )
-              }
+              disabled={!hasStockMatch || deducting}
               onClick={() => {
-                void deductRecipeFromStock(recipe.constituents || [], covers).then((res) => {
-                  const count = res.deductedNames.length;
-                  setDeductionMsg(
-                    count > 0
-                      ? `${count} ingrédient${count > 1 ? "s" : ""} déduit${
-                          count > 1 ? "s" : ""
-                        } du stock.`
-                      : "Aucun ingrédient correspondant en stock."
-                  );
-                });
+                if (deducting) return;
+                setDeducting(true);
+                void deductRecipeFromStock(constituents, covers)
+                  .then((res) => {
+                    const count = res.deductedNames.length;
+                    setDeductionMsg(
+                      count > 0
+                        ? `${count} ingrédient${count > 1 ? "s" : ""} déduit${
+                            count > 1 ? "s" : ""
+                          } du stock.`
+                        : "Aucun ingrédient correspondant en stock."
+                    );
+                  })
+                  .catch(() => setDeductionMsg("Erreur lors de la déduction du stock."))
+                  .finally(() => setDeducting(false));
               }}
             >
               J&apos;ai cuisiné · Déduire du stock ({covers} pers.)
@@ -633,7 +647,7 @@ export function RecipeDetailPage() {
             </details>
           ) : null}
 
-          {(recipe.scores || []).length > 0 ? (
+          {scores.length > 0 ? (
             <details className={`${styles.accordion} ${styles.accordionCream}`}>
               <summary>
                 <span>Scores</span>
@@ -648,7 +662,7 @@ export function RecipeDetailPage() {
                 </span>
               </summary>
               <div className={styles.accordionBody}>
-                {recipe.scores.map((s) => (
+                {scores.map((s) => (
                   <div key={s.id}>
                     <p>
                       <strong>{s.label}</strong>

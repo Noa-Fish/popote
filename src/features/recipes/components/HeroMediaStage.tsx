@@ -61,7 +61,6 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
     const segmentsRef = useRef<HTMLDivElement | null>(null);
     const measureRef = useRef<HTMLDivElement | null>(null);
     const pendingSeekRef = useRef<number | null>(null);
-
     // Track step-loop state via refs so rAF / media callbacks stay synchronous and race-free
     const replaysRef = useRef(0);
     const isLoopSeekingRef = useRef(false);
@@ -69,7 +68,10 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
     const activeStepRef = useRef(activeStepIndex);
     activeStepRef.current = activeStepIndex;
 
-    const [videoSrc, setVideoSrc] = useState(recipe.video || recipe.remoteVideoUrl || "");
+    const defaultVideoUrl = recipe.video || recipe.remoteVideoUrl || "";
+    const hasVideo = Boolean(defaultVideoUrl);
+    const directions = useMemo(() => recipe.directions || [], [recipe.directions]);
+    const [videoSrc, setVideoSrc] = useState(defaultVideoUrl);
     const [currentTime, setCurrentTime] = useState(0);
     const [duration, setDuration] = useState(0);
     const [stageMetrics, setStageMetrics] = useState<{
@@ -78,14 +80,14 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
     } | null>(null);
 
     useEffect(() => {
-      setVideoSrc(recipe.video || recipe.remoteVideoUrl || "");
+      setVideoSrc(defaultVideoUrl);
       setCurrentTime(0);
       setDuration(0);
       pendingSeekRef.current = null;
       replaysRef.current = 0;
       isLoopSeekingRef.current = false;
       pausedAtStepEndRef.current = false;
-    }, [recipe.id, recipe.video, recipe.remoteVideoUrl]);
+    }, [recipe.id, defaultVideoUrl]);
 
     useEffect(() => {
       if (!playingVideo) {
@@ -96,23 +98,31 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
     }, [playingVideo]);
 
     const stepTimecodes = useMemo(
-      () =>
-        (recipe.directions || []).map((d) =>
-          d.videoTimecodeStart != null ? Number(d.videoTimecodeStart) : null
+      () => directions.map((d) => (d.videoTimecodeStart != null ? Number(d.videoTimecodeStart) : null)),
+      [directions]
+    );
+
+    const segments = useMemo(
+      () => [
+        { stepIdx: -1, start: 0 },
+        ...directions.flatMap((d, idx) =>
+          d.videoTimecodeStart != null
+            ? [{ stepIdx: idx, start: Number(d.videoTimecodeStart) }]
+            : []
         ),
-      [recipe.directions]
+      ],
+      [directions]
     );
 
     const findStepAtTime = useCallback(
       (t: number) => {
         let idx = -1;
-        for (let i = 0; i < stepTimecodes.length; i++) {
-          const tc = stepTimecodes[i];
-          if (tc != null && t >= tc - 0.15) idx = i;
+        for (const seg of segments) {
+          if (seg.stepIdx >= 0 && t >= seg.start - 0.15) idx = seg.stepIdx;
         }
         return idx;
       },
-      [stepTimecodes]
+      [segments]
     );
 
     const getStepBounds = useCallback(
@@ -264,13 +274,6 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
       [playingVideo, onStartVideo, findStepAtTime, onActiveStepChange]
     );
 
-    const hasVideo = Boolean(recipe.video || recipe.remoteVideoUrl);
-    const totalSegments = (recipe.directions?.length || 0) + 1;
-    const segStarts = useMemo(
-      () => [0, ...stepTimecodes.filter((x): x is number => x != null)],
-      [stepTimecodes]
-    );
-
     // Precompute every slide (intro + all steps) so we can measure the maximum
     // caption height across the entire recipe and lock the video position/size.
     const allStageSlides = useMemo<StageSlide[]>(() => {
@@ -318,7 +321,6 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
         setStageMetrics(null);
         return;
       }
-
       const stageEl = stageRef.current;
       const measureEl = measureRef.current;
       if (!stageEl || !measureEl) return;
@@ -406,7 +408,6 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
           </div>
         );
       });
-
     const activeSegmentIndex = activeStepIndex + 1;
 
     return (
@@ -514,9 +515,9 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
                   className={styles.segments}
                   aria-label="Progression des étapes"
                 >
-                  {Array.from({ length: totalSegments }).map((_, idx) => {
-                    const start = segStarts[idx] ?? 0;
-                    const end = segStarts[idx + 1] ?? (duration || start + 5);
+                  {segments.map((seg, idx) => {
+                    const start = seg.start;
+                    const end = segments[idx + 1]?.start ?? (duration || start + 5);
                     const isDone = idx < activeSegmentIndex;
                     const isActive = idx === activeSegmentIndex;
                     const pct = isDone
@@ -532,7 +533,7 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
 
                     return (
                       <div
-                        key={idx}
+                        key={seg.stepIdx}
                         className={`${styles.seg} ${isDone ? styles.segDone : ""} ${isActive ? styles.segActive : ""}`}
                       >
                         <div className={styles.segFill} style={{ width: `${pct}%` }} />

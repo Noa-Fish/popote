@@ -14,6 +14,44 @@ interface ActiveFilterChipsProps {
   onClearVideoOnly: () => void;
 }
 
+interface FilterChipProps {
+  label: string;
+  removeLabel?: string;
+  imageUrl?: string;
+  remoteImageUrl?: string;
+  onRemove: () => void;
+}
+
+function FilterChip({
+  label,
+  removeLabel,
+  imageUrl,
+  remoteImageUrl,
+  onRemove,
+}: FilterChipProps) {
+  return (
+    <span className={styles.chip}>
+      {imageUrl || remoteImageUrl ? (
+        <SmartImage
+          src={imageUrl}
+          fallbackSrc={remoteImageUrl}
+          alt=""
+          className={styles.chipImg}
+        />
+      ) : null}
+      <span>{label}</span>
+      <button
+        type="button"
+        className={styles.removeBtn}
+        onClick={onRemove}
+        aria-label={removeLabel ?? `Retirer ${label}`}
+      >
+        ✕
+      </button>
+    </span>
+  );
+}
+
 export function ActiveFilterChips({
   filters,
   ingredientCatalog,
@@ -38,82 +76,46 @@ export function ActiveFilterChips({
         {filters.selectedIngredients.map((nameLower) => {
           const ing = ingredientCatalog.get(nameLower);
           return (
-            <span key={`ing-${nameLower}`} className={styles.chip}>
-              {ing?.imageUrl || ing?.remoteImageUrl ? (
-                <SmartImage
-                  src={ing.imageUrl}
-                  fallbackSrc={ing.remoteImageUrl}
-                  alt=""
-                  className={styles.chipImg}
-                />
-              ) : null}
-              <span>{ing?.name || nameLower}</span>
-              <button
-                type="button"
-                className={styles.removeBtn}
-                onClick={() => onRemoveIngredient(nameLower)}
-                aria-label={`Retirer ${ing?.name || nameLower}`}
-              >
-                ✕
-              </button>
-            </span>
+            <FilterChip
+              key={`ing-${nameLower}`}
+              label={ing?.name || nameLower}
+              imageUrl={ing?.imageUrl}
+              remoteImageUrl={ing?.remoteImageUrl}
+              onRemove={() => onRemoveIngredient(nameLower)}
+            />
           );
         })}
 
         {filters.selectedHabits.map((h) => (
-          <span key={`habit-${h}`} className={styles.chip}>
-            <span>{HABIT_LABELS[h] || h}</span>
-            <button
-              type="button"
-              className={styles.removeBtn}
-              onClick={() => onRemoveHabit(h)}
-              aria-label={`Retirer ${HABIT_LABELS[h] || h}`}
-            >
-              ✕
-            </button>
-          </span>
+          <FilterChip
+            key={`habit-${h}`}
+            label={HABIT_LABELS[h] || h}
+            onRemove={() => onRemoveHabit(h)}
+          />
         ))}
 
         {filters.maxTime !== null ? (
-          <span className={styles.chip}>
-            <span>≤ {filters.maxTime} min</span>
-            <button
-              type="button"
-              className={styles.removeBtn}
-              onClick={onClearMaxTime}
-              aria-label="Retirer filtre temps"
-            >
-              ✕
-            </button>
-          </span>
+          <FilterChip
+            label={`≤ ${filters.maxTime} min`}
+            removeLabel="Retirer filtre temps"
+            onRemove={onClearMaxTime}
+          />
         ) : null}
 
         {filters.priceLevel !== null ? (
-          <span className={styles.chip}>
-            <span>{"€".repeat(filters.priceLevel)}</span>
-            <button
-              type="button"
-              className={styles.removeBtn}
-              onClick={onClearPrice}
-              aria-label="Retirer filtre prix"
-            >
-              ✕
-            </button>
-          </span>
+          <FilterChip
+            label={"€".repeat(filters.priceLevel)}
+            removeLabel="Retirer filtre prix"
+            onRemove={onClearPrice}
+          />
         ) : null}
 
         {filters.videoOnly ? (
-          <span className={styles.chip}>
-            <span>Avec vidéo</span>
-            <button
-              type="button"
-              className={styles.removeBtn}
-              onClick={onClearVideoOnly}
-              aria-label="Retirer filtre vidéo"
-            >
-              ✕
-            </button>
-          </span>
+          <FilterChip
+            label="Avec vidéo"
+            removeLabel="Retirer filtre vidéo"
+            onRemove={onClearVideoOnly}
+          />
         ) : null}
       </div>
     </section>

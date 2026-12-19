@@ -12,18 +12,10 @@ export class IndexedDbInteractionRepo implements RecipeInteractionRepository {
 
   async toggleFavorite(householdId: string, recipeId: string): Promise<boolean> {
     const db = await this.dbPromise;
-    const key: [string, string] = [householdId, recipeId];
-    const existing = await db.get("recipe_favorites", key);
-    if (existing) {
-      await db.delete("recipe_favorites", key);
-      return false;
-    }
-    await db.put("recipe_favorites", {
-      householdId,
-      recipeId,
-      updatedAt: new Date().toISOString(),
-    });
-    return true;
+    const existing = await db.get("recipe_favorites", [householdId, recipeId]);
+    const next = !existing;
+    await this.setFavorite(householdId, recipeId, next);
+    return next;
   }
 
   async setFavorite(householdId: string, recipeId: string, active: boolean): Promise<void> {

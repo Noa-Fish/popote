@@ -4,6 +4,21 @@ import type { Recipe } from "../../../domain/models/recipe";
 import type { RecipeRepository } from "../../contracts";
 import type { PopoteDatabase } from "./db";
 
+interface HouseholdIndexedStore {
+  index(name: "by_household"): {
+    getAllKeys(query: string): Promise<[string, string][]>;
+  };
+  delete(key: [string, string]): Promise<void>;
+}
+
+async function clearByHousehold(
+  store: HouseholdIndexedStore,
+  householdId: string
+): Promise<void> {
+  const keys = await store.index("by_household").getAllKeys(householdId);
+  await Promise.all(keys.map((key) => store.delete(key)));
+}
+
 export class IndexedDbRecipeRepo implements RecipeRepository {
   constructor(private readonly dbPromise: Promise<PopoteDatabase>) {}
 
@@ -37,34 +52,29 @@ export class IndexedDbRecipeRepo implements RecipeRepository {
     const recipeStore = tx.objectStore("household_recipes");
     const ingStore = tx.objectStore("household_ingredients");
 
-    const existingRecipeKeys = await recipeStore.index("by_household").getAllKeys(householdId);
-    for (const key of existingRecipeKeys) {
-      await recipeStore.delete(key);
-    }
+    await Promise.all([
+      clearByHousehold(recipeStore, householdId),
+      clearByHousehold(ingStore, householdId),
+    ]);
 
-    const existingIngKeys = await ingStore.index("by_household").getAllKeys(householdId);
-    for (const key of existingIngKeys) {
-      await ingStore.delete(key);
-    }
-
-    for (let i = 0; i < pack.recipes.length; i++) {
-      const recipe = pack.recipes[i];
-      await recipeStore.put({
-        householdId,
-        id: recipe.id,
-        slug: recipe.slug,
-        order: i,
-        recipe,
-      });
-    }
-
-    for (const ingredient of pack.ingredients) {
-      await ingStore.put({
-        householdId,
-        id: ingredient.id,
-        ingredient,
-      });
-    }
+    await Promise.all([
+      ...pack.recipes.map((recipe, order) =>
+        recipeStore.put({
+          householdId,
+          id: recipe.id,
+          slug: recipe.slug,
+          order,
+          recipe,
+        })
+      ),
+      ...pack.ingredients.map((ingredient) =>
+        ingStore.put({
+          householdId,
+          id: ingredient.id,
+          ingredient,
+        })
+      ),
+    ]);
 
     await tx.done;
     return {
@@ -79,15 +89,10 @@ export class IndexedDbRecipeRepo implements RecipeRepository {
     const recipeStore = tx.objectStore("household_recipes");
     const ingStore = tx.objectStore("household_ingredients");
 
-    const existingRecipeKeys = await recipeStore.index("by_household").getAllKeys(householdId);
-    for (const key of existingRecipeKeys) {
-      await recipeStore.delete(key);
-    }
-
-    const existingIngKeys = await ingStore.index("by_household").getAllKeys(householdId);
-    for (const key of existingIngKeys) {
-      await ingStore.delete(key);
-    }
+    await Promise.all([
+      clearByHousehold(recipeStore, householdId),
+      clearByHousehold(ingStore, householdId),
+    ]);
 
     await tx.done;
   }

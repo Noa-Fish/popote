@@ -9,17 +9,17 @@ interface StockItemRowProps {
   onRemove: (uid: string) => Promise<void>;
 }
 
-function getStepDelta(unit: string): number {
-  const norm = unit.toLowerCase();
-  if (norm === "g" || norm === "ml") return 50;
-  if (norm === "cl") return 10;
-  if (norm === "kg" || norm === "l") return 0.5;
-  return 1;
-}
+const STEP_BY_UNIT: Record<string, number> = {
+  g: 50,
+  ml: 50,
+  cl: 10,
+  kg: 0.5,
+  l: 0.5,
+};
 
 export function StockItemRow({ item, onUpdate, onRemove }: StockItemRowProps) {
   const expiry = getExpiryInfo(item.expiresAt);
-  const step = getStepDelta(item.unit);
+  const step = STEP_BY_UNIT[item.unit.toLowerCase()] ?? 1;
 
   return (
     <article className={styles.card}>

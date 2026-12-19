@@ -13,33 +13,40 @@ export function inferDefaultUnit(unitObj?: UnitDefinition | null): string {
   return "pièce";
 }
 
+const DEPARTMENT_RULES: ReadonlyArray<[RegExp, IngredientDepartment]> = [
+  [
+    /courgette|tomate|champignon|oignon|ail|salade|poivron|carotte|epinard|aubergine|patate|pomme|nectarine|fraise|citron|herbe|persil|basilic|menthe/,
+    "Fruits & Légumes",
+  ],
+  [/creme|lait|beurre|fromage|mozzarella|chevre|parmesan|feta|oeuf|yaourt/, "Crèmerie & Œufs"],
+  [
+    /poulet|boeuf|porc|lardon|jambon|viande|steak|saucisse|knack|crevette|saumon|cabillaud|thon|poisson|colin/,
+    "Viandes & Poissons",
+  ],
+  [
+    /pate|lasagne|spaghetti|riz|farine|huile|sauce|lentille|miel|sesame|sucre|sel|poivre|pain|toast|wrap/,
+    "Épicerie",
+  ],
+];
+
 export function categorizeIngredient(name: string): IngredientDepartment {
   const n = normalizeText(name);
-  if (
-    /courgette|tomate|champignon|oignon|ail|salade|poivron|carotte|epinard|aubergine|patate|pomme|nectarine|fraise|citron|herbe|persil|basilic|menthe/.test(
-      n
-    )
-  ) {
-    return "Fruits & Légumes";
-  }
-  if (/creme|lait|beurre|fromage|mozzarella|chevre|parmesan|feta|oeuf|yaourt/.test(n)) {
-    return "Crèmerie & Œufs";
-  }
-  if (
-    /poulet|boeuf|porc|lardon|jambon|viande|steak|saucisse|knack|crevette|saumon|cabillaud|thon|poisson|colin/.test(
-      n
-    )
-  ) {
-    return "Viandes & Poissons";
-  }
-  if (
-    /pate|lasagne|spaghetti|riz|farine|huile|sauce|lentille|miel|sesame|sucre|sel|poivre|pain|toast|wrap/.test(
-      n
-    )
-  ) {
-    return "Épicerie";
-  }
-  return "Autres";
+  return DEPARTMENT_RULES.find(([pattern]) => pattern.test(n))?.[1] ?? "Autres";
+}
+
+function createCatalogEntry(
+  source: Pick<RawIngredient, "id" | "name" | "imageUrl" | "remoteImageUrl">,
+  overrides: { isBasicIngredient: boolean; defaultUnit: string; usageCount: number }
+): CatalogIngredient {
+  return {
+    id: source.id || "",
+    name: source.name,
+    searchKey: normalizeText(source.name),
+    imageUrl: source.imageUrl || "",
+    remoteImageUrl: source.remoteImageUrl,
+    category: categorizeIngredient(source.name),
+    ...overrides,
+  };
 }
 
 export function buildIngredientCatalog(
@@ -60,17 +67,14 @@ export function buildIngredientCatalog(
           existing.remoteImageUrl = c.remoteImageUrl;
         }
       } else {
-        catalog.set(key, {
-          id: c.id || "",
-          name: c.name,
-          searchKey: normalizeText(c.name),
-          imageUrl: c.imageUrl || "",
-          remoteImageUrl: c.remoteImageUrl,
-          isBasicIngredient: false,
-          defaultUnit: inferDefaultUnit(c.unit),
-          category: categorizeIngredient(c.name),
-          usageCount: 1,
-        });
+        catalog.set(
+          key,
+          createCatalogEntry(c, {
+            isBasicIngredient: false,
+            defaultUnit: inferDefaultUnit(c.unit),
+            usageCount: 1,
+          })
+        );
       }
     }
   }
@@ -84,17 +88,14 @@ export function buildIngredientCatalog(
       if (ing.remoteImageUrl) existing.remoteImageUrl = ing.remoteImageUrl;
       existing.isBasicIngredient = ing.isBasicIngredient;
     } else {
-      catalog.set(key, {
-        id: ing.id || "",
-        name: ing.name,
-        searchKey: normalizeText(ing.name),
-        imageUrl: ing.imageUrl || "",
-        remoteImageUrl: ing.remoteImageUrl,
-        isBasicIngredient: ing.isBasicIngredient,
-        defaultUnit: "g",
-        category: categorizeIngredient(ing.name),
-        usageCount: 0,
-      });
+      catalog.set(
+        key,
+        createCatalogEntry(ing, {
+          isBasicIngredient: ing.isBasicIngredient,
+          defaultUnit: "g",
+          usageCount: 0,
+        })
+      );
     }
   }
 

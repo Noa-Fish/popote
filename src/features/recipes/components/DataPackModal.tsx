@@ -9,6 +9,10 @@ interface DataPackModalProps {
   onClose: () => void;
 }
 
+function pluralize(count: number, word: string) {
+  return `${count} ${word}${count > 1 ? "s" : ""}`;
+}
+
 export function DataPackModal({ open, onClose }: DataPackModalProps) {
   const { activeHousehold, recipes, ingredients, importPack, exportPack, clearCatalog } =
     useHousehold();
@@ -19,6 +23,14 @@ export function DataPackModal({ open, onClose }: DataPackModalProps) {
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(
     null
   );
+
+  const handleClose = () => {
+    setConfirmClear(false);
+    setFeedback(null);
+    onClose();
+  };
+
+  const openFilePicker = () => fileInputRef.current?.click();
 
   const handleFile = async (file: File) => {
     try {
@@ -31,7 +43,7 @@ export function DataPackModal({ open, onClose }: DataPackModalProps) {
       const counts = await importPack(pack);
       setFeedback({
         type: "success",
-        message: `${counts.recipes} recette${counts.recipes > 1 ? "s" : ""} et ${counts.ingredients} ingrédient${counts.ingredients > 1 ? "s" : ""} importés hors ligne.`,
+        message: `${pluralize(counts.recipes, "recette")} et ${pluralize(counts.ingredients, "ingrédient")} importés hors ligne.`,
       });
     } catch (err) {
       setFeedback({
@@ -87,25 +99,14 @@ export function DataPackModal({ open, onClose }: DataPackModalProps) {
   return (
     <BottomSheet
       open={open}
-      onClose={() => {
-        setConfirmClear(false);
-        setFeedback(null);
-        onClose();
-      }}
+      onClose={handleClose}
       title="Catalogue du foyer"
       footer={
         <>
           <span style={{ fontSize: "0.78rem", color: "var(--muted)" }}>
             Stockage local hors ligne (IndexedDB)
           </span>
-          <button
-            type="button"
-            className={styles.primaryBtn}
-            onClick={() => {
-              setConfirmClear(false);
-              onClose();
-            }}
-          >
+          <button type="button" className={styles.primaryBtn} onClick={handleClose}>
             Fermer
           </button>
         </>
@@ -114,14 +115,14 @@ export function DataPackModal({ open, onClose }: DataPackModalProps) {
       <div className={styles.summaryBox}>
         <span className={styles.summaryTitle}>Foyer : {activeHousehold.name}</span>
         <span className={styles.summaryMeta}>
-          {recipes.length} recette{recipes.length > 1 ? "s" : ""} · {ingredients.length} ingrédient
-          {ingredients.length > 1 ? "s" : ""} enregistrés sur cet appareil
+          {pluralize(recipes.length, "recette")} · {pluralize(ingredients.length, "ingrédient")}{" "}
+          enregistrés sur cet appareil
         </span>
       </div>
 
       <div
         className={`${styles.dropzone} ${dragging ? styles.dropzoneActive : ""}`}
-        onClick={() => fileInputRef.current?.click()}
+        onClick={openFilePicker}
         onDragOver={(e) => {
           e.preventDefault();
           setDragging(true);
@@ -133,7 +134,7 @@ export function DataPackModal({ open, onClose }: DataPackModalProps) {
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            fileInputRef.current?.click();
+            openFilePicker();
           }
         }}
       >

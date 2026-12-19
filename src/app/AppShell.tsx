@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Topbar } from "../components/ui/Topbar";
 import { useHousehold } from "../features/household/HouseholdContext";
 import { DataPackModal } from "../features/recipes/components/DataPackModal";
@@ -33,13 +33,4 @@ export function AppShell({
       <DataPackModal open={catalogModalOpen} onClose={onCloseCatalogModal} />
     </>
   );
-}
-
-export function useCatalogModalState() {
-  const [open, setOpen] = useState(false);
-  return {
-    open,
-    openModal: () => setOpen(true),
-    closeModal: () => setOpen(false),
-  };
 }

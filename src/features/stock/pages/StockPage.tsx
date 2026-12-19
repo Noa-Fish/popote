@@ -22,18 +22,18 @@ export function StockPage() {
   const [query, setQuery] = useState("");
   const [addSheetOpen, setAddSheetOpen] = useState(false);
 
-  const stats = useMemo(() => {
-    const byZone: Record<StockZone, number> = {
+  const byZone = useMemo(() => {
+    const counts: Record<StockZone, number> = {
       frigo: 0,
       placard: 0,
       congelateur: 0,
     };
 
     for (const item of stockItems) {
-      byZone[item.zone] += 1;
+      counts[item.zone] += 1;
     }
 
-    return { total: stockItems.length, byZone };
+    return counts;
   }, [stockItems]);
 
   const filteredItems = useMemo(
@@ -41,15 +41,20 @@ export function StockPage() {
     [stockItems, zoneFilter, query]
   );
 
+  const tabs = [
+    { value: "all" as const, label: "Toutes", count: stockItems.length },
+    ...STOCK_ZONES.map((z) => ({ value: z.value, label: z.label, count: byZone[z.value] })),
+  ];
+
   return (
     <main className={styles.page}>
       <section className={styles.header}>
         <div>
           <h1 className={styles.title}>Mon stock cuisine</h1>
           <p className={styles.subtitle}>
-            {stats.total === 0
+            {stockItems.length === 0
               ? "Gérez vos ingrédients par zone (frigo, placard, congélateur)."
-              : `${stats.total} article${stats.total > 1 ? "s" : ""} en stock`}
+              : `${stockItems.length} article${stockItems.length > 1 ? "s" : ""} en stock`}
           </p>
         </div>
 
@@ -75,25 +80,16 @@ export function StockPage() {
         />
 
         <div className={styles.zonePills} role="tablist" aria-label="Zones de rangement">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={zoneFilter === "all"}
-            className={`${styles.zonePill} ${zoneFilter === "all" ? styles.zonePillActive : ""}`}
-            onClick={() => setZoneFilter("all")}
-          >
-            Toutes ({stats.total})
-          </button>
-          {STOCK_ZONES.map((z) => (
+          {tabs.map((tab) => (
             <button
-              key={z.value}
+              key={tab.value}
               type="button"
               role="tab"
-              aria-selected={zoneFilter === z.value}
-              className={`${styles.zonePill} ${zoneFilter === z.value ? styles.zonePillActive : ""}`}
-              onClick={() => setZoneFilter(z.value)}
+              aria-selected={zoneFilter === tab.value}
+              className={`${styles.zonePill} ${zoneFilter === tab.value ? styles.zonePillActive : ""}`}
+              onClick={() => setZoneFilter(tab.value)}
             >
-              {z.label} ({stats.byZone[z.value]})
+              {tab.label} ({tab.count})
             </button>
           ))}
         </div>

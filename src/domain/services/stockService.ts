@@ -7,6 +7,8 @@ import type {
 } from "../models/stock";
 import { normalizeText } from "./textNormalizer";
 
+const norm = (value?: string | null): string => normalizeText(value).trim();
+
 export function toIsoDate(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -26,18 +28,22 @@ export function parseLocalDate(isoDate: string): Date | null {
   const [y, m, d] = isoDate.split("-").map(Number);
   const dt = new Date(y, m - 1, d);
   dt.setHours(0, 0, 0, 0);
-  return Number.isNaN(dt.getTime()) ? null : dt;
+  if (
+    Number.isNaN(dt.getTime()) ||
+    dt.getFullYear() !== y ||
+    dt.getMonth() !== m - 1 ||
+    dt.getDate() !== d
+  ) {
+    return null;
+  }
+  return dt;
 }
 
 export function getExpiryInfo(
   expiresAt?: string | null,
   referenceDate: Date = new Date()
 ): ExpiryInfo {
-  if (!expiresAt) {
-    return { level: "none", days: 999, label: "Sans DLC" };
-  }
-
-  const target = parseLocalDate(expiresAt);
+  const target = expiresAt ? parseLocalDate(expiresAt) : null;
   if (!target) {
     return { level: "none", days: 999, label: "Sans DLC" };
   }
@@ -74,12 +80,12 @@ export function filterStockItems(
   options: { zone?: StockZone | "all"; query?: string }
 ): StockItem[] {
   const { zone = "all", query = "" } = options;
-  const normQuery = normalizeText(query).trim();
+  const normQuery = norm(query);
 
   return items.filter((item) => {
     if (zone !== "all" && item.zone !== zone) return false;
     if (!normQuery) return true;
-    return normalizeText(item.name).includes(normQuery);
+    return norm(item.name).includes(normQuery);
   });
 }
 
@@ -88,9 +94,9 @@ export function isSameStockMergeKey(
   b: Pick<StockItem, "name" | "zone" | "unit" | "expiresAt">
 ): boolean {
   return (
-    normalizeText(a.name).trim() === normalizeText(b.name).trim() &&
+    norm(a.name) === norm(b.name) &&
     a.zone === b.zone &&
-    normalizeText(a.unit).trim() === normalizeText(b.unit).trim() &&
+    norm(a.unit) === norm(b.unit) &&
     (a.expiresAt || "") === (b.expiresAt || "")
   );
 }
@@ -105,14 +111,14 @@ export function findMatchingStockItem(
     if (byId) return byId;
   }
 
-  const target = normalizeText(constituent.name).trim();
+  const target = norm(constituent.name);
   if (!target) return undefined;
 
-  const exact = available.find((item) => normalizeText(item.name).trim() === target);
+  const exact = available.find((item) => norm(item.name) === target);
   if (exact) return exact;
 
   return available.find((item) => {
-    const normItem = normalizeText(item.name).trim();
+    const normItem = norm(item.name);
     return normItem.length >= 3 && (target.includes(normItem) || normItem.includes(target));
   });
 }
@@ -125,28 +131,26 @@ function getConstituentAmountInStockUnit(
   const rawTotal = (constituent.quantityPerCover || 0) * covers;
   if (rawTotal <= 0) return 0;
 
-  const unitNorm = normalizeText(stockUnit).trim();
-  const recipeUnitName = normalizeText(constituent.unit?.name).trim();
+  const unitNorm = norm(stockUnit);
+  const recipeUnitName = norm(constituent.unit?.name);
   const abbrs = constituent.unit?.abbreviations || [];
-  const matchingRule = abbrs.find((a) => normalizeText(a.label).trim() === unitNorm);
+  const matchingRule = abbrs.find((a) => norm(a.label) === unitNorm);
 
   if (matchingRule) {
     const val = matchingRule.inverse ? 1 / rawTotal : rawTotal * (matchingRule.divisor || 1);
     return Number(val.toFixed(2));
   }
 
-  // Common base unit conversions when recipe unit is kg / L / gram / liter
-  if (unitNorm === "g" && (recipeUnitName === "kg" || recipeUnitName === "kilogram" || recipeUnitName === "gram")) {
+  // Common base unit conversions when recipe unit is kg / g / L
+  if (unitNorm === "g" && ["kg", "kilogram", "kilogramme"].includes(recipeUnitName)) {
     return Number((rawTotal * 1000).toFixed(1));
   }
-  if (unitNorm === "kg" && recipeUnitName === "g") {
+  if (unitNorm === "kg" && ["g", "gram", "gramme"].includes(recipeUnitName)) {
     return Number((rawTotal / 1000).toFixed(3));
   }
-  if (unitNorm === "ml" && (recipeUnitName === "l" || recipeUnitName === "liter")) {
-    return Number((rawTotal * 1000).toFixed(1));
-  }
-  if (unitNorm === "cl" && (recipeUnitName === "l" || recipeUnitName === "liter")) {
-    return Number((rawTotal * 100).toFixed(1));
+  if (["l", "liter", "litre"].includes(recipeUnitName)) {
+    if (unitNorm === "ml") return Number((rawTotal * 1000).toFixed(1));
+    if (unitNorm === "cl") return Number((rawTotal * 100).toFixed(1));
   }
 
   return Number(Math.max(0.1, rawTotal).toFixed(2));
@@ -171,7 +175,9 @@ export function computeRecipeDeduction(
     if (!match) continue;
 
     const amount = getConstituentAmountInStockUnit(constituent, covers, match.unit);
-    const nextQty = amount > 0 ? Number((match.qty - amount).toFixed(2)) : 0;
+    if (amount <= 0) continue;
+
+    const nextQty = Number((match.qty - amount).toFixed(2));
 
     deductedNames.push(constituent.name);
 

@@ -1,12 +1,13 @@
+import { useState } from "react";
 import { BrowserRouter } from "react-router-dom";
 import { HouseholdProvider } from "../features/household/HouseholdContext";
 import { RecipeFiltersProvider } from "../features/recipes/context/RecipeFiltersContext";
 import { StorageProvider } from "../storage/StorageContext";
-import { AppShell, useCatalogModalState } from "./AppShell";
+import { AppShell } from "./AppShell";
 import { AppRouter } from "./router";
 
 export function App() {
-  const modal = useCatalogModalState();
+  const [catalogModalOpen, setCatalogModalOpen] = useState(false);
 
   return (
     <StorageProvider>
@@ -14,11 +15,11 @@ export function App() {
         <RecipeFiltersProvider>
           <BrowserRouter>
             <AppShell
-              catalogModalOpen={modal.open}
-              onOpenCatalogModal={modal.openModal}
-              onCloseCatalogModal={modal.closeModal}
+              catalogModalOpen={catalogModalOpen}
+              onOpenCatalogModal={() => setCatalogModalOpen(true)}
+              onCloseCatalogModal={() => setCatalogModalOpen(false)}
             >
-              <AppRouter onOpenCatalogModal={modal.openModal} />
+              <AppRouter onOpenCatalogModal={() => setCatalogModalOpen(true)} />
             </AppShell>
           </BrowserRouter>
         </RecipeFiltersProvider>

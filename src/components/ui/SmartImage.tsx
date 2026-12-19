@@ -16,17 +16,13 @@ export function SmartImage({
   className,
   loading = "lazy",
 }: SmartImageProps) {
-  const initialSrc = src || fallbackSrc || "";
-  const [currentSrc, setCurrentSrc] = useState(initialSrc);
-  const [failed, setFailed] = useState(!initialSrc);
+  const [currentSrc, setCurrentSrc] = useState(src || fallbackSrc || "");
 
   useEffect(() => {
-    const next = src || fallbackSrc || "";
-    setCurrentSrc(next);
-    setFailed(!next);
+    setCurrentSrc(src || fallbackSrc || "");
   }, [src, fallbackSrc]);
 
-  if (failed || !currentSrc) {
+  if (!currentSrc) {
     return (
       <div className={`${styles.placeholder} ${className ?? ""}`} aria-hidden={alt === ""}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}>
@@ -44,11 +40,7 @@ export function SmartImage({
       className={className}
       loading={loading}
       onError={() => {
-        if (fallbackSrc && currentSrc !== fallbackSrc) {
-          setCurrentSrc(fallbackSrc);
-        } else {
-          setFailed(true);
-        }
+        setCurrentSrc(fallbackSrc && currentSrc !== fallbackSrc ? fallbackSrc : "");
       }}
     />
   );

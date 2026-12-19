@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
@@ -38,24 +38,25 @@ export function StockAddSheet({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (open) {
+      setZone(defaultZone);
+    }
+  }, [open, defaultZone]);
+
   const suggestions = useMemo(() => {
     const q = normalizeText(name).trim();
     if (!q || (selectedIngredient && normalizeText(selectedIngredient.name) === q)) {
       return [];
     }
-    const list: CatalogIngredient[] = [];
-    for (const ing of ingredientCatalog.values()) {
-      if (ing.searchKey.includes(q)) {
-        list.push(ing);
-      }
-    }
-    list.sort((a, b) => {
-      const aStarts = a.searchKey.startsWith(q) ? 0 : 1;
-      const bStarts = b.searchKey.startsWith(q) ? 0 : 1;
-      if (aStarts !== bStarts) return aStarts - bStarts;
-      return b.usageCount - a.usageCount;
-    });
-    return list.slice(0, 6);
+    return Array.from(ingredientCatalog.values())
+      .filter((ing) => ing.searchKey.includes(q))
+      .sort(
+        (a, b) =>
+          Number(b.searchKey.startsWith(q)) - Number(a.searchKey.startsWith(q)) ||
+          b.usageCount - a.usageCount
+      )
+      .slice(0, 6);
   }, [name, ingredientCatalog, selectedIngredient]);
 
   const resetForm = () => {

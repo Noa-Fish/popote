@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import type { HabitKey } from "../../../domain/models/recipe";
 import {
   INITIAL_FILTER_STATE,
@@ -26,107 +26,56 @@ const RecipeFiltersContext = createContext<RecipeFiltersContextValue | null>(nul
 export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<RecipeFilterState>(INITIAL_FILTER_STATE);
 
-  const setQuickFilter = useCallback((quickFilter: QuickFilterMode) => {
-    setFilters((prev) => ({ ...prev, quickFilter }));
-  }, []);
+  const actions = useMemo(() => {
+    const patch = (partial: Partial<RecipeFilterState>) =>
+      setFilters((prev) => ({ ...prev, ...partial }));
 
-  const setSearchQuery = useCallback((searchQuery: string) => {
-    setFilters((prev) => ({ ...prev, searchQuery }));
-  }, []);
-
-  const addIngredientFilter = useCallback((nameLower: string) => {
-    setFilters((prev) => {
-      if (prev.selectedIngredients.includes(nameLower)) return prev;
-      return {
+    const toggleNullable = <K extends "maxTime" | "priceLevel">(
+      key: K,
+      value: NonNullable<RecipeFilterState[K]>
+    ) =>
+      setFilters((prev) => ({
         ...prev,
-        selectedIngredients: [...prev.selectedIngredients, nameLower],
-      };
-    });
+        [key]: prev[key] === value ? null : value,
+      }));
+
+    return {
+      setQuickFilter: (quickFilter: QuickFilterMode) => patch({ quickFilter }),
+      setSearchQuery: (searchQuery: string) => patch({ searchQuery }),
+      addIngredientFilter: (nameLower: string) =>
+        setFilters((prev) =>
+          prev.selectedIngredients.includes(nameLower)
+            ? prev
+            : { ...prev, selectedIngredients: [...prev.selectedIngredients, nameLower] }
+        ),
+      removeIngredientFilter: (nameLower: string) =>
+        setFilters((prev) => ({
+          ...prev,
+          selectedIngredients: prev.selectedIngredients.filter((x) => x !== nameLower),
+        })),
+      toggleHabitFilter: (habit: HabitKey) =>
+        setFilters((prev) => ({
+          ...prev,
+          selectedHabits: prev.selectedHabits.includes(habit)
+            ? prev.selectedHabits.filter((h) => h !== habit)
+            : [...prev.selectedHabits, habit],
+        })),
+      toggleMaxTimeFilter: (minutes: number) => toggleNullable("maxTime", minutes),
+      togglePriceFilter: (level: number) => toggleNullable("priceLevel", level),
+      toggleVideoOnlyFilter: () => setFilters((prev) => ({ ...prev, videoOnly: !prev.videoOnly })),
+      setSortBy: (sortBy: RecipeSortOption) => patch({ sortBy }),
+      resetAdvancedFilters: () =>
+        patch({
+          selectedIngredients: [],
+          selectedHabits: [],
+          maxTime: null,
+          priceLevel: null,
+          videoOnly: false,
+        }),
+    };
   }, []);
 
-  const removeIngredientFilter = useCallback((nameLower: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedIngredients: prev.selectedIngredients.filter((x) => x !== nameLower),
-    }));
-  }, []);
-
-  const toggleHabitFilter = useCallback((habit: HabitKey) => {
-    setFilters((prev) => {
-      const exists = prev.selectedHabits.includes(habit);
-      return {
-        ...prev,
-        selectedHabits: exists
-          ? prev.selectedHabits.filter((h) => h !== habit)
-          : [...prev.selectedHabits, habit],
-      };
-    });
-  }, []);
-
-  const toggleMaxTimeFilter = useCallback((minutes: number) => {
-    setFilters((prev) => ({
-      ...prev,
-      maxTime: prev.maxTime === minutes ? null : minutes,
-    }));
-  }, []);
-
-  const togglePriceFilter = useCallback((level: number) => {
-    setFilters((prev) => ({
-      ...prev,
-      priceLevel: prev.priceLevel === level ? null : level,
-    }));
-  }, []);
-
-  const toggleVideoOnlyFilter = useCallback(() => {
-    setFilters((prev) => ({
-      ...prev,
-      videoOnly: !prev.videoOnly,
-    }));
-  }, []);
-
-  const setSortBy = useCallback((sortBy: RecipeSortOption) => {
-    setFilters((prev) => ({ ...prev, sortBy }));
-  }, []);
-
-  const resetAdvancedFilters = useCallback(() => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedIngredients: [],
-      selectedHabits: [],
-      maxTime: null,
-      priceLevel: null,
-      videoOnly: false,
-    }));
-  }, []);
-
-  const value = useMemo(
-    () => ({
-      filters,
-      setQuickFilter,
-      setSearchQuery,
-      addIngredientFilter,
-      removeIngredientFilter,
-      toggleHabitFilter,
-      toggleMaxTimeFilter,
-      togglePriceFilter,
-      toggleVideoOnlyFilter,
-      setSortBy,
-      resetAdvancedFilters,
-    }),
-    [
-      filters,
-      setQuickFilter,
-      setSearchQuery,
-      addIngredientFilter,
-      removeIngredientFilter,
-      toggleHabitFilter,
-      toggleMaxTimeFilter,
-      togglePriceFilter,
-      toggleVideoOnlyFilter,
-      setSortBy,
-      resetAdvancedFilters,
-    ]
-  );
+  const value = useMemo(() => ({ filters, ...actions }), [filters, actions]);
 
   return <RecipeFiltersContext.Provider value={value}>{children}</RecipeFiltersContext.Provider>;
 }

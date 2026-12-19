@@ -12,9 +12,12 @@ export function DifficultyBars({ level }: { level?: number | null }) {
     <div className={styles.wrap}>
       <span>{formatDifficultyLabel(level)}</span>
       <div className={styles.bars} aria-hidden="true">
-        <span className={`${styles.bar} ${styles.b1} ${active >= 1 ? styles.on : ""}`} />
-        <span className={`${styles.bar} ${styles.b2} ${active >= 2 ? styles.on : ""}`} />
-        <span className={`${styles.bar} ${styles.b3} ${active >= 3 ? styles.on : ""}`} />
+        {[styles.b1, styles.b2, styles.b3].map((sizeClass, idx) => (
+          <span
+            key={sizeClass}
+            className={`${styles.bar} ${sizeClass} ${active >= idx + 1 ? styles.on : ""}`}
+          />
+        ))}
       </div>
     </div>
   );

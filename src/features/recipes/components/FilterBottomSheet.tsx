@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
@@ -19,6 +20,26 @@ interface FilterBottomSheetProps {
   onTogglePrice: (level: number) => void;
   onToggleVideoOnly: () => void;
   onResetAll: () => void;
+}
+
+function OptionChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${styles.chipOpt} ${active ? styles.chipOptActive : ""}`}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
 }
 
 export function FilterBottomSheet({
@@ -90,64 +111,48 @@ export function FilterBottomSheet({
       <div className={styles.group}>
         <label>Régimes</label>
         <div className={styles.chipGroup}>
-          {(Object.entries(HABIT_LABELS) as [HabitKey, string][]).map(([key, label]) => {
-            const active = filters.selectedHabits.includes(key);
-            return (
-              <button
-                key={key}
-                type="button"
-                className={`${styles.chipOpt} ${active ? styles.chipOptActive : ""}`}
-                onClick={() => onToggleHabit(key)}
-              >
-                {label}
-              </button>
-            );
-          })}
+          {(Object.entries(HABIT_LABELS) as [HabitKey, string][]).map(([key, label]) => (
+            <OptionChip
+              key={key}
+              active={filters.selectedHabits.includes(key)}
+              onClick={() => onToggleHabit(key)}
+            >
+              {label}
+            </OptionChip>
+          ))}
         </div>
       </div>
 
       <div className={styles.group}>
         <label>Temps max</label>
         <div className={styles.chipGroup}>
-          {[20, 35].map((mins) => {
-            const active = filters.maxTime === mins;
-            return (
-              <button
-                key={mins}
-                type="button"
-                className={`${styles.chipOpt} ${active ? styles.chipOptActive : ""}`}
-                onClick={() => onToggleMaxTime(mins)}
-              >
-                ≤ {mins} min
-              </button>
-            );
-          })}
+          {[20, 35].map((mins) => (
+            <OptionChip
+              key={mins}
+              active={filters.maxTime === mins}
+              onClick={() => onToggleMaxTime(mins)}
+            >
+              ≤ {mins} min
+            </OptionChip>
+          ))}
         </div>
       </div>
 
       <div className={styles.group}>
         <label>Budget &amp; Format</label>
         <div className={styles.chipGroup}>
-          {[1, 2, 3].map((p) => {
-            const active = filters.priceLevel === p;
-            return (
-              <button
-                key={p}
-                type="button"
-                className={`${styles.chipOpt} ${active ? styles.chipOptActive : ""}`}
-                onClick={() => onTogglePrice(p)}
-              >
-                {"€".repeat(p)}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            className={`${styles.chipOpt} ${filters.videoOnly ? styles.chipOptActive : ""}`}
-            onClick={onToggleVideoOnly}
-          >
+          {[1, 2, 3].map((p) => (
+            <OptionChip
+              key={p}
+              active={filters.priceLevel === p}
+              onClick={() => onTogglePrice(p)}
+            >
+              {"€".repeat(p)}
+            </OptionChip>
+          ))}
+          <OptionChip active={filters.videoOnly} onClick={onToggleVideoOnly}>
             Avec vidéo
-          </button>
+          </OptionChip>
         </div>
       </div>
     </BottomSheet>

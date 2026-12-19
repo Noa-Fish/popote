@@ -54,46 +54,25 @@ export function ScoreBadge({ id, score, label }: ScoreBadgeProps) {
               ? "#1F1A17"
               : "#FFFFFF"
             : "rgba(255,255,255,0.78)";
-          return isActive ? (
+          return (
             <g key={g.letter}>
               <rect
-                x={x - 1.5}
-                y={12}
-                width={22}
-                height={25}
-                rx={6}
+                x={isActive ? x - 1.5 : x}
+                y={isActive ? 12 : 15}
+                width={isActive ? 22 : 19}
+                height={isActive ? 25 : 19}
+                rx={isActive ? 6 : 4}
                 fill={g.color}
-                stroke="#FFFFFF"
-                strokeWidth="2"
+                stroke={isActive ? "#FFFFFF" : undefined}
+                strokeWidth={isActive ? "2" : undefined}
+                opacity={isActive ? undefined : "0.82"}
               />
               <text
                 x={x + 9.5}
-                y={29}
+                y={isActive ? 29 : 28.5}
                 textAnchor="middle"
-                fontSize="13"
-                fontWeight="800"
-                fill={textFill}
-              >
-                {g.letter}
-              </text>
-            </g>
-          ) : (
-            <g key={g.letter}>
-              <rect
-                x={x}
-                y={15}
-                width={19}
-                height={19}
-                rx={4}
-                fill={g.color}
-                opacity="0.82"
-              />
-              <text
-                x={x + 9.5}
-                y={28.5}
-                textAnchor="middle"
-                fontSize="10.5"
-                fontWeight="700"
+                fontSize={isActive ? "13" : "10.5"}
+                fontWeight={isActive ? "800" : "700"}
                 fill={textFill}
               >
                 {g.letter}

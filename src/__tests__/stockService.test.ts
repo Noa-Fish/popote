@@ -6,6 +6,7 @@ import {
   filterStockItems,
   findMatchingStockItem,
   getExpiryInfo,
+  parseLocalDate,
   sortStockByName,
 } from "../domain/services/stockService";
 
@@ -50,6 +51,15 @@ describe("stockService", () => {
       level: "ok",
       days: 8,
       label: "J-8",
+    });
+  });
+
+  it("rejects invalid calendar dates like 2026-02-31", () => {
+    expect(parseLocalDate("2026-02-31")).toBeNull();
+    expect(getExpiryInfo("2026-02-31", refDate)).toEqual({
+      level: "none",
+      days: 999,
+      label: "Sans DLC",
     });
   });
 
@@ -111,5 +121,78 @@ describe("stockService", () => {
     expect(deduction.updatedItems[0].uid).toBe("s1");
     expect(deduction.updatedItems[0].qty).toBe(300);
     expect(deduction.removedUids).toEqual(["s3"]);
+  });
+
+  it("skips zero-quantity ingredients without removing stock", () => {
+    const stock = [makeStockItem({ uid: "salt", name: "Sel", qty: 100, unit: "g" })];
+    const constituents: RecipeConstituent[] = [
+      {
+        id: "ing-salt",
+        name: "Sel",
+        quantityPerCover: 0,
+        isOptional: true,
+        imageUrl: "",
+        unit: null,
+      },
+    ];
+
+    const deduction = computeRecipeDeduction(stock, constituents, 2);
+    expect(deduction.deductedNames).toEqual([]);
+    expect(deduction.updatedItems).toEqual([]);
+    expect(deduction.removedUids).toEqual([]);
+  });
+
+  it("handles gram, kilogramme, gramme, and litre unit conversions accurately", () => {
+    const stock = [
+      makeStockItem({ uid: "rice", name: "Riz", qty: 500, unit: "g" }),
+      makeStockItem({ uid: "flour", name: "Farine", qty: 1000, unit: "g" }),
+      makeStockItem({ uid: "milk", name: "Lait", qty: 100, unit: "cl" }),
+      makeStockItem({ uid: "sugar", name: "Sucre", qty: 2, unit: "kg" }),
+    ];
+
+    const constituents: RecipeConstituent[] = [
+      {
+        id: "",
+        name: "Riz",
+        quantityPerCover: 75, // gram -> 1:1 (150 g for 2 covers)
+        isOptional: false,
+        imageUrl: "",
+        unit: { name: "gram", abbreviations: [] },
+      },
+      {
+        id: "",
+        name: "Farine",
+        quantityPerCover: 0.2, // kilogramme -> x1000 (400 g for 2 covers)
+        isOptional: false,
+        imageUrl: "",
+        unit: { name: "kilogramme", abbreviations: [] },
+      },
+      {
+        id: "",
+        name: "Lait",
+        quantityPerCover: 0.25, // litre -> x100 in cl (50 cl for 2 covers)
+        isOptional: false,
+        imageUrl: "",
+        unit: { name: "litre", abbreviations: [] },
+      },
+      {
+        id: "",
+        name: "Sucre",
+        quantityPerCover: 250, // gramme -> /1000 in kg (0.5 kg for 2 covers)
+        isOptional: false,
+        imageUrl: "",
+        unit: { name: "gramme", abbreviations: [] },
+      },
+    ];
+
+    const deduction = computeRecipeDeduction(stock, constituents, 2);
+    expect(deduction.removedUids).toEqual([]);
+    expect(deduction.deductedNames).toEqual(["Riz", "Farine", "Lait", "Sucre"]);
+    expect(Object.fromEntries(deduction.updatedItems.map((i) => [i.uid, i.qty]))).toEqual({
+      rice: 350,
+      flour: 600,
+      milk: 50,
+      sugar: 1.5,
+    });
   });
 });
