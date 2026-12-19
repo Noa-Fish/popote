@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { DifficultyBars } from "../../../components/ui/DifficultyBars";
-import { FlameIcon, HeartIcon, KnifeIcon, PotIcon } from "../../../components/ui/Icons";
+import {
+  FlameIcon,
+  HeartIcon,
+  KnifeIcon,
+  PotIcon,
+  PrintIcon,
+  ShareIcon,
+} from "../../../components/ui/Icons";
 import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { ScoreBadge } from "../../../components/ui/ScoreBadge";
 import { SmartImage } from "../../../components/ui/SmartImage";
@@ -55,6 +62,8 @@ export function RecipeDetailPage() {
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
   const [note, setNote] = useState("");
   const [deductionMsg, setDeductionMsg] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState<string>("");
+  const [pantryInfoOpen, setPantryInfoOpen] = useState(false);
   const noteSaveTimerRef = useRef<number | null>(null);
   const heroStageRef = useRef<HeroMediaStageHandle | null>(null);
 
@@ -137,13 +146,31 @@ export function RecipeDetailPage() {
   }
 
   const isFav = favoriteIds.has(recipe.id);
-  const hasVideo = Boolean(recipe.video || recipe.remoteVideoUrl);
   const nutri = (recipe.scores || []).find((s) => s.id === "nutriscore");
   const green = (recipe.scores || []).find((s) => s.id === "greenscore");
   const utensilsText = formatUtensils(recipe.utensils);
 
+  const bgColor = recipe.backgroundColor || "#14532d";
+  const patternText = (() => {
+    const clean = bgColor.replace("#", "").trim();
+    const full =
+      clean.length === 3
+        ? clean
+            .split("")
+            .map((c) => c + c)
+            .join("")
+        : clean;
+    if (!/^[0-9a-fA-F]{6}$/.test(full)) return "#ffffff";
+    const r = parseInt(full.slice(0, 2), 16) / 255;
+    const g = parseInt(full.slice(2, 4), 16) / 255;
+    const b = parseInt(full.slice(4, 6), 16) / 255;
+    const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    return lum > 0.58 ? "#1f1a17" : "#ffffff";
+  })();
+
   const layoutStyle = {
-    "--pattern-color": recipe.backgroundColor || "#14532d",
+    "--pattern-color": bgColor,
+    "--pattern-text": patternText,
     "--pattern-img": recipe.backgroundPatternUrl
       ? `url('${recipe.backgroundPatternUrl}')`
       : "none",
@@ -178,16 +205,6 @@ export function RecipeDetailPage() {
           <div className={styles.actionBar}>
             <button type="button" className={styles.backBtn} onClick={goBack}>
               ← Retour
-            </button>
-
-            <button
-              type="button"
-              className={`${styles.likesBtn} ${isFav ? styles.likesBtnActive : ""}`}
-              aria-label={isFav ? "Retirer des favoris" : "Ajouter aux favoris"}
-              onClick={() => void toggleFavorite(recipe.id)}
-            >
-              <HeartIcon filled={isFav} />
-              <span>{formatLikes(recipe.likes)}</span>
             </button>
           </div>
 
@@ -237,6 +254,63 @@ export function RecipeDetailPage() {
               )}
             </div>
           </div>
+
+          <div className={styles.recipeActionsRow}>
+            <button
+              type="button"
+              className={styles.addToMenuBtn}
+              onClick={() => {
+                setActionToast("Planificateur hebdomadaire bientôt disponible (E3)");
+                window.setTimeout(() => setActionToast(""), 2600);
+              }}
+            >
+              + Ajouter au menu
+            </button>
+
+            <div className={styles.recipeActionIcons}>
+              <button
+                type="button"
+                className={styles.iconActionBtn}
+                aria-label="Partager la recette"
+                title="Partager"
+                onClick={() => {
+                  const url = window.location.href;
+                  if (navigator.share) {
+                    void navigator.share({ title: recipe.title, url }).catch(() => {});
+                  } else if (navigator.clipboard) {
+                    void navigator.clipboard.writeText(url).then(() => {
+                      setActionToast("Lien copié dans le presse-papiers !");
+                      window.setTimeout(() => setActionToast(""), 2200);
+                    });
+                  }
+                }}
+              >
+                <ShareIcon />
+              </button>
+
+              <button
+                type="button"
+                className={styles.iconActionBtn}
+                aria-label="Imprimer la recette"
+                title="Imprimer"
+                onClick={() => window.print()}
+              >
+                <PrintIcon />
+              </button>
+
+              <button
+                type="button"
+                className={`${styles.likesBtn} ${isFav ? styles.likesBtnActive : ""}`}
+                aria-label={isFav ? "Retirer des favoris" : "Ajouter aux favoris"}
+                onClick={() => void toggleFavorite(recipe.id)}
+              >
+                <HeartIcon filled={isFav} />
+                <span>{formatLikes(recipe.likes)}</span>
+              </button>
+            </div>
+          </div>
+
+          {actionToast ? <div className={styles.actionToast}>{actionToast}</div> : null}
 
           <div className={styles.statsBand}>
             <div className={styles.statItem}>
@@ -291,7 +365,7 @@ export function RecipeDetailPage() {
                       alt=""
                       className={styles.ingredientThumb}
                     />
-                    {c.isOptional ? <span className={styles.optPill}>facultatif</span> : null}
+                    {c.isOptional ? <span className={styles.optPill}>Facultatif</span> : null}
                     {inStock ? <span className={styles.inStockPill}>En stock</span> : null}
                   </div>
                   <div className={styles.ingredientQty}>{formatIngredientQty(c, covers)}</div>
@@ -300,6 +374,133 @@ export function RecipeDetailPage() {
               );
             })}
           </ul>
+
+          {(recipe.additionalConstituents?.length ?? 0) > 0 ? (
+            <div className={styles.pantryBox}>
+              <div className={styles.pantryTitle}>Assurez-vous d&apos;avoir...</div>
+              <p className={styles.pantryList}>
+                {recipe.additionalConstituents!.map((ac, idx) => {
+                  const qty = formatIngredientQty(ac, covers);
+                  return (
+                    <span key={`${ac.id || ac.name}-${idx}`}>
+                      {idx > 0 ? ", " : ""}
+                      <span className={styles.pantryName}>{ac.name}</span>
+                      {qty ? <span className={styles.pantryQty}> ({qty})</span> : null}
+                    </span>
+                  );
+                })}{" "}
+                <button
+                  type="button"
+                  className={styles.pantryInfoBtn}
+                  aria-label="Informations sur les ingrédients d'assaisonnement"
+                  onClick={() => setPantryInfoOpen(true)}
+                >
+                  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
+                    <circle cx="10" cy="10" r="10" fill="#0b5d2a" />
+                    <circle cx="10" cy="6" r="1.25" fill="#ffffff" />
+                    <rect x="9" y="8.8" width="2" height="5.8" rx="1" fill="#ffffff" />
+                  </svg>
+                </button>
+              </p>
+            </div>
+          ) : null}
+
+          {utensilsText ? (
+            <div className={styles.utensilsSection}>
+              <div className={styles.sectionHeader}>
+                <h2>Ustensiles</h2>
+              </div>
+              <p className={styles.utensilsText}>{utensilsText}</p>
+            </div>
+          ) : null}
+
+          {recipe.tip?.description ? (
+            <div className={styles.tipCard}>
+              <div className={styles.tipHeader}>
+                {recipe.tip.authorImageUrl ? (
+                  <SmartImage
+                    src={recipe.tip.authorImageUrl}
+                    alt=""
+                    className={styles.tipAvatar}
+                  />
+                ) : null}
+                <div>
+                  <div className={styles.tipTitle}>
+                    {recipe.tip.title || "Astuce du créateur"}
+                  </div>
+                  {recipe.tip.authorName ? (
+                    <div className={styles.tipAuthor}>
+                      {recipe.tip.authorName}
+                      {recipe.tip.authorRole ? ` · ${recipe.tip.authorRole}` : ""}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+              <p className={styles.tipBody}>{recipe.tip.description}</p>
+            </div>
+          ) : null}
+
+          <div className={styles.sectionHeader}>
+            <h2>Recette</h2>
+          </div>
+
+          <ol className={styles.stepsList}>
+            {(recipe.directions || []).map((step, idx) => {
+              const thumbs = (step.involvedIngredients || [])
+                .filter((ing) => Boolean(ing.imageUrl || ing.remoteImageUrl))
+                .slice(0, 2);
+
+              return (
+                <li key={idx} className={styles.stepItem}>
+                  <div className={styles.stepThumbs}>
+                    {thumbs.map((ing, tIdx) => (
+                      <SmartImage
+                        key={`${ing.id || ing.name}-${tIdx}`}
+                        src={ing.imageUrl}
+                        fallbackSrc={ing.remoteImageUrl}
+                        alt=""
+                        className={styles.stepThumb}
+                      />
+                    ))}
+                  </div>
+                  <div>
+                    <div className={styles.stepLabel}>Étape {idx + 1}</div>
+                    <p className={styles.stepText}>{step.label}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          {pantryInfoOpen ? (
+            <div
+              className={styles.modalBackdrop}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pantry-modal-title"
+              onClick={() => setPantryInfoOpen(false)}
+            >
+              <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+                <h3 id="pantry-modal-title" className={styles.modalTitle}>
+                  Assaisonnement
+                </h3>
+                <p className={styles.modalLead}>
+                  Vous avez déjà sûrement ces ingrédients dans vos placards (eau, sel, ...).
+                </p>
+                <p className={styles.modalBody}>
+                  Ces produits ne sont pas ajoutés à votre panier. Ajoutez-les manuellement à
+                  votre panier si il vous en manque.
+                </p>
+                <button
+                  type="button"
+                  className={styles.modalOkBtn}
+                  onClick={() => setPantryInfoOpen(false)}
+                >
+                  Okay
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           <div className={styles.stockActionRow}>
             <button
@@ -323,62 +524,10 @@ export function RecipeDetailPage() {
                 });
               }}
             >
-              Déduire du stock ({covers} pers.)
+              J&apos;ai cuisiné · Déduire du stock ({covers} pers.)
             </button>
             {deductionMsg ? <span className={styles.deductionMsg}>{deductionMsg}</span> : null}
           </div>
-
-          {utensilsText ? (
-            <>
-              <div className={styles.sectionHeader}>
-                <h2>Ustensiles</h2>
-              </div>
-              <p className={styles.utensilsText}>{utensilsText}</p>
-            </>
-          ) : null}
-
-          <div className={styles.sectionHeader}>
-            <h2>Recette</h2>
-          </div>
-
-          <ol className={styles.stepsList}>
-            {(recipe.directions || []).map((step, idx) => {
-              const hasSeek = Boolean(hasVideo && step.videoTimecodeStart != null);
-              const thumbs = (step.involvedIngredients || [])
-                .filter((ing) => Boolean(ing.imageUrl || ing.remoteImageUrl))
-                .slice(0, 2);
-
-              return (
-                <li
-                  key={idx}
-                  className={`${styles.stepItem} ${hasSeek ? styles.stepSeekable : ""} ${
-                    idx === activeStepIndex ? styles.stepActive : ""
-                  }`}
-                  onClick={() => {
-                    if (hasSeek && step.videoTimecodeStart != null) {
-                      heroStageRef.current?.seekToTime(Number(step.videoTimecodeStart));
-                    }
-                  }}
-                >
-                  <div className={styles.stepThumbs}>
-                    {thumbs.map((ing, tIdx) => (
-                      <SmartImage
-                        key={`${ing.id || ing.name}-${tIdx}`}
-                        src={ing.imageUrl}
-                        fallbackSrc={ing.remoteImageUrl}
-                        alt=""
-                        className={styles.stepThumb}
-                      />
-                    ))}
-                  </div>
-                  <div>
-                    <div className={styles.stepLabel}>Étape {idx + 1}</div>
-                    <p className={styles.stepText}>{step.label}</p>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
 
           <div className={styles.notesCard}>
             <h3>Notes perso</h3>
@@ -449,7 +598,7 @@ export function RecipeDetailPage() {
             </details>
           ) : null}
 
-          {recipe.priceLabel ? (
+          {recipe.priceLevel > 0 || recipe.priceLabel ? (
             <details className={styles.accordion}>
               <summary>
                 <span>Prix par portion</span>
@@ -459,7 +608,27 @@ export function RecipeDetailPage() {
                 </span>
               </summary>
               <div className={styles.accordionBody}>
-                <p>{recipe.priceLabel}</p>
+                <div className={styles.priceTierList}>
+                  {[
+                    { level: 1, symbol: "€", text: "Nos recettes à -2 € par portion" },
+                    { level: 2, symbol: "€€", text: "Nos recettes entre 2 € et 4 € par portion" },
+                    { level: 3, symbol: "€€€", text: "Nos recettes à +4 € par portion" },
+                  ].map((tier) => (
+                    <div
+                      key={tier.level}
+                      className={`${styles.priceTierRow} ${
+                        recipe.priceLevel === tier.level ? styles.priceTierActive : ""
+                      }`}
+                    >
+                      <span className={styles.priceTierSymbol}>{tier.symbol}</span>
+                      <span>{tier.text}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className={styles.priceDisclaimer}>
+                  Le prix proposé est indicatif et dépend de votre enseigne, de la disponibilité
+                  des produits et de la marque choisie.
+                </p>
               </div>
             </details>
           ) : null}

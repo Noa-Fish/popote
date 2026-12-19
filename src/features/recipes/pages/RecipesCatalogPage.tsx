@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
 } from "../../../domain/services/recipeFilter";
+import { useSyncStatus } from "../../../storage/StorageContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { ActiveFilterChips } from "../components/ActiveFilterChips";
 import { EmptyCatalogState } from "../components/EmptyCatalogState";
@@ -13,6 +14,9 @@ import { RecipeToolbar } from "../components/RecipeToolbar";
 import { useRecipeFilters } from "../context/RecipeFiltersContext";
 import styles from "./RecipesCatalogPage.module.css";
 
+const PAGE_SIZE = 30;
+const SKELETON_COUNT = 10;
+
 interface RecipesCatalogPageProps {
   onOpenCatalogModal: () => void;
 }
@@ -20,6 +24,7 @@ interface RecipesCatalogPageProps {
 export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPageProps) {
   const { recipes, ingredientCatalog, favoriteIds, isLoading, error, toggleFavorite } =
     useHousehold();
+  const { syncStatus } = useSyncStatus();
   const {
     filters,
     setQuickFilter,
@@ -35,6 +40,8 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
   } = useRecipeFilters();
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const filteredRecipes = useMemo(
     () => filterAndSortRecipes(recipes, filters, favoriteIds),
@@ -43,10 +50,53 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
 
   const activeAdvancedCount = useMemo(() => countActiveAdvancedFilters(filters), [filters]);
 
-  if (isLoading) {
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [filters]);
+
+  const hasMore = visibleCount < filteredRecipes.length;
+
+  useEffect(() => {
+    if (!hasMore || typeof IntersectionObserver === "undefined") return;
+    const node = loadMoreRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredRecipes.length));
+        }
+      },
+      { rootMargin: "320px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, filteredRecipes.length]);
+
+  const visibleRecipes = useMemo(
+    () => filteredRecipes.slice(0, visibleCount),
+    [filteredRecipes, visibleCount]
+  );
+
+  const isInitialSyncing = recipes.length === 0 && syncStatus.state === "syncing";
+
+  if (isLoading || isInitialSyncing) {
     return (
       <main className="container">
-        <p className={styles.emptyState}>Chargement de vos recettes…</p>
+        <p className={styles.loadingBanner}>
+          {isInitialSyncing
+            ? "Synchronisation du catalogue de recettes…"
+            : "Chargement de vos recettes…"}
+        </p>
+        <section className={styles.grid} aria-busy="true" aria-label="Chargement des recettes">
+          {Array.from({ length: SKELETON_COUNT }, (_, idx) => (
+            <div key={idx} className={styles.skeletonCard} aria-hidden="true">
+              <div className={styles.skeletonAvatar} />
+              <div className={styles.skeletonLine} />
+              <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
+            </div>
+          ))}
+        </section>
       </main>
     );
   }
@@ -66,6 +116,8 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
       </main>
     );
   }
+
+  const remainingCount = filteredRecipes.length - visibleRecipes.length;
 
   return (
     <main className="container">
@@ -97,16 +149,33 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
       />
 
       {filteredRecipes.length > 0 ? (
-        <section className={styles.grid} aria-live="polite">
-          {filteredRecipes.map((recipe) => (
-            <RecipeCard
-              key={recipe.id}
-              recipe={recipe}
-              isFavorite={favoriteIds.has(recipe.id)}
-              onToggleFavorite={(id) => void toggleFavorite(id)}
-            />
-          ))}
-        </section>
+        <>
+          <section className={styles.grid} aria-live="polite">
+            {visibleRecipes.map((recipe) => (
+              <RecipeCard
+                key={recipe.id}
+                recipe={recipe}
+                isFavorite={favoriteIds.has(recipe.id)}
+                onToggleFavorite={(id) => void toggleFavorite(id)}
+              />
+            ))}
+          </section>
+
+          {hasMore ? (
+            <div ref={loadMoreRef} className={styles.loadMoreWrap}>
+              <button
+                type="button"
+                className={styles.loadMoreBtn}
+                onClick={() =>
+                  setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredRecipes.length))
+                }
+              >
+                Afficher {Math.min(PAGE_SIZE, remainingCount)} recettes de plus (
+                {remainingCount.toLocaleString("fr-FR")} restantes)
+              </button>
+            </div>
+          ) : null}
+        </>
       ) : (
         <div className={styles.emptyState}>
           <p>Aucune recette ne correspond à votre recherche.</p>

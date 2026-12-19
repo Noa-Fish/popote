@@ -47,11 +47,24 @@ export interface AppMetaRepository {
   setFlag(key: string, value: boolean): Promise<void>;
 }
 
+export type SyncState = "local" | "synced" | "syncing" | "pending" | "offline" | "error";
+
+export interface SyncStatus {
+  mode: "local" | "hybrid";
+  state: SyncState;
+  pendingCount: number;
+  lastSyncedAt: string | null;
+  lastError: string | null;
+}
+
 export interface StorageAdapter {
   households: HouseholdRepository;
   recipes: RecipeRepository;
   interactions: RecipeInteractionRepository;
   stock: StockRepository;
   meta: AppMetaRepository;
+  getSyncStatus?: () => SyncStatus;
+  subscribeSyncStatus?: (listener: (status: SyncStatus) => void) => () => void;
+  syncNow?: () => Promise<void>;
   close?: () => void;
 }

@@ -99,10 +99,24 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     }
 
     void init();
+
+    let previousSyncedAt: string | null = storage.getSyncStatus?.().lastSyncedAt ?? null;
+    const unsubscribe = storage.subscribeSyncStatus?.((nextStatus) => {
+      if (
+        nextStatus.lastSyncedAt &&
+        nextStatus.lastSyncedAt !== previousSyncedAt &&
+        !cancelled
+      ) {
+        previousSyncedAt = nextStatus.lastSyncedAt;
+        void loadHouseholdData(activeHousehold.id);
+      }
+    });
+
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
-  }, [storage, loadHouseholdData]);
+  }, [storage, loadHouseholdData, activeHousehold.id]);
 
   const ingredientCatalog = useMemo(
     () => buildIngredientCatalog(recipes, ingredients),

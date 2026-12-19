@@ -18,12 +18,71 @@
   gap: 10px 14px;
 }
 
+.brandGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 9px;
   text-decoration: none;
   flex-shrink: 0;
+}
+
+.syncPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.syncPill:disabled {
+  cursor: default;
+}
+
+.syncDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #a59b92;
+  flex-shrink: 0;
+}
+
+.sync_synced .syncDot {
+  background: #2f9e5b;
+}
+
+.sync_syncing .syncDot {
+  background: var(--blue);
+}
+
+.sync_pending .syncDot {
+  background: var(--gold);
+}
+
+.sync_offline .syncDot {
+  background: #8e857d;
+}
+
+.sync_error {
+  border-color: rgba(217, 83, 48, 0.45);
+  color: var(--terracotta);
+}
+
+.sync_error .syncDot {
+  background: var(--terracotta);
 }
 
 .brandIcon {

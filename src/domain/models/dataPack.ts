@@ -61,7 +61,11 @@ function normalizeRecipe(input: unknown): Recipe | null {
     ...(typeof r.remoteVideoUrl === "string" && r.remoteVideoUrl
       ? { remoteVideoUrl: r.remoteVideoUrl }
       : {}),
+    ...(r.tip && typeof r.tip === "object" ? { tip: r.tip as Recipe["tip"] } : {}),
     constituents: Array.isArray(r.constituents) ? r.constituents : [],
+    ...(Array.isArray(r.additionalConstituents)
+      ? { additionalConstituents: r.additionalConstituents }
+      : {}),
     directions: Array.isArray(r.directions) ? r.directions : [],
   };
 }

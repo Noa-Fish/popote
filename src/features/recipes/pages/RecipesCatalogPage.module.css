@@ -23,6 +23,80 @@
   }
 }
 
+.loadingBanner {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin: 16px 0 24px;
+}
+
+.skeletonCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 18px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.skeletonAvatar {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: #eee7df;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeletonLine {
+  width: 82%;
+  height: 14px;
+  border-radius: 999px;
+  background: #eee7df;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.skeletonLineShort {
+  width: 54%;
+  height: 12px;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.loadMoreWrap {
+  display: flex;
+  justify-content: center;
+  margin: 26px 0 12px;
+}
+
+.loadMoreBtn {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+}
+
+.loadMoreBtn:hover {
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
 .emptyState {
   text-align: center;
   color: var(--muted);

@@ -63,6 +63,14 @@ export interface RecipeAuthor {
   imageUrl: string;
 }
 
+export interface RecipeTip {
+  title: string;
+  description: string;
+  authorName?: string;
+  authorRole?: string;
+  authorImageUrl?: string;
+}
+
 export interface Recipe {
   id: string;
   slug: string;
@@ -90,6 +98,8 @@ export interface Recipe {
   remoteImageUrl?: string;
   video: string | null;
   remoteVideoUrl?: string;
+  tip?: RecipeTip | null;
   constituents: RecipeConstituent[];
+  additionalConstituents?: RecipeConstituent[];
   directions: RecipeDirection[];
 }
