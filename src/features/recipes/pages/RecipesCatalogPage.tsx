@@ -17,11 +17,7 @@ import styles from "./RecipesCatalogPage.module.css";
 const PAGE_SIZE = 30;
 const SKELETON_COUNT = 10;
 
-interface RecipesCatalogPageProps {
-  onOpenCatalogModal: () => void;
-}
-
-export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPageProps) {
+export function RecipesCatalogPage() {
   const { recipes, ingredientCatalog, favoriteIds, isLoading, error, toggleFavorite } =
     useHousehold();
   const { syncStatus } = useSyncStatus();
@@ -112,7 +108,7 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
   if (recipes.length === 0) {
     return (
       <main className="container">
-        <EmptyCatalogState onOpenImport={onOpenCatalogModal} />
+        <EmptyCatalogState />
       </main>
     );
   }

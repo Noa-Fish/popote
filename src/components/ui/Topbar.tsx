@@ -3,11 +3,9 @@ import type { SyncStatus } from "../../storage/contracts";
 import styles from "./Topbar.module.css";
 
 interface TopbarProps {
-  recipeCount: number;
   stockCount: number;
   syncStatus?: SyncStatus;
   onSyncNow?: () => void;
-  onOpenCatalogModal: () => void;
 }
 
 function getSyncPillInfo(syncStatus?: SyncStatus): {
@@ -63,11 +61,9 @@ function getSyncPillInfo(syncStatus?: SyncStatus): {
 }
 
 export function Topbar({
-  recipeCount,
   stockCount,
   syncStatus,
   onSyncNow,
-  onOpenCatalogModal,
 }: TopbarProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
@@ -117,14 +113,6 @@ export function Topbar({
             <span>Stock</span>
             {stockCount > 0 ? <span className={styles.navCount}>{stockCount}</span> : null}
           </Link>
-          <button
-            type="button"
-            className={styles.navTab}
-            onClick={onOpenCatalogModal}
-          >
-            <span>Catalogue</span>
-            {recipeCount > 0 ? <span className={styles.navCount}>{recipeCount}</span> : null}
-          </button>
         </nav>
       </div>
     </header>
