@@ -4,8 +4,13 @@ import type {
   RecipeDeductionResult,
   StockItem,
   StockZone,
+  StorageZone,
 } from "../models/stock";
 import { normalizeText } from "./textNormalizer";
+
+export function sortZonesByOrder(zones: StorageZone[]): StorageZone[] {
+  return [...zones].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, "fr"));
+}
 
 export function toIsoDate(date: Date = new Date()): string {
   const y = date.getFullYear();

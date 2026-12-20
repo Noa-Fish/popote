@@ -1,9 +1,18 @@
-export type StockZone = "frigo" | "placard" | "congelateur";
+export type StockZone = string;
 
-export const STOCK_ZONES: { value: StockZone; label: string }[] = [
-  { value: "frigo", label: "Frigo" },
-  { value: "placard", label: "Placard" },
-  { value: "congelateur", label: "Congélateur" },
+export interface StorageZone {
+  id: string;
+  householdId: string;
+  label: string;
+  order: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const DEFAULT_STOCK_ZONES: { id: string; label: string }[] = [
+  { id: "frigo", label: "Frigo" },
+  { id: "placard", label: "Placard" },
+  { id: "congelateur", label: "Congélateur" },
 ];
 
 export const STOCK_UNITS = [

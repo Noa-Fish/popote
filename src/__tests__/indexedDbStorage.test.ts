@@ -137,4 +137,39 @@ describe("IndexedDbStorageAdapter & DataPack", () => {
     await storage.stock.updateStockItem(household.id, first.uid, { qty: 0 });
     expect(await storage.stock.listStock(household.id)).toEqual([]);
   });
+
+  it("manages custom storage zones (defaults, create, rename, reorder, delete with reassignment)", async () => {
+    const storage = createTestAdapter("zones");
+    const household = await storage.households.ensureDefaultHousehold();
+
+    const defaults = await storage.zones.ensureDefaultZones(household.id);
+    expect(defaults.map((z) => z.label)).toEqual(["Frigo", "Placard", "Congélateur"]);
+
+    const cave = await storage.zones.createZone(household.id, "Cave");
+    expect(cave.label).toBe("Cave");
+
+    await storage.zones.renameZone(household.id, cave.id, "Cellier");
+    const reordered = await storage.zones.reorderZones(household.id, [
+      cave.id,
+      "frigo",
+      "placard",
+      "congelateur",
+    ]);
+    expect(reordered.map((z) => z.label)).toEqual(["Cellier", "Frigo", "Placard", "Congélateur"]);
+
+    await storage.stock.addStockItem(household.id, {
+      name: "Confiture",
+      qty: 2,
+      unit: "pot",
+      zone: cave.id,
+    });
+
+    await storage.zones.deleteZone(household.id, cave.id, "placard");
+    const remainingZones = await storage.zones.listZones(household.id);
+    expect(remainingZones.map((z) => z.id)).toEqual(["frigo", "placard", "congelateur"]);
+
+    const stock = await storage.stock.listStock(household.id);
+    expect(stock).toHaveLength(1);
+    expect(stock[0].zone).toBe("placard");
+  });
 });
