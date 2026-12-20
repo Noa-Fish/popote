@@ -4,18 +4,23 @@ Application web progressive (PWA) privée de **gestion de cuisine du quotidien**
 
 > Ce dépôt public contient uniquement le code applicatif de Popote (**0 recette ni donnée privée embarquée**).
 
-## Fonctionnalités actuelles (Lot 1)
+## Fonctionnalités actuelles
 
 - **Catalogue de recettes** : grille responsive (2 à 5 colonnes), favoris, recherche instantanée sans accents avec suggestions d'ingrédients, tri (défaut, note, rapidité, popularité) et panneau de filtres avancés (ingrédients par rayons, régimes, temps max, budget, vidéo).
-- **Fiche recette détaillée** : mise en page mobile et split-screen desktop (`420px / 1fr`), lecteur vidéo synchronisé aux timecodes des étapes, ajustement dynamique du nombre de couverts (`1–20 pers.`), ustensiles, notes personnelles par recette, maintien d'écran allumé (*Screen Wake Lock*), valeurs nutritionnelles et badges Nutri-Score / Green-Score SVG locaux.
-- **Stockage *Local-First* scopé par foyer** : persisté dans `IndexedDB` (`popote_db`) derrière un `StorageAdapter` isolé par `householdId` (prêt pour la synchronisation multi-foyers via Supabase en v2 — voir [`src/storage/adapters/supabase/schema.reference.sql`](src/storage/adapters/supabase/schema.reference.sql)).
+- **Fiche recette détaillée** : mise en page mobile et split-screen desktop (`420px / 1fr`), lecteur vidéo synchronisé aux timecodes des étapes (streaming CDN à la volée), ajustement dynamique du nombre de couverts (`1–20 pers.`), ustensiles, notes personnelles par recette, maintien d'écran allumé (*Screen Wake Lock*), valeurs nutritionnelles et badges Nutri-Score / Green-Score SVG locaux.
+- **Inventaire & stock anti-gaspi (`/stock`)** : suivi par zone (`frigo`, `placard`, `congelateur`), ajout rapide, alertes DLC et déduction directe depuis une recette.
+- **Stockage *Offline-First* + Sync Supabase** : persisté localement dans `IndexedDB` (`popote_db`) derrière un `StorageAdapter` isolé par `householdId`, synchronisé avec **Supabase** (Postgres + Storage pour les images ; voir [`src/storage/adapters/supabase/schema.reference.sql`](src/storage/adapters/supabase/schema.reference.sql)).
 - **PWA installable & hors ligne** : générée par `vite-plugin-pwa` avec polices open-source (`Bricolage Grotesque` + `Instrument Sans`) auto-hébergées.
+
+## Déploiement
+
+- Production (Vercel) : <https://popote-eight-pied.vercel.app>
 
 ## Stack technique
 
 - **Frontend** : Vite 6 + React 19 + TypeScript strict + React Router
 - **Styles** : Design Tokens CSS (`#FAF2EA`) + CSS Modules
-- **Stockage** : `IndexedDB` via `idb`
+- **Stockage** : `IndexedDB` via `idb` + sync Supabase (`@supabase/supabase-js`)
 - **PWA** : `vite-plugin-pwa` (Workbox)
 - **Tests** : Vitest + `fake-indexeddb` + Testing Library
 
@@ -62,5 +67,5 @@ Pour un usage personnel en développement ou auto-hébergé, deux emplacements s
 
 ## Conventions Git
 
-- **Branches permanentes** : `main` (Production) ← `develop` (Préproduction) ← branches `feat/...`, `fix/...`, `docs/...` via Pull Requests.
+- **Branches permanentes** : `main` (Production, protégée par ruleset GitHub — PR obligatoire) ← `develop` (Préproduction, sans force-push ni suppression) ← branches `feat/...`, `fix/...`, `docs/...` via Pull Requests.
 - **Commits** : [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
