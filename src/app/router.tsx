@@ -3,14 +3,10 @@ import { RecipeDetailPage } from "../features/recipes/pages/RecipeDetailPage";
 import { RecipesCatalogPage } from "../features/recipes/pages/RecipesCatalogPage";
 import { StockPage } from "../features/stock/pages/StockPage";
 
-interface AppRouterProps {
-  onOpenCatalogModal: () => void;
-}
-
-export function AppRouter({ onOpenCatalogModal }: AppRouterProps) {
+export function AppRouter() {
   return (
     <Routes>
-      <Route path="/" element={<RecipesCatalogPage onOpenCatalogModal={onOpenCatalogModal} />} />
+      <Route path="/" element={<RecipesCatalogPage />} />
       <Route path="/recettes/:slug" element={<RecipeDetailPage />} />
       <Route path="/stock" element={<StockPage />} />
       <Route path="*" element={<Navigate to="/" replace />} />

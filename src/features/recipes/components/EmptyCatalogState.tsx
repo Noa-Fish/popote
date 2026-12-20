@@ -1,10 +1,6 @@
 import styles from "./EmptyCatalogState.module.css";
 
-interface EmptyCatalogStateProps {
-  onOpenImport: () => void;
-}
-
-export function EmptyCatalogState({ onOpenImport }: EmptyCatalogStateProps) {
+export function EmptyCatalogState() {
   return (
     <section className={styles.emptyWrap} aria-label="Catalogue vide">
       <img
@@ -14,16 +10,13 @@ export function EmptyCatalogState({ onOpenImport }: EmptyCatalogStateProps) {
         width={84}
         height={84}
       />
-      <h1 className={styles.title}>Votre livre de recettes Popote est vide</h1>
+      <h1 className={styles.title}>Aucune recette disponible</h1>
       <p className={styles.desc}>
-        Aucune recette publique n&apos;est embarquée par défaut. Importez le pack de recettes
-        de votre foyer (<code>.json</code>) pour le consulter instantanément hors ligne.
+        Les recettes de votre foyer se synchronisent automatiquement dès que la connexion est
+        active.
       </p>
-      <button type="button" className={styles.ctaBtn} onClick={onOpenImport}>
-        Importer un catalogue (.json)
-      </button>
       <p className={styles.note}>
-        Vos recettes restent enregistrées localement sur cet appareil (IndexedDB).
+        Une fois chargées, elles restent consultables hors ligne sur cet appareil.
       </p>
     </section>
   );
