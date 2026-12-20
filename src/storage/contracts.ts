@@ -66,5 +66,6 @@ export interface StorageAdapter {
   getSyncStatus?: () => SyncStatus;
   subscribeSyncStatus?: (listener: (status: SyncStatus) => void) => () => void;
   syncNow?: () => Promise<void>;
+  setActiveHouseholdId?: (householdId: string) => void;
   close?: () => void;
 }

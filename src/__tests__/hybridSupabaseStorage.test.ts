@@ -240,4 +240,47 @@ describe("HybridSupabaseStorageAdapter (Offline-First)", () => {
     const stock = await adapter.stock.listStock(DEFAULT_LOCAL_HOUSEHOLD.id);
     expect(stock.map((s) => s.name)).toEqual(["Pâtes"]);
   });
+
+  it("pulls shared read-only catalog while isolating favorites and stock per active household", async () => {
+    const dbName = `popote_hybrid_multi_${Math.random()}`;
+    const secondHouseholdId = "00000000-0000-4000-8000-000000000099";
+    const mock = createMockSupabaseClient();
+
+    mock.store.household_recipes.push({
+      household_id: DEFAULT_LOCAL_HOUSEHOLD.id,
+      id: "r-shared-1",
+      slug: "pates-shared",
+      sort_order: 0,
+      payload: { id: "r-shared-1", slug: "pates-shared", title: "Pâtes partagées" },
+      updated_at: "2026-12-20T10:00:00.000Z",
+    });
+    mock.store.recipe_favorites.push(
+      {
+        household_id: DEFAULT_LOCAL_HOUSEHOLD.id,
+        recipe_id: "r-fav-h1",
+        updated_at: "2026-12-20T10:00:00.000Z",
+      },
+      {
+        household_id: secondHouseholdId,
+        recipe_id: "r-fav-h2",
+        updated_at: "2026-12-20T10:00:00.000Z",
+      }
+    );
+
+    const adapter = createHybridSupabaseStorageAdapter({
+      client: mock.client,
+      dbName,
+      householdId: secondHouseholdId,
+      isOnline: () => true,
+    });
+    adaptersToClose.push(adapter);
+
+    await adapter.syncNow?.();
+
+    const catalog = await adapter.recipes.listRecipes(DEFAULT_LOCAL_HOUSEHOLD.id);
+    expect(catalog.map((r) => r.id)).toEqual(["r-shared-1"]);
+
+    const favsH2 = await adapter.interactions.listFavoriteIds(secondHouseholdId);
+    expect([...favsH2]).toEqual(["r-fav-h2"]);
+  });
 });

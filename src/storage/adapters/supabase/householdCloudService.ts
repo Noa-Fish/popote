@@ -1,0 +1,160 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import {
+  generateInviteCode,
+  normalizeInviteCode,
+  type Household,
+  type HouseholdInvite,
+  type HouseholdMember,
+} from "../../../domain/models/household";
+
+interface RawHouseholdRow {
+  id: string;
+  slug: string;
+  name: string;
+  created_at: string;
+}
+
+interface RawMembershipWithHousehold {
+  role: "owner" | "member";
+  households: RawHouseholdRow | RawHouseholdRow[] | null;
+}
+
+interface RawMemberRow {
+  household_id: string;
+  user_id: string;
+  role: "owner" | "member";
+  joined_at: string;
+}
+
+interface RawInviteRow {
+  code: string;
+  household_id: string;
+  expires_at: string;
+  max_uses: number;
+  uses_count: number;
+  revoked: boolean;
+}
+
+export async function listUserHouseholds(client: SupabaseClient): Promise<Household[]> {
+  const { data, error } = await client
+    .from("household_members")
+    .select("role, households ( id, slug, name, created_at )");
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as unknown as RawMembershipWithHousehold[];
+  const result: Household[] = [];
+  for (const row of rows) {
+    const h = Array.isArray(row.households) ? row.households[0] : row.households;
+    if (!h) continue;
+    result.push({
+      id: h.id,
+      slug: h.slug,
+      name: h.name,
+      mode: "cloud",
+      createdAt: h.created_at,
+      role: row.role,
+    });
+  }
+  result.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return result;
+}
+
+export async function createCloudHousehold(
+  client: SupabaseClient,
+  name: string
+): Promise<Household> {
+  const { data, error } = await client.rpc("create_household", { household_name: name.trim() });
+  if (error) throw new Error(error.message);
+  const row = data as RawHouseholdRow;
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    mode: "cloud",
+    createdAt: row.created_at,
+    role: "owner",
+  };
+}
+
+export async function joinCloudHouseholdByCode(
+  client: SupabaseClient,
+  rawCode: string
+): Promise<string> {
+  const code = normalizeInviteCode(rawCode);
+  const { data, error } = await client.rpc("join_household_by_code", { invite_code: code });
+  if (error) throw new Error(error.message);
+  return String(data);
+}
+
+export async function listHouseholdMembers(
+  client: SupabaseClient,
+  householdId: string
+): Promise<HouseholdMember[]> {
+  const { data, error } = await client
+    .from("household_members")
+    .select("household_id, user_id, role, joined_at")
+    .eq("household_id", householdId)
+    .order("joined_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as RawMemberRow[]).map((r) => ({
+    householdId: r.household_id,
+    userId: r.user_id,
+    role: r.role,
+    joinedAt: r.joined_at,
+  }));
+}
+
+export async function listHouseholdInvites(
+  client: SupabaseClient,
+  householdId: string
+): Promise<HouseholdInvite[]> {
+  const { data, error } = await client
+    .from("household_invites")
+    .select("code, household_id, expires_at, max_uses, uses_count, revoked")
+    .eq("household_id", householdId)
+    .eq("revoked", false)
+    .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as RawInviteRow[]).map((r) => ({
+    code: r.code,
+    householdId: r.household_id,
+    expiresAt: r.expires_at,
+    maxUses: r.max_uses,
+    usesCount: r.uses_count,
+    revoked: r.revoked,
+  }));
+}
+
+export async function createHouseholdInvite(
+  client: SupabaseClient,
+  householdId: string,
+  userId: string
+): Promise<HouseholdInvite> {
+  const code = generateInviteCode();
+  const { data, error } = await client
+    .from("household_invites")
+    .insert({ code, household_id: householdId, created_by: userId })
+    .select("code, household_id, expires_at, max_uses, uses_count, revoked")
+    .single();
+  if (error) throw new Error(error.message);
+  const r = data as RawInviteRow;
+  return {
+    code: r.code,
+    householdId: r.household_id,
+    expiresAt: r.expires_at,
+    maxUses: r.max_uses,
+    usesCount: r.uses_count,
+    revoked: r.revoked,
+  };
+}
+
+export async function revokeHouseholdInvite(
+  client: SupabaseClient,
+  code: string
+): Promise<void> {
+  const { error } = await client
+    .from("household_invites")
+    .update({ revoked: true })
+    .eq("code", code);
+  if (error) throw new Error(error.message);
+}

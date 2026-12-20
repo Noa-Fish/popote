@@ -68,6 +68,7 @@ export function Topbar({
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
   const isStockRoute = pathname === "/stock";
+  const isHouseholdRoute = pathname === "/foyer";
   const pill = getSyncPillInfo(syncStatus);
   const isHybrid = syncStatus?.mode === "hybrid";
 
@@ -112,6 +113,12 @@ export function Topbar({
           >
             <span>Stock</span>
             {stockCount > 0 ? <span className={styles.navCount}>{stockCount}</span> : null}
+          </Link>
+          <Link
+            to="/foyer"
+            className={`${styles.navTab} ${isHouseholdRoute ? styles.navTabActive : ""}`}
+          >
+            Foyer
           </Link>
         </nav>
       </div>

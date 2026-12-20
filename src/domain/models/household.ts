@@ -4,6 +4,23 @@ export interface Household {
   name: string;
   mode: "local" | "cloud";
   createdAt: string;
+  role?: "owner" | "member";
+}
+
+export interface HouseholdMember {
+  householdId: string;
+  userId: string;
+  role: "owner" | "member";
+  joinedAt: string;
+}
+
+export interface HouseholdInvite {
+  code: string;
+  householdId: string;
+  expiresAt: string;
+  maxUses: number;
+  usesCount: number;
+  revoked: boolean;
 }
 
 export const DEFAULT_LOCAL_HOUSEHOLD: Household = {
@@ -12,4 +29,38 @@ export const DEFAULT_LOCAL_HOUSEHOLD: Household = {
   name: "Ma Popote",
   mode: "local",
   createdAt: "2026-01-01T00:00:00.000Z",
+  role: "owner",
 };
+
+/** Shared read-only catalog lives under the initial household ID (no 3,310-row duplication). */
+export const SHARED_CATALOG_HOUSEHOLD_ID = DEFAULT_LOCAL_HOUSEHOLD.id;
+
+const INVITE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+export function generateInviteCode(): string {
+  const bytes = new Uint8Array(4);
+  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  let suffix = "";
+  for (let i = 0; i < bytes.length; i++) {
+    suffix += INVITE_ALPHABET[bytes[i] % INVITE_ALPHABET.length];
+  }
+  return `POP-${suffix}`;
+}
+
+export function normalizeInviteCode(raw: string): string {
+  const cleaned = raw.trim().toUpperCase().replace(/\s+/g, "");
+  if (/^[A-Z0-9]{4}$/.test(cleaned)) {
+    return `POP-${cleaned}`;
+  }
+  return cleaned;
+}
+
+export function isValidInviteCode(raw: string): boolean {
+  return /^POP-[A-Z0-9]{4}$/.test(normalizeInviteCode(raw));
+}

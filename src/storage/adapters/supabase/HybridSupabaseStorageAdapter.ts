@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PopoteDataPack } from "../../../domain/models/dataPack";
-import { DEFAULT_LOCAL_HOUSEHOLD, type Household } from "../../../domain/models/household";
+import {
+  DEFAULT_LOCAL_HOUSEHOLD,
+  SHARED_CATALOG_HOUSEHOLD_ID,
+  type Household,
+} from "../../../domain/models/household";
 import type { RawIngredient } from "../../../domain/models/ingredient";
 import type { Recipe } from "../../../domain/models/recipe";
 import type {
@@ -108,6 +112,7 @@ export function createHybridSupabaseStorageAdapter(
   const listeners = new Set<(status: SyncStatus) => void>();
 
   let closed = false;
+  let activeHouseholdId = defaultHouseholdId;
   let syncInFlight: Promise<void> | null = null;
   let status: SyncStatus = {
     mode: "hybrid",
@@ -356,12 +361,13 @@ export function createHybridSupabaseStorageAdapter(
   }
 
   async function pullHousehold(householdId: string): Promise<boolean> {
+    const catalogHouseholdId = SHARED_CATALOG_HOUSEHOLD_ID;
     const [remoteRecipes, remoteIngredients, favsRes, notesRes, stockRes] = await Promise.all([
       fetchAllPages<RemoteRecipeRow>((from, to) =>
         client
           .from("household_recipes")
           .select("household_id,id,slug,sort_order,payload,updated_at")
-          .eq("household_id", householdId)
+          .eq("household_id", catalogHouseholdId)
           .order("sort_order", { ascending: true })
           .range(from, to)
       ),
@@ -369,7 +375,7 @@ export function createHybridSupabaseStorageAdapter(
         client
           .from("household_ingredients")
           .select("household_id,id,payload,updated_at")
-          .eq("household_id", householdId)
+          .eq("household_id", catalogHouseholdId)
           .order("id", { ascending: true })
           .range(from, to)
       ),
@@ -411,11 +417,11 @@ export function createHybridSupabaseStorageAdapter(
 
     if (remoteRecipes.length > 0) {
       const recipeStore = tx.objectStore("household_recipes");
-      const existingKeys = await recipeStore.index("by_household").getAllKeys(householdId);
+      const existingKeys = await recipeStore.index("by_household").getAllKeys(catalogHouseholdId);
       for (const key of existingKeys) await recipeStore.delete(key);
       for (const row of remoteRecipes) {
         await recipeStore.put({
-          householdId: row.household_id,
+          householdId: catalogHouseholdId,
           id: row.id,
           slug: row.slug,
           order: row.sort_order,
@@ -426,11 +432,11 @@ export function createHybridSupabaseStorageAdapter(
 
     if (remoteIngredients.length > 0) {
       const ingStore = tx.objectStore("household_ingredients");
-      const existingKeys = await ingStore.index("by_household").getAllKeys(householdId);
+      const existingKeys = await ingStore.index("by_household").getAllKeys(catalogHouseholdId);
       for (const key of existingKeys) await ingStore.delete(key);
       for (const row of remoteIngredients) {
         await ingStore.put({
-          householdId: row.household_id,
+          householdId: catalogHouseholdId,
           id: row.id,
           ingredient: row.payload,
         });
@@ -498,7 +504,7 @@ export function createHybridSupabaseStorageAdapter(
       try {
         const queueEmpty = await flushQueue();
         if (queueEmpty) {
-          await pullHousehold(defaultHouseholdId);
+          await pullHousehold(activeHouseholdId);
           onRemotePulled?.();
         }
         const finalPending = await refreshPendingCount();
@@ -662,6 +668,11 @@ export function createHybridSupabaseStorageAdapter(
       };
     },
     syncNow,
+    setActiveHouseholdId: (nextId: string) => {
+      if (!nextId || nextId === activeHouseholdId) return;
+      activeHouseholdId = nextId;
+      scheduleSync();
+    },
     close: () => {
       if (closed) return;
       closed = true;
