@@ -31,12 +31,7 @@
   background: var(--surface-subtle);
   color: var(--text);
   font-family: inherit;
-  font-size: 0.94rem;
-}
-
-.input:focus {
-  outline: 2px solid rgba(240, 90, 62, 0.25);
-  border-color: var(--coral);
+  font-size: 1rem;
 }
 
 .suggestions {
@@ -125,28 +120,34 @@
 }
 
 .presetBtn {
-  min-height: 36px;
-  padding: 4px 10px;
+  min-height: 40px;
+  padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .presetBtn {
+    min-height: 44px;
+  }
 }
 
 .presetBtnActive {
   border-color: var(--coral);
   color: var(--coral);
-  background: #fff3ef;
+  background: var(--coral-tint);
 }
 
 .errorText {
   margin: 0;
   font-size: 0.84rem;
   font-weight: 600;
-  color: #c53030;
+  color: var(--danger-text);
 }
 
 .footerActions {
@@ -168,6 +169,7 @@
 
 .submitBtn {
   min-height: 44px;
+  min-width: 112px;
   padding: 0 22px;
   border-radius: 999px;
   border: none;
@@ -175,6 +177,12 @@
   color: #ffffff;
   font-weight: 700;
   cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+.submitBtn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .submitBtn:disabled {

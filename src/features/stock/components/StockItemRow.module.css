@@ -1,7 +1,7 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: var(--radius-md);
   padding: 12px 14px;
   display: flex;
   flex-wrap: wrap;
@@ -30,7 +30,7 @@
 
 .thumb {
   object-fit: cover;
-  background: #f5efe9;
+  background: var(--placeholder-bg);
 }
 
 .thumbFallback {
@@ -71,25 +71,26 @@
   padding: 2px 8px;
   border-radius: 999px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .dlc_expired {
-  background: #fde8e8;
-  color: #b91c1c;
+  background: var(--expired-bg);
+  color: var(--expired-text);
 }
 
 .dlc_soon {
-  background: #fef3c7;
-  color: #b45309;
+  background: var(--warning-bg);
+  color: var(--warning-text);
 }
 
 .dlc_ok {
-  background: #e8f5ee;
-  color: #157347;
+  background: var(--success-bg);
+  color: var(--success-text);
 }
 
 .dlc_none {
-  background: #f2ede7;
+  background: var(--placeholder-bg);
   color: var(--muted);
 }
 
@@ -100,17 +101,20 @@
   gap: 8px;
 }
 
-.zoneSelect,
-.dateInput {
-  min-height: 36px;
-  padding: 4px 10px;
-  border-radius: 10px;
+.zoneSelect {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--text);
   font-family: inherit;
-  font-size: 0.78rem;
+  font-size: 1rem;
   font-weight: 600;
+}
+
+.dateWrap {
+  min-width: 158px;
 }
 
 .actions {
@@ -131,8 +135,8 @@
 }
 
 .stepBtn {
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
   border: none;
   background: var(--surface);
@@ -142,10 +146,18 @@
   cursor: pointer;
   display: grid;
   place-items: center;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.stepBtn:hover {
-  background: #f4ece4;
+@media (hover: hover) {
+  .stepBtn:hover {
+    background: var(--placeholder-bg);
+  }
+}
+
+.stepBtn:active {
+  transform: scale(0.92);
 }
 
 .qtyText {
@@ -154,6 +166,7 @@
   font-weight: 700;
   color: var(--text);
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .deleteBtn {
@@ -168,10 +181,20 @@
   cursor: pointer;
   display: grid;
   place-items: center;
+  transition: transform var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.deleteBtn:hover {
-  color: #b91c1c;
-  border-color: #f5c2c2;
-  background: #fff5f5;
+@media (hover: hover) {
+  .deleteBtn:hover {
+    color: var(--expired-text);
+    border-color: var(--danger-border);
+    background: var(--expired-bg);
+  }
+}
+
+.deleteBtn:active {
+  transform: scale(0.92);
 }

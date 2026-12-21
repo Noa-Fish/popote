@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
+import { DatePickerPopover } from "../../../components/ui/DatePickerPopover";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import { STOCK_UNITS, STOCK_ZONES, type AddStockInput, type StockZone } from "../../../domain/models/stock";
@@ -128,7 +129,7 @@ export function StockAddSheet({
             className={styles.submitBtn}
             disabled={submitting}
           >
-            {submitting ? "Ajout..." : "Ajouter"}
+            {submitting ? "Ajout…" : "Ajouter"}
           </button>
         </div>
       }
@@ -142,7 +143,7 @@ export function StockAddSheet({
             id="stock-ing-name"
             type="text"
             className={styles.input}
-            placeholder="Ex. Tomates, Lait, Pâtes..."
+            placeholder="Ex. Tomates, Lait, Pâtes…"
             value={name}
             autoComplete="off"
             onChange={(e) => {
@@ -233,12 +234,13 @@ export function StockAddSheet({
           <label htmlFor="stock-ing-dlc" className={styles.label}>
             Date limite (DLC optionnelle)
           </label>
-          <input
+          <DatePickerPopover
             id="stock-ing-dlc"
-            type="date"
-            className={styles.input}
             value={expiresAt}
-            onChange={(e) => setExpiresAt(e.target.value)}
+            onChange={setExpiresAt}
+            ariaLabel="Date limite (DLC optionnelle)"
+            placeholder="Choisir une date…"
+            placement="top"
           />
           <div className={styles.presetRow}>
             {DLC_PRESETS.map((preset) => {

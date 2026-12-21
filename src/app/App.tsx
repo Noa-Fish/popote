@@ -35,13 +35,13 @@ export function App() {
       <AuthProvider>
         <AuthGate>
           <HouseholdProvider>
-            <RecipeFiltersProvider>
-              <BrowserRouter>
+            <BrowserRouter>
+              <RecipeFiltersProvider>
                 <AppShell>
                   <AppRouter />
                 </AppShell>
-              </BrowserRouter>
-            </RecipeFiltersProvider>
+              </RecipeFiltersProvider>
+            </BrowserRouter>
           </HouseholdProvider>
         </AuthGate>
       </AuthProvider>

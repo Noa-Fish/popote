@@ -1,7 +1,10 @@
 .page {
   max-width: 980px;
   margin: 0 auto;
-  padding: 20px 16px 56px;
+  padding-top: 20px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  padding-bottom: calc(56px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -28,6 +31,7 @@
   margin: 4px 0 0;
   font-size: 0.9rem;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .headerActions {
@@ -47,10 +51,18 @@
   font-size: 0.9rem;
   font-weight: 700;
   cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.addBtn:hover {
-  background: var(--terracotta);
+@media (hover: hover) {
+  .addBtn:hover {
+    background: var(--terracotta);
+  }
+}
+
+.addBtn:active {
+  transform: scale(0.97);
 }
 
 .cleanBtn {
@@ -63,10 +75,18 @@
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
 }
 
-.cleanBtn:hover {
-  border-color: #d6ccc1;
+@media (hover: hover) {
+  .cleanBtn:hover {
+    border-color: var(--border-hover);
+  }
+}
+
+.cleanBtn:active {
+  transform: scale(0.97);
 }
 
 .controls {
@@ -77,18 +97,13 @@
 
 .searchInput {
   min-height: 44px;
-  padding: 10px 14px;
-  border-radius: 16px;
+  padding: 10px 16px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font-family: inherit;
-  font-size: 0.94rem;
-}
-
-.searchInput:focus {
-  outline: 2px solid rgba(240, 90, 62, 0.22);
-  border-color: var(--coral);
+  font-size: 1rem;
 }
 
 .zonePills {
@@ -106,13 +121,52 @@
   color: var(--text);
   font-size: 0.84rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .zonePill:hover:not(.zonePillActive) {
+    border-color: var(--border-hover);
+  }
+}
+
+.zonePill:active {
+  transform: scale(0.97);
 }
 
 .zonePillActive {
   background: var(--text);
   color: #ffffff;
   border-color: var(--text);
+}
+
+.undoBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--text);
+  color: #ffffff;
+  font-size: 0.88rem;
+}
+
+.undoBtn {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: transparent;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
 }
 
 .list {

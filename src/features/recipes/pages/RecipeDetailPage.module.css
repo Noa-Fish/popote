@@ -1,6 +1,6 @@
 .detailView {
   width: 100%;
-  min-height: calc(100vh - 62px);
+  min-height: calc(100dvh - 62px);
   background: var(--bg);
 }
 
@@ -31,25 +31,35 @@
   display: none;
   align-items: center;
   gap: 6px;
+  min-height: 44px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 999px;
-  padding: 7px 14px;
+  padding: 8px 16px;
   font-size: 0.86rem;
   font-weight: 700;
   color: var(--text);
   cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.backBtn:hover {
-  background: #faf5ef;
+@media (hover: hover) {
+  .backBtn:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.backBtn:active {
+  transform: scale(0.97);
 }
 
 .likesBtn {
   margin-left: auto;
   background: none;
   border: none;
-  padding: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
   cursor: pointer;
   color: var(--text);
   display: inline-flex;
@@ -57,7 +67,13 @@
   gap: 5px;
   font-size: 0.85rem;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   border-radius: 999px;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.likesBtn:active {
+  transform: scale(0.94);
 }
 
 .likesBtn svg {
@@ -154,28 +170,9 @@
 .recipeActionsRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   gap: 12px;
   margin-bottom: 14px;
-}
-
-.addToMenuBtn {
-  min-height: 40px;
-  padding: 8px 16px;
-  border-radius: 999px;
-  border: none;
-  background: var(--coral);
-  color: #ffffff;
-  font-size: 0.86rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.addToMenuBtn:hover {
-  background: var(--terracotta);
 }
 
 .recipeActionIcons {
@@ -185,8 +182,8 @@
 }
 
 .iconActionBtn {
-  width: 36px;
-  height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -196,10 +193,18 @@
   justify-content: center;
   cursor: pointer;
   padding: 6px;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.iconActionBtn:hover {
-  background: #faf5ef;
+@media (hover: hover) {
+  .iconActionBtn:hover {
+    background: var(--surface-hover);
+  }
+}
+
+.iconActionBtn:active {
+  transform: scale(0.92);
 }
 
 .iconActionBtn svg {
@@ -223,6 +228,7 @@
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .statItem {
@@ -271,11 +277,13 @@
   border-radius: 999px;
   font-weight: 700;
   font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .servingsCtrl button {
-  width: 26px;
-  height: 26px;
+  position: relative;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -285,11 +293,22 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.servingsCtrl button::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.servingsCtrl button:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .servingsCtrl button:disabled {
   opacity: 0.4;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .ingredientsGrid {
@@ -333,6 +352,7 @@
 }
 
 .pantryInfoBtn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -344,6 +364,13 @@
   vertical-align: -3px;
   margin-left: 5px;
   cursor: pointer;
+  border-radius: 50%;
+}
+
+.pantryInfoBtn::before {
+  content: "";
+  position: absolute;
+  inset: -13px;
 }
 
 .utensilsSection {
@@ -381,8 +408,8 @@
   height: 68px;
   border-radius: 50%;
   object-fit: cover;
-  background: #f5efe9;
-  border: 1px solid #f0ebe5;
+  background: var(--placeholder-bg);
+  border: 1px solid var(--border);
   display: block;
 }
 
@@ -391,7 +418,7 @@
   left: 50%;
   bottom: -6px;
   transform: translateX(-50%);
-  background: #0b5d2a;
+  background: var(--kale);
   color: #ffffff;
   font-size: 0.7rem;
   font-weight: 700;
@@ -404,9 +431,9 @@
   position: absolute;
   top: -5px;
   right: -8px;
-  background: #e8f5ee;
-  color: #157347;
-  border: 1px solid #b7dfc7;
+  background: var(--success-bg);
+  color: var(--success-text);
+  border: 1px solid var(--success-border);
   font-size: 0.66rem;
   font-weight: 700;
   padding: 2px 7px;
@@ -416,6 +443,7 @@
 
 .deductBtn {
   min-height: 44px;
+  min-width: 240px;
   padding: 0 18px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -424,11 +452,21 @@
   font-size: 0.88rem;
   font-weight: 700;
   cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
 }
 
-.deductBtn:hover:not(:disabled) {
-  border-color: var(--coral);
-  color: var(--coral);
+@media (hover: hover) {
+  .deductBtn:hover:not(:disabled) {
+    border-color: var(--coral);
+    color: var(--coral);
+  }
+}
+
+.deductBtn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .deductBtn:disabled {
@@ -436,16 +474,37 @@
   cursor: not-allowed;
 }
 
+.deductionRow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .deductionMsg {
   font-size: 0.84rem;
   font-weight: 600;
-  color: #157347;
+  color: var(--success-text);
+}
+
+.undoBtn {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--coral);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .ingredientQty {
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--text);
+  font-variant-numeric: tabular-nums;
 }
 
 .ingredientName {
@@ -559,6 +618,7 @@
 .modalOkBtn {
   min-width: 104px;
   min-height: 44px;
+  margin-left: auto;
   padding: 10px 24px;
   border-radius: 999px;
   border: 1px solid var(--border);
@@ -569,8 +629,10 @@
   cursor: pointer;
 }
 
-.modalOkBtn:hover {
-  background: var(--surface-subtle);
+@media (hover: hover) {
+  .modalOkBtn:hover {
+    background: var(--surface-subtle);
+  }
 }
 
 .notesCard {
@@ -607,12 +669,17 @@
   padding: 10px 12px;
 }
 
+.noteBox:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 .noteInput {
   flex: 1;
   border: none;
   outline: none;
   background: transparent;
-  font-size: 0.86rem;
+  font-size: 1rem;
   color: var(--text);
   resize: none;
 }
@@ -730,6 +797,7 @@
 .nutriTable td:last-child {
   text-align: right;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .disclaimer {
@@ -765,6 +833,7 @@
 .reviewsScore {
   font-size: 1.3rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .notFound {
@@ -873,7 +942,7 @@
   .layout {
     display: grid;
     grid-template-columns: 420px 1fr;
-    height: calc(100vh - 57px);
+    height: calc(100dvh - 57px);
     overflow: hidden;
   }
 
@@ -889,6 +958,7 @@
     order: 1;
     height: 100%;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 20px 22px 48px;
     border-right: 1px solid var(--border);
   }

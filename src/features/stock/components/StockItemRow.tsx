@@ -1,7 +1,20 @@
+import { DatePickerPopover, type DatePreset } from "../../../components/ui/DatePickerPopover";
 import { SmartImage } from "../../../components/ui/SmartImage";
-import { STOCK_ZONES, type StockItem, type StockZone, type UpdateStockInput } from "../../../domain/models/stock";
+import {
+  STOCK_ZONES,
+  type StockItem,
+  type StockZone,
+  type UpdateStockInput,
+} from "../../../domain/models/stock";
 import { getExpiryInfo } from "../../../domain/services/stockService";
 import styles from "./StockItemRow.module.css";
+
+const DLC_PRESETS: readonly DatePreset[] = [
+  { label: "+3 j", days: 3 },
+  { label: "+7 j", days: 7 },
+  { label: "+14 j", days: 14 },
+  { label: "+1 mois", days: 30 },
+];
 
 interface StockItemRowProps {
   item: StockItem;
@@ -56,13 +69,16 @@ export function StockItemRow({ item, onUpdate, onRemove }: StockItemRowProps) {
               ))}
             </select>
 
-            <input
-              type="date"
-              aria-label={`Date limite pour ${item.name}`}
-              className={styles.dateInput}
-              value={item.expiresAt}
-              onChange={(e) => void onUpdate(item.uid, { expiresAt: e.target.value })}
-            />
+            <div className={styles.dateWrap}>
+              <DatePickerPopover
+                value={item.expiresAt}
+                onChange={(nextIso) => void onUpdate(item.uid, { expiresAt: nextIso })}
+                ariaLabel={`Date limite pour ${item.name}`}
+                placeholder="Sans DLC"
+                presets={DLC_PRESETS}
+                placement="bottom"
+              />
+            </div>
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import {
   isValidInviteCode,
   normalizeInviteCode,
 } from "../domain/models/household";
+import { translateHouseholdError } from "../storage/adapters/supabase/householdCloudService";
 
 describe("household invite codes", () => {
   it("generates valid POP-XXXX codes", () => {
@@ -25,5 +26,15 @@ describe("household invite codes", () => {
     expect(isValidInviteCode("POP-12")).toBe(false);
     expect(isValidInviteCode("BAD-1234")).toBe(false);
     expect(isValidInviteCode("POP-12345")).toBe(false);
+  });
+
+  it("translates known Supabase household error messages to French", () => {
+    expect(translateHouseholdError("Invalid or expired invite code")).toBe(
+      "Ce code d'invitation est invalide ou a été révoqué."
+    );
+    expect(translateHouseholdError("User is not authenticated")).toBe(
+      "Votre session a expiré. Veuillez vous reconnecter."
+    );
+    expect(translateHouseholdError("Custom error")).toBe("Custom error");
   });
 });

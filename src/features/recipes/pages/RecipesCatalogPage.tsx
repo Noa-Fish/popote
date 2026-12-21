@@ -78,7 +78,8 @@ export function RecipesCatalogPage() {
 
   if (isLoading || isInitialSyncing) {
     return (
-      <main className="container">
+      <main id="main-content" className="container">
+        <h1 className="sr-only">Catalogue des recettes</h1>
         <p className={styles.loadingBanner}>
           {isInitialSyncing
             ? "Synchronisation du catalogue de recettes…"
@@ -99,7 +100,8 @@ export function RecipesCatalogPage() {
 
   if (error) {
     return (
-      <main className="container">
+      <main id="main-content" className="container">
+        <h1 className="sr-only">Catalogue des recettes</h1>
         <p className={styles.emptyState}>{error}</p>
       </main>
     );
@@ -107,7 +109,7 @@ export function RecipesCatalogPage() {
 
   if (recipes.length === 0) {
     return (
-      <main className="container">
+      <main id="main-content" className="container">
         <EmptyCatalogState />
       </main>
     );
@@ -116,7 +118,8 @@ export function RecipesCatalogPage() {
   const remainingCount = filteredRecipes.length - visibleRecipes.length;
 
   return (
-    <main className="container">
+    <main id="main-content" className="container">
+      <h1 className="sr-only">Catalogue des recettes</h1>
       <RecipeSearchBar
         query={filters.searchQuery}
         onQueryChange={setSearchQuery}
@@ -147,10 +150,11 @@ export function RecipesCatalogPage() {
       {filteredRecipes.length > 0 ? (
         <>
           <section className={styles.grid} aria-live="polite">
-            {visibleRecipes.map((recipe) => (
+            {visibleRecipes.map((recipe, idx) => (
               <RecipeCard
                 key={recipe.id}
                 recipe={recipe}
+                priority={idx < 4}
                 isFavorite={favoriteIds.has(recipe.id)}
                 onToggleFavorite={(id) => void toggleFavorite(id)}
               />

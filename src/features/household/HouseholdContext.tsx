@@ -106,6 +106,7 @@ interface HouseholdContextValue {
   addStockItem: (input: AddStockInput) => Promise<StockItem>;
   updateStockItem: (uid: string, patch: UpdateStockInput) => Promise<void>;
   removeStockItem: (uid: string) => Promise<void>;
+  restoreStockItems: (items: StockItem[]) => Promise<void>;
   removeExpiredStock: () => Promise<number>;
   deductRecipeFromStock: (
     constituents: RecipeConstituent[],
@@ -430,6 +431,15 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     [storage, activeHousehold.id, reloadStock]
   );
 
+  const restoreStockItems = useCallback(
+    async (items: StockItem[]) => {
+      if (items.length === 0) return;
+      await storage.stock.upsertStockItems(items);
+      await reloadStock();
+    },
+    [storage, reloadStock]
+  );
+
   const removeExpiredStock = useCallback(async () => {
     const expiredUids = stockItems
       .filter((item) => getExpiryInfo(item.expiresAt).level === "expired")
@@ -479,6 +489,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       addStockItem,
       updateStockItem,
       removeStockItem,
+      restoreStockItems,
       removeExpiredStock,
       deductRecipeFromStock,
     }),
@@ -507,6 +518,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       addStockItem,
       updateStockItem,
       removeStockItem,
+      restoreStockItems,
       removeExpiredStock,
       deductRecipeFromStock,
     ]
