@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   isValidInviteCode,
   SHARED_CATALOG_HOUSEHOLD_ID,
@@ -15,6 +15,8 @@ import {
 import { useAuth } from "../../auth/AuthContext";
 import { useHousehold } from "../HouseholdContext";
 import styles from "./HouseholdPage.module.css";
+
+type BusyAction = "create" | "rename" | "join" | "invite" | "danger" | null;
 
 function formatUsesCount(count: number): string {
   if (count <= 0) return "0 utilisation";
@@ -43,9 +45,20 @@ export function HouseholdPage() {
   const [renameValue, setRenameValue] = useState("");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [confirmDanger, setConfirmDanger] = useState<"delete" | "leave" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<BusyAction>(null);
 
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [joinError, setJoinError] = useState<string | null>(null);
+  const [joinInfo, setJoinInfo] = useState<string | null>(null);
+
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const createInputRef = useRef<HTMLInputElement | null>(null);
+  const joinInputRef = useRef<HTMLInputElement | null>(null);
+
+  const busy = busyAction !== null;
   const isOwner = activeHousehold.role === "owner";
   const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
 
@@ -72,48 +85,65 @@ export function HouseholdPage() {
   useEffect(() => {
     setEditingName(false);
     setConfirmDanger(null);
+    setActionError(null);
+    setRenameError(null);
+    setInviteError(null);
     void loadDetails();
   }, [loadDetails]);
+
+  useEffect(() => {
+    if (
+      editingName &&
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(pointer: fine)").matches
+    ) {
+      renameInputRef.current?.focus();
+    }
+  }, [editingName]);
 
   async function handleCreateHousehold(e: FormEvent) {
     e.preventDefault();
     if (newName.trim().length < 2) {
-      setError("Le nom du foyer doit contenir au moins 2 caractères.");
+      setCreateError("Le nom du foyer doit contenir au moins 2 caractères.");
+      createInputRef.current?.focus();
       return;
     }
-    setBusy(true);
-    setError(null);
+    setBusyAction("create");
+    setCreateError(null);
     try {
       await createHousehold(newName.trim());
       setNewName("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de créer le foyer.");
+      setCreateError(err instanceof Error ? err.message : "Impossible de créer le foyer.");
+      createInputRef.current?.focus();
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function handleRenameSubmit(e: FormEvent) {
     e.preventDefault();
     if (renameValue.trim().length < 2) {
-      setError("Le nom du foyer doit contenir au moins 2 caractères.");
+      setRenameError("Le nom du foyer doit contenir au moins 2 caractères.");
+      renameInputRef.current?.focus();
       return;
     }
-    setBusy(true);
-    setError(null);
+    setBusyAction("rename");
+    setRenameError(null);
     try {
       await renameHousehold(activeHousehold.id, renameValue.trim());
       setEditingName(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de renommer le foyer.");
+      setRenameError(err instanceof Error ? err.message : "Impossible de renommer le foyer.");
+      renameInputRef.current?.focus();
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function handleConfirmDanger() {
-    setBusy(true);
-    setError(null);
+    setBusyAction("danger");
+    setActionError(null);
     try {
       if (confirmDanger === "delete") {
         await deleteHousehold(activeHousehold.id);
@@ -122,70 +152,81 @@ export function HouseholdPage() {
       }
       setConfirmDanger(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Action impossible pour ce foyer.");
+      setActionError(err instanceof Error ? err.message : "Action impossible pour ce foyer.");
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function handleJoin(e: FormEvent) {
     e.preventDefault();
+    setJoinInfo(null);
     if (!isValidInviteCode(inviteCode)) {
-      setError("Format attendu : POP-XXXX (ex. POP-7K2M).");
+      setJoinError("Format attendu : POP-XXXX (ex. POP-7K2M).");
+      joinInputRef.current?.focus();
       return;
     }
-    setBusy(true);
-    setError(null);
+    const existingIds = new Set(households.map((h) => h.id));
+    setBusyAction("join");
+    setJoinError(null);
     try {
-      await joinHouseholdByCode(inviteCode);
+      const target = await joinHouseholdByCode(inviteCode);
       setInviteCode("");
+      if (target && existingIds.has(target.id)) {
+        setJoinInfo(`Vous faites déjà partie de « ${target.name} ».`);
+      } else if (target) {
+        setJoinInfo(`Vous avez rejoint « ${target.name} ».`);
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Code invalide ou révoqué.");
+      setJoinError(
+        err instanceof Error ? err.message : "Ce code d'invitation est invalide ou a été révoqué."
+      );
+      joinInputRef.current?.focus();
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function handleCreateInvite() {
     if (!client || !user) return;
-    setBusy(true);
-    setError(null);
+    setBusyAction("invite");
+    setInviteError(null);
     try {
       const inv = await createHouseholdInvite(client, activeHousehold.id, user.id);
       setInvites([inv]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de générer un code.");
+      setInviteError(err instanceof Error ? err.message : "Impossible de générer un code.");
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function handleRenewInvite(previousCode: string) {
     if (!client || !user) return;
-    setBusy(true);
-    setError(null);
+    setBusyAction("invite");
+    setInviteError(null);
     try {
       const inv = await renewHouseholdInvite(client, activeHousehold.id, user.id, previousCode);
       setInvites([inv]);
       setCopiedCode(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de renouveler le code.");
+      setInviteError(err instanceof Error ? err.message : "Impossible de renouveler le code.");
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
   async function handleRevoke(code: string) {
     if (!client) return;
-    setBusy(true);
-    setError(null);
+    setBusyAction("invite");
+    setInviteError(null);
     try {
       await revokeHouseholdInvite(client, code);
       setInvites((prev) => prev.filter((i) => i.code !== code));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de révoquer ce code.");
+      setInviteError(err instanceof Error ? err.message : "Impossible de révoquer ce code.");
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -193,21 +234,16 @@ export function HouseholdPage() {
     try {
       await navigator.clipboard.writeText(code);
       setCopiedCode(code);
+      setInviteError(null);
       setTimeout(() => setCopiedCode((curr) => (curr === code ? null : curr)), 2000);
     } catch {
-      setError(`Copie manuelle du code : ${code}`);
+      setInviteError(`Copie manuelle du code : ${code}`);
     }
   }
 
   return (
-    <main className={`container ${styles.page}`}>
+    <main id="main-content" className={`container ${styles.page}`}>
       <h1 className={styles.title}>Foyer</h1>
-
-      {error ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
 
       {needsHousehold ? (
         <section className={styles.card}>
@@ -250,27 +286,48 @@ export function HouseholdPage() {
           {client && user ? (
             <>
               {editingName ? (
-                <form onSubmit={handleRenameSubmit} className={styles.formRow} noValidate>
-                  <input
-                    type="text"
-                    value={renameValue}
-                    onChange={(e) => setRenameValue(e.target.value)}
-                    placeholder="Nouveau nom du foyer"
-                    className={styles.input}
-                    disabled={busy}
-                    autoFocus
-                  />
-                  <button type="submit" className={styles.primaryBtn} disabled={busy}>
-                    Enregistrer
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.secondaryBtn}
-                    disabled={busy}
-                    onClick={() => setEditingName(false)}
-                  >
-                    Annuler
-                  </button>
+                <form onSubmit={handleRenameSubmit} className={styles.formStack} noValidate>
+                  <label htmlFor="rename-household-input" className={styles.label}>
+                    Nouveau nom du foyer
+                  </label>
+                  <div className={styles.formRow}>
+                    <input
+                      ref={renameInputRef}
+                      id="rename-household-input"
+                      name="renameHousehold"
+                      type="text"
+                      autoComplete="off"
+                      aria-invalid={Boolean(renameError)}
+                      aria-describedby={renameError ? "rename-error" : undefined}
+                      value={renameValue}
+                      onChange={(e) => {
+                        setRenameValue(e.target.value);
+                        if (renameError) setRenameError(null);
+                      }}
+                      placeholder="Ex. Maison…"
+                      className={styles.input}
+                      disabled={busy}
+                    />
+                    <button type="submit" className={styles.primaryBtn} disabled={busy}>
+                      {busyAction === "rename" ? "Enregistrement…" : "Enregistrer"}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingName(false);
+                        setRenameError(null);
+                      }}
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                  {renameError ? (
+                    <p id="rename-error" className={styles.error} role="alert">
+                      {renameError}
+                    </p>
+                  ) : null}
                 </form>
               ) : null}
 
@@ -288,7 +345,13 @@ export function HouseholdPage() {
                       disabled={busy}
                       onClick={() => void handleConfirmDanger()}
                     >
-                      {confirmDanger === "delete" ? "Confirmer la suppression" : "Confirmer"}
+                      {busyAction === "danger"
+                        ? confirmDanger === "delete"
+                          ? "Suppression…"
+                          : "En cours…"
+                        : confirmDanger === "delete"
+                          ? "Confirmer la suppression"
+                          : "Confirmer"}
                     </button>
                     <button
                       type="button"
@@ -300,7 +363,7 @@ export function HouseholdPage() {
                     </button>
                   </div>
                 </div>
-              ) : (
+              ) : !editingName ? (
                 <div className={styles.actionsRow}>
                   {isOwner ? (
                     <button
@@ -309,7 +372,8 @@ export function HouseholdPage() {
                       disabled={busy}
                       onClick={() => {
                         setRenameValue(activeHousehold.name);
-                        setEditingName((prev) => !prev);
+                        setRenameError(null);
+                        setEditingName(true);
                       }}
                     >
                       Renommer
@@ -335,7 +399,13 @@ export function HouseholdPage() {
                     </button>
                   ) : null}
                 </div>
-              )}
+              ) : null}
+
+              {actionError ? (
+                <p className={styles.error} role="alert">
+                  {actionError}
+                </p>
+              ) : null}
             </>
           ) : null}
         </section>
@@ -359,7 +429,7 @@ export function HouseholdPage() {
                     onClick={() => void handleCreateInvite()}
                     disabled={busy}
                   >
-                    Générer un code
+                    {busyAction === "invite" ? "Génération…" : "Générer un code"}
                   </button>
                 ) : null}
               </div>
@@ -373,7 +443,7 @@ export function HouseholdPage() {
                   <div className={styles.inviteActions}>
                     <button
                       type="button"
-                      className={styles.secondaryBtn}
+                      className={`${styles.secondaryBtn} ${styles.copyBtn}`}
                       onClick={() => void handleCopy(inv.code)}
                     >
                       {copiedCode === inv.code ? "Copié ✓" : "Copier"}
@@ -397,6 +467,12 @@ export function HouseholdPage() {
                   </div>
                 </div>
               ))}
+
+              {inviteError ? (
+                <p className={styles.error} role="alert">
+                  {inviteError}
+                </p>
+              ) : null}
             </section>
           ) : null}
 
@@ -407,16 +483,37 @@ export function HouseholdPage() {
                 <p className={styles.meta}>Ex. Coloc, Parents, Maison de vacances.</p>
               </div>
               <form onSubmit={handleCreateHousehold} className={styles.formStack} noValidate>
+                <label htmlFor="create-household-name" className={styles.label}>
+                  Nom du foyer
+                </label>
                 <input
+                  ref={createInputRef}
+                  id="create-household-name"
+                  name="householdName"
                   type="text"
-                  placeholder="Nom du foyer"
+                  autoComplete="off"
+                  aria-invalid={Boolean(createError)}
+                  aria-describedby={createError ? "create-error" : undefined}
+                  placeholder="Ex. Coloc…"
                   value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
+                  onChange={(e) => {
+                    setNewName(e.target.value);
+                    if (createError) setCreateError(null);
+                  }}
                   className={styles.input}
                   disabled={busy}
                 />
-                <button type="submit" className={styles.primaryBtn} disabled={busy}>
-                  Créer le foyer
+                {createError ? (
+                  <p id="create-error" className={styles.error} role="alert">
+                    {createError}
+                  </p>
+                ) : null}
+                <button
+                  type="submit"
+                  className={needsHousehold ? styles.primaryBtn : styles.secondaryBtn}
+                  disabled={busy}
+                >
+                  {busyAction === "create" ? "Création…" : "Créer le foyer"}
                 </button>
               </form>
             </section>
@@ -427,16 +524,40 @@ export function HouseholdPage() {
                 <p className={styles.meta}>Saisissez le code partagé par un proche.</p>
               </div>
               <form onSubmit={handleJoin} className={styles.formStack} noValidate>
+                <label htmlFor="join-household-code" className={styles.label}>
+                  Code d&apos;invitation
+                </label>
                 <input
+                  ref={joinInputRef}
+                  id="join-household-code"
+                  name="inviteCode"
                   type="text"
-                  placeholder="Code POP-XXXX"
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={Boolean(joinError)}
+                  aria-describedby={joinError ? "join-error" : undefined}
+                  placeholder="POP-XXXX…"
                   value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    setInviteCode(e.target.value.toUpperCase());
+                    if (joinError) setJoinError(null);
+                    if (joinInfo) setJoinInfo(null);
+                  }}
                   className={styles.input}
                   disabled={busy}
                 />
+                {joinError ? (
+                  <p id="join-error" className={styles.error} role="alert">
+                    {joinError}
+                  </p>
+                ) : null}
+                {joinInfo ? (
+                  <p className={styles.info} role="status" aria-live="polite">
+                    {joinInfo}
+                  </p>
+                ) : null}
                 <button type="submit" className={styles.secondaryBtn} disabled={busy}>
-                  Rejoindre
+                  {busyAction === "join" ? "Vérification…" : "Rejoindre"}
                 </button>
               </form>
             </section>

@@ -35,6 +35,30 @@ interface RawInviteRow {
   revoked: boolean;
 }
 
+export function translateHouseholdError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid or expired invite code")) {
+    return "Ce code d'invitation est invalide ou a été révoqué.";
+  }
+  if (lower.includes("not authenticated") || lower.includes("jwt")) {
+    return "Votre session a expiré. Veuillez vous reconnecter.";
+  }
+  if (
+    lower.includes("permission") ||
+    lower.includes("row-level security") ||
+    lower.includes("policy")
+  ) {
+    return "Vous n'avez pas l'autorisation d'effectuer cette action.";
+  }
+  if (lower.includes("household name") || lower.includes("too short")) {
+    return "Le nom du foyer doit contenir au moins 2 caractères.";
+  }
+  if (lower.includes("network") || lower.includes("failed to fetch")) {
+    return "Connexion réseau indisponible. Réessayez dès que possible.";
+  }
+  return message;
+}
+
 export async function listUserHouseholds(
   client: SupabaseClient,
   userId: string
@@ -43,7 +67,7 @@ export async function listUserHouseholds(
     .from("household_members")
     .select("role, households ( id, slug, name, created_at )")
     .eq("user_id", userId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
 
   const rows = (data ?? []) as unknown as RawMembershipWithHousehold[];
   const result: Household[] = [];
@@ -68,7 +92,7 @@ export async function createCloudHousehold(
   name: string
 ): Promise<Household> {
   const { data, error } = await client.rpc("create_household", { household_name: name.trim() });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
   const row = data as RawHouseholdRow;
   return {
     id: row.id,
@@ -89,7 +113,7 @@ export async function renameCloudHousehold(
     .from("households")
     .update({ name: name.trim() })
     .eq("id", householdId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
 }
 
 export async function deleteCloudHousehold(
@@ -97,7 +121,7 @@ export async function deleteCloudHousehold(
   householdId: string
 ): Promise<void> {
   const { error } = await client.from("households").delete().eq("id", householdId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
 }
 
 export async function leaveCloudHousehold(
@@ -110,7 +134,7 @@ export async function leaveCloudHousehold(
     .delete()
     .eq("household_id", householdId)
     .eq("user_id", userId);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
 }
 
 export async function joinCloudHouseholdByCode(
@@ -119,7 +143,7 @@ export async function joinCloudHouseholdByCode(
 ): Promise<string> {
   const code = normalizeInviteCode(rawCode);
   const { data, error } = await client.rpc("join_household_by_code", { invite_code: code });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
   return String(data);
 }
 
@@ -132,7 +156,7 @@ export async function listHouseholdMembers(
     .select("household_id, user_id, role, joined_at")
     .eq("household_id", householdId)
     .order("joined_at", { ascending: true });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
   return ((data ?? []) as RawMemberRow[]).map((r) => ({
     householdId: r.household_id,
     userId: r.user_id,
@@ -151,7 +175,7 @@ export async function listHouseholdInvites(
     .eq("household_id", householdId)
     .eq("revoked", false)
     .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
   return ((data ?? []) as RawInviteRow[]).map((r) => ({
     code: r.code,
     householdId: r.household_id,
@@ -179,7 +203,7 @@ export async function createHouseholdInvite(
     })
     .select("code, household_id, expires_at, max_uses, uses_count, revoked")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
   const r = data as RawInviteRow;
   return {
     code: r.code,
@@ -199,7 +223,7 @@ export async function revokeHouseholdInvite(
     .from("household_invites")
     .update({ revoked: true })
     .eq("code", code);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(translateHouseholdError(error.message));
 }
 
 export async function renewHouseholdInvite(

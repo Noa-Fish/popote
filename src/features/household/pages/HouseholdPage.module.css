@@ -1,6 +1,6 @@
 .page {
   padding-top: 16px;
-  padding-bottom: 48px;
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -57,11 +57,18 @@
   font-size: 0.85rem;
   color: var(--muted);
   margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
 }
 
 .badge {
-  background: #fbeae6;
-  color: #922a16;
+  background: var(--danger-bg);
+  color: var(--danger-text);
   font-size: 0.75rem;
   font-weight: 700;
   padding: 4px 10px;
@@ -90,6 +97,19 @@
   font-weight: 600;
   font-size: 0.88rem;
   cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .pill:hover:not(.pillActive) {
+    border-color: var(--border-hover);
+  }
+}
+
+.pill:active {
+  transform: scale(0.97);
 }
 
 .pillActive {
@@ -102,12 +122,13 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .formStack {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .formRow .input {
@@ -122,7 +143,11 @@
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--text);
-  font-size: 0.95rem;
+  font-size: 1rem;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--coral);
 }
 
 .primaryBtn,
@@ -135,16 +160,15 @@
   font-size: 0.86rem;
   cursor: pointer;
   white-space: nowrap;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
 }
 
 .primaryBtn {
   border: none;
   background: var(--coral);
   color: #ffffff;
-}
-
-.primaryBtn:hover:not(:disabled) {
-  background: var(--terracotta);
 }
 
 .secondaryBtn {
@@ -154,26 +178,50 @@
 }
 
 .dangerBtn {
-  border: 1px solid rgba(200, 62, 35, 0.3);
-  background: #fbeae6;
-  color: #922a16;
+  border: 1px solid var(--danger-border);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+@media (hover: hover) {
+  .primaryBtn:hover:not(:disabled) {
+    background: var(--terracotta);
+  }
+
+  .secondaryBtn:hover:not(:disabled) {
+    border-color: var(--border-hover);
+    background: var(--surface-hover);
+  }
+
+  .dangerBtn:hover:not(:disabled) {
+    border-color: var(--coral);
+  }
+}
+
+.primaryBtn:active:not(:disabled),
+.secondaryBtn:active:not(:disabled),
+.dangerBtn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .primaryBtn:disabled,
 .secondaryBtn:disabled,
 .dangerBtn:disabled {
   opacity: 0.6;
-  cursor: default;
+  cursor: not-allowed;
+}
+
+.copyBtn {
+  min-width: 98px;
 }
 
 .confirmBox {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  border-radius: 14px;
-  background: #fbeae6;
-  border: 1px solid rgba(200, 62, 35, 0.25);
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
 }
 
 .inviteRow {
@@ -183,9 +231,8 @@
   gap: 10px;
   flex-wrap: wrap;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   background: var(--surface-subtle);
-  border: 1px solid var(--border);
 }
 
 .inviteCode {
@@ -193,6 +240,7 @@
   font-weight: 800;
   font-size: 1rem;
   letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
@@ -202,13 +250,22 @@
   gap: 6px;
 }
 
+.info {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--success-text);
+  background: var(--success-bg);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
 .error {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   font-weight: 600;
-  color: #922a16;
-  background: #fbeae6;
-  border: 1px solid rgba(200, 62, 35, 0.25);
+  color: var(--danger-text);
+  background: var(--danger-bg);
   border-radius: 12px;
-  padding: 10px 14px;
+  padding: 8px 12px;
 }
