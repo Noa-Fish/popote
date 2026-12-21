@@ -13,6 +13,9 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <>
+      <a href="#main-content" className="skip-link">
+        Aller au contenu
+      </a>
       <Topbar
         stockCount={stockItems.length}
         syncStatus={syncStatus}

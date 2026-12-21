@@ -7,6 +7,9 @@ interface SmartImageProps {
   alt: string;
   className?: string;
   loading?: "lazy" | "eager";
+  fetchPriority?: "high" | "low" | "auto";
+  width?: number;
+  height?: number;
 }
 
 export function SmartImage({
@@ -15,6 +18,9 @@ export function SmartImage({
   alt,
   className,
   loading = "lazy",
+  fetchPriority,
+  width,
+  height,
 }: SmartImageProps) {
   const initialSrc = src || fallbackSrc || "";
   const [currentSrc, setCurrentSrc] = useState(initialSrc);
@@ -43,6 +49,9 @@ export function SmartImage({
       alt={alt}
       className={className}
       loading={loading}
+      fetchPriority={fetchPriority}
+      width={width}
+      height={height}
       onError={() => {
         if (fallbackSrc && currentSrc !== fallbackSrc) {
           setCurrentSrc(fallbackSrc);
