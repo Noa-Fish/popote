@@ -179,7 +179,7 @@ create policy "Anon manage default household stock"
   using (household_id = '00000000-0000-4000-8000-000000000001'::uuid)
   with check (household_id = '00000000-0000-4000-8000-000000000001'::uuid);
 
--- User profiles (first / last name) & secure household member listing RPC
+-- User profiles (First/Last name)
 create table if not exists public.user_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   first_name text not null default '',
@@ -205,6 +205,7 @@ create policy "Users update their own profile"
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+-- List household members with profile names and email (explicit membership check)
 create or replace function public.list_household_members_with_profile(target_household_id uuid)
 returns table (
   household_id uuid,
