@@ -9,6 +9,7 @@ import styles from "./RecipeCard.module.css";
 interface RecipeCardProps {
   recipe: Recipe;
   isFavorite: boolean;
+  favoriteDisabled?: boolean;
   priority?: boolean;
   onToggleFavorite: (recipeId: string) => void;
 }
@@ -16,6 +17,7 @@ interface RecipeCardProps {
 export function RecipeCard({
   recipe,
   isFavorite,
+  favoriteDisabled = false,
   priority = false,
   onToggleFavorite,
 }: RecipeCardProps) {
@@ -55,6 +57,7 @@ export function RecipeCard({
             type="button"
             className={`${styles.favBtn} ${isFavorite ? styles.favBtnActive : ""}`}
             aria-label={isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+            disabled={favoriteDisabled}
             onClick={() => onToggleFavorite(recipe.id)}
           >
             <HeartIcon filled={isFavorite} />

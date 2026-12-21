@@ -12,6 +12,7 @@ export function StockPage() {
   const {
     stockItems,
     ingredientCatalog,
+    isOnline,
     isLoading,
     addStockItem,
     updateStockItem,
@@ -24,6 +25,7 @@ export function StockPage() {
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<StockItem | null>(null);
   const [undoItem, setUndoItem] = useState<StockItem | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const undoTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -53,29 +55,54 @@ export function StockPage() {
     [stockItems, zoneFilter, query]
   );
 
+  const handleUpdateSafe = async (uid: string, patch: Parameters<typeof updateStockItem>[1]) => {
+    setActionError(null);
+    try {
+      await updateStockItem(uid, patch);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Impossible de mettre à jour cet article."
+      );
+    }
+  };
+
   const handleRemoveWithUndo = async (uid: string) => {
     const target = stockItems.find((i) => i.uid === uid) ?? null;
-    await removeStockItem(uid);
-    if (target) {
-      setUndoItem(target);
-      if (undoTimerRef.current !== null) {
-        window.clearTimeout(undoTimerRef.current);
+    setActionError(null);
+    try {
+      await removeStockItem(uid);
+      if (target) {
+        setUndoItem(target);
+        if (undoTimerRef.current !== null) {
+          window.clearTimeout(undoTimerRef.current);
+        }
+        undoTimerRef.current = window.setTimeout(() => {
+          setUndoItem(null);
+        }, 6000);
       }
-      undoTimerRef.current = window.setTimeout(() => {
-        setUndoItem(null);
-      }, 6000);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Impossible de supprimer cet article."
+      );
     }
   };
 
   const handleUndo = async () => {
-    if (!undoItem) return;
+    if (!undoItem || !isOnline) return;
     const itemToRestore = undoItem;
     setUndoItem(null);
+    setActionError(null);
     if (undoTimerRef.current !== null) {
       window.clearTimeout(undoTimerRef.current);
       undoTimerRef.current = null;
     }
-    await restoreStockItems([itemToRestore]);
+    try {
+      await restoreStockItems([itemToRestore]);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Impossible de restaurer cet article."
+      );
+    }
   };
 
   return (
@@ -94,6 +121,7 @@ export function StockPage() {
           <button
             type="button"
             className={styles.addBtn}
+            disabled={!isOnline}
             onClick={() => setAddSheetOpen(true)}
           >
             + Ajouter
@@ -136,6 +164,12 @@ export function StockPage() {
         </div>
       </section>
 
+      {actionError ? (
+        <p className={styles.errorBanner} role="alert">
+          {actionError}
+        </p>
+      ) : null}
+
       {undoItem ? (
         <div className={styles.undoBar} role="status" aria-live="polite">
           <span>
@@ -144,6 +178,7 @@ export function StockPage() {
           <button
             type="button"
             className={styles.undoBtn}
+            disabled={!isOnline}
             onClick={() => void handleUndo()}
           >
             Annuler
@@ -163,6 +198,7 @@ export function StockPage() {
           <button
             type="button"
             className={styles.addBtn}
+            disabled={!isOnline}
             onClick={() => setAddSheetOpen(true)}
           >
             Ajouter un premier ingrédient
@@ -189,7 +225,8 @@ export function StockPage() {
             <StockItemRow
               key={item.uid}
               item={item}
-              onUpdate={updateStockItem}
+              readOnly={!isOnline}
+              onUpdate={handleUpdateSafe}
               onEdit={setEditingItem}
             />
           ))}

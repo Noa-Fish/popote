@@ -10,6 +10,7 @@ import styles from "./StockItemRow.module.css";
 
 interface StockItemRowProps {
   item: StockItem;
+  readOnly?: boolean;
   onUpdate: (uid: string, patch: UpdateStockInput) => Promise<void>;
   onEdit: (item: StockItem) => void;
 }
@@ -22,7 +23,12 @@ function getStepDelta(unit: string): number {
   return 1;
 }
 
-export function StockItemRow({ item, onUpdate, onEdit }: StockItemRowProps) {
+export function StockItemRow({
+  item,
+  readOnly = false,
+  onUpdate,
+  onEdit,
+}: StockItemRowProps) {
   const expiry = getExpiryInfo(item.expiresAt);
   const step = getStepDelta(item.unit);
   const zoneLabel = STOCK_ZONES.find((z) => z.value === item.zone)?.label ?? item.zone;
@@ -33,6 +39,7 @@ export function StockItemRow({ item, onUpdate, onEdit }: StockItemRowProps) {
       <button
         type="button"
         className={styles.mainBtn}
+        disabled={readOnly}
         onClick={() => onEdit(item)}
         aria-label={`Modifier ${item.name}`}
       >
@@ -65,6 +72,7 @@ export function StockItemRow({ item, onUpdate, onEdit }: StockItemRowProps) {
           type="button"
           className={styles.stepBtn}
           aria-label={`Diminuer ${item.name}`}
+          disabled={readOnly}
           onClick={() => void onUpdate(item.uid, { qty: Math.max(0, item.qty - step) })}
         >
           −
@@ -76,6 +84,7 @@ export function StockItemRow({ item, onUpdate, onEdit }: StockItemRowProps) {
           type="button"
           className={styles.stepBtn}
           aria-label={`Augmenter ${item.name}`}
+          disabled={readOnly}
           onClick={() => void onUpdate(item.uid, { qty: item.qty + step })}
         >
           +

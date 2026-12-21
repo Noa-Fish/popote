@@ -1,0 +1,10 @@
+.banner {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-bottom: 1px solid var(--border);
+  padding: 8px max(16px, env(safe-area-inset-left)) 8px max(16px, env(safe-area-inset-right));
+  text-align: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  line-height: 1.3;
+}

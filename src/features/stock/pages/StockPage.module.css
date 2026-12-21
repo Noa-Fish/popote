@@ -62,13 +62,18 @@
 }
 
 @media (hover: hover) {
-  .addBtn:hover {
+  .addBtn:hover:not(:disabled) {
     background: var(--terracotta);
   }
 }
 
-.addBtn:active {
+.addBtn:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+.addBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .cleanBtn {
@@ -150,6 +155,16 @@
   border-color: var(--text);
 }
 
+.errorBanner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
 .undoBar {
   position: fixed;
   left: 50%;
@@ -202,13 +217,18 @@
 }
 
 @media (hover: hover) {
-  .undoBtn:hover {
+  .undoBtn:hover:not(:disabled) {
     background: var(--coral-tint-strong);
   }
 }
 
-.undoBtn:active {
+.undoBtn:active:not(:disabled) {
   transform: scale(0.96);
+}
+
+.undoBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @keyframes undoSlideUp {
