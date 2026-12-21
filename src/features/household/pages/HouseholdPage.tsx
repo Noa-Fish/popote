@@ -71,6 +71,7 @@ export function HouseholdPage() {
     activeHousehold,
     households,
     needsHousehold,
+    isOnline,
     switchHousehold,
     createHousehold,
     renameHousehold,
@@ -113,6 +114,7 @@ export function HouseholdPage() {
   activeHouseholdIdRef.current = activeHousehold.id;
 
   const busy = busyAction !== null;
+  const mutationsDisabled = busy || !isOnline;
   const isOwner = activeHousehold.role === "owner";
   const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
   const activeInvite = invites[0] ?? null;
@@ -457,6 +459,7 @@ export function HouseholdPage() {
               <button
                 type="button"
                 className={styles.primaryBtn}
+                disabled={mutationsDisabled}
                 onClick={() => openSwitcher("create")}
               >
                 + Créer un foyer
@@ -464,6 +467,7 @@ export function HouseholdPage() {
               <button
                 type="button"
                 className={styles.secondaryBtn}
+                disabled={mutationsDisabled}
                 onClick={() => openSwitcher("join")}
               >
                 Rejoindre un foyer
@@ -539,6 +543,7 @@ export function HouseholdPage() {
                   <button
                     type="button"
                     className={`${styles.primaryBtn} ${styles.fullWidthBtn}`}
+                    disabled={mutationsDisabled}
                     onClick={() => void handleOpenInviteSheet()}
                   >
                     Inviter dans ce foyer
@@ -632,7 +637,7 @@ export function HouseholdPage() {
                       <button
                         type="button"
                         className={styles.settingRow}
-                        disabled={busy}
+                        disabled={mutationsDisabled}
                         onClick={() => {
                           setRenameValue(activeHousehold.name);
                           setRenameError(null);
@@ -651,7 +656,7 @@ export function HouseholdPage() {
                       <button
                         type="button"
                         className={`${styles.settingRow} ${styles.settingDanger}`}
-                        disabled={busy}
+                        disabled={mutationsDisabled}
                         onClick={() => setConfirmDanger("delete")}
                       >
                         <span>Supprimer « {activeHousehold.name} »</span>
@@ -660,7 +665,7 @@ export function HouseholdPage() {
                       <button
                         type="button"
                         className={`${styles.settingRow} ${styles.settingDanger}`}
-                        disabled={busy}
+                        disabled={mutationsDisabled}
                         onClick={() => setConfirmDanger("leave")}
                       >
                         <span>Quitter « {activeHousehold.name} »</span>
@@ -756,7 +761,7 @@ export function HouseholdPage() {
                 className={`${styles.secondaryBtn} ${styles.profileSaveBtn} ${
                   !isProfileDirty && profileStatus === "saved" ? styles.profileSaveBtnSaved : ""
                 }`}
-                disabled={busy || !isProfileDirty}
+                disabled={mutationsDisabled || !isProfileDirty}
               >
                 {busyAction === "profile"
                   ? "Enregistrement…"
@@ -786,6 +791,7 @@ export function HouseholdPage() {
               <button
                 type="button"
                 className={styles.secondaryBtn}
+                disabled={mutationsDisabled}
                 onClick={() => {
                   setCreateError(null);
                   setSwitcherView("create");
@@ -796,6 +802,7 @@ export function HouseholdPage() {
               <button
                 type="button"
                 className={styles.secondaryBtn}
+                disabled={mutationsDisabled}
                 onClick={() => {
                   setJoinError(null);
                   setJoinInfo(null);
@@ -961,7 +968,7 @@ export function HouseholdPage() {
               <button
                 type="button"
                 className={styles.ghostBtn}
-                disabled={busy}
+                disabled={mutationsDisabled}
                 onClick={() => void handleRenewInvite(activeInvite.code)}
               >
                 Renouveler le code
@@ -969,7 +976,7 @@ export function HouseholdPage() {
               <button
                 type="button"
                 className={`${styles.ghostBtn} ${styles.ghostDanger}`}
-                disabled={busy}
+                disabled={mutationsDisabled}
                 onClick={() => void handleRevoke(activeInvite.code)}
               >
                 Révoquer
@@ -986,7 +993,7 @@ export function HouseholdPage() {
             <button
               type="button"
               className={`${styles.primaryBtn} ${styles.fullWidthBtn}`}
-              disabled={busy}
+              disabled={mutationsDisabled}
               onClick={() => void handleCreateInvite()}
             >
               {busyAction === "invite" ? "Génération…" : "Générer un code"}

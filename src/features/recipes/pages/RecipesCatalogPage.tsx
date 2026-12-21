@@ -3,7 +3,6 @@ import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
 } from "../../../domain/services/recipeFilter";
-import { useSyncStatus } from "../../../storage/StorageContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { ActiveFilterChips } from "../components/ActiveFilterChips";
 import { EmptyCatalogState } from "../components/EmptyCatalogState";
@@ -18,9 +17,16 @@ const PAGE_SIZE = 30;
 const SKELETON_COUNT = 10;
 
 export function RecipesCatalogPage() {
-  const { recipes, ingredientCatalog, favoriteIds, isLoading, error, toggleFavorite } =
-    useHousehold();
-  const { syncStatus } = useSyncStatus();
+  const {
+    recipes,
+    ingredientCatalog,
+    favoriteIds,
+    isOnline,
+    isSyncingCatalog,
+    isLoading,
+    error,
+    toggleFavorite,
+  } = useHousehold();
   const {
     filters,
     setQuickFilter,
@@ -74,7 +80,7 @@ export function RecipesCatalogPage() {
     [filteredRecipes, visibleCount]
   );
 
-  const isInitialSyncing = recipes.length === 0 && syncStatus.state === "syncing";
+  const isInitialSyncing = recipes.length === 0 && isSyncingCatalog;
 
   if (isLoading || isInitialSyncing) {
     return (
@@ -156,7 +162,8 @@ export function RecipesCatalogPage() {
                 recipe={recipe}
                 priority={idx < 4}
                 isFavorite={favoriteIds.has(recipe.id)}
-                onToggleFavorite={(id) => void toggleFavorite(id)}
+                favoriteDisabled={!isOnline}
+                onToggleFavorite={(id) => void toggleFavorite(id).catch(() => {})}
               />
             ))}
           </section>

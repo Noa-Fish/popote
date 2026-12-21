@@ -31,13 +31,17 @@
 }
 
 @media (hover: hover) {
-  .mainBtn:hover {
+  .mainBtn:hover:not(:disabled) {
     background: var(--surface-subtle);
   }
 }
 
-.mainBtn:active {
+.mainBtn:active:not(:disabled) {
   transform: scale(0.99);
+}
+
+.mainBtn:disabled {
+  cursor: default;
 }
 
 .thumb,
@@ -167,13 +171,18 @@
 }
 
 @media (hover: hover) {
-  .stepBtn:hover {
+  .stepBtn:hover:not(:disabled) {
     background: var(--placeholder-bg);
   }
 }
 
-.stepBtn:active {
+.stepBtn:active:not(:disabled) {
   transform: scale(0.92);
+}
+
+.stepBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .qtyText {

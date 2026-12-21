@@ -5,15 +5,55 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { useOnlineStatus } from "../../app/useOnlineStatus";
 import { getSupabaseClient } from "../../storage/adapters/supabase/supabaseClient";
+
+const LAST_USER_STORAGE_KEY = "popote_last_auth_user";
+
+interface CachedAuthUser {
+  id: string;
+  email: string;
+}
+
+function readCachedAuthUser(): CachedAuthUser | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(LAST_USER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CachedAuthUser>;
+    if (typeof parsed.id !== "string" || !parsed.id) return null;
+    return {
+      id: parsed.id,
+      email: typeof parsed.email === "string" ? parsed.email : "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedAuthUser(user: User | null): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (!user) {
+      localStorage.removeItem(LAST_USER_STORAGE_KEY);
+      return;
+    }
+    const payload: CachedAuthUser = { id: user.id, email: user.email ?? "" };
+    localStorage.setItem(LAST_USER_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface AuthContextValue {
   client: SupabaseClient | null;
   user: User | null;
   session: Session | null;
+  isAuthenticated: boolean;
   isAuthRequired: boolean;
   isLoading: boolean;
   sendOtpCode: (email: string) => Promise<void>;
@@ -39,9 +79,15 @@ function translateAuthError(message: string): string {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useMemo(() => getSupabaseClient(), []);
+  const isOnline = useOnlineStatus();
   const isAuthRequired = Boolean(client);
   const [session, setSession] = useState<Session | null>(null);
+  const [offlineUser, setOfflineUser] = useState<CachedAuthUser | null>(() =>
+    readCachedAuthUser()
+  );
   const [isLoading, setIsLoading] = useState<boolean>(isAuthRequired);
+  const isOnlineRef = useRef(isOnline);
+  isOnlineRef.current = isOnline;
 
   useEffect(() => {
     if (!client) {
@@ -52,13 +98,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let mounted = true;
     void client.auth.getSession().then(({ data }) => {
       if (!mounted) return;
-      setSession(data.session ?? null);
+      const nextSession = data.session ?? null;
+      setSession(nextSession);
+      if (nextSession?.user) {
+        writeCachedAuthUser(nextSession.user);
+        setOfflineUser({ id: nextSession.user.id, email: nextSession.user.email ?? "" });
+      }
       setIsLoading(false);
     });
 
-    const { data: sub } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: sub } = client.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return;
       setSession(nextSession);
+      if (nextSession?.user) {
+        writeCachedAuthUser(nextSession.user);
+        setOfflineUser({ id: nextSession.user.id, email: nextSession.user.email ?? "" });
+      } else if (event === "SIGNED_OUT" && isOnlineRef.current) {
+        writeCachedAuthUser(null);
+        setOfflineUser(null);
+      }
       setIsLoading(false);
     });
 
@@ -67,6 +125,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe();
     };
   }, [client]);
+
+  useEffect(() => {
+    if (!client || !isOnline || session) return;
+    let cancelled = false;
+    void client.auth.getSession().then(({ data }) => {
+      if (cancelled || !data.session) return;
+      setSession(data.session);
+      writeCachedAuthUser(data.session.user);
+      setOfflineUser({ id: data.session.user.id, email: data.session.user.email ?? "" });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, isOnline, session]);
 
   const sendOtpCode = useCallback(
     async (rawEmail: string) => {
@@ -98,6 +170,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (data.session) {
         setSession(data.session);
+        writeCachedAuthUser(data.session.user);
+        setOfflineUser({ id: data.session.user.id, email: data.session.user.email ?? "" });
       }
     },
     [client]
@@ -106,21 +180,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     if (!client) return;
     await client.auth.signOut();
+    writeCachedAuthUser(null);
+    setOfflineUser(null);
     setSession(null);
   }, [client]);
+
+  const fallbackUser = !session && !isOnline && offlineUser ? (offlineUser as unknown as User) : null;
+  const user = session?.user ?? fallbackUser;
+  const isAuthenticated = Boolean(session || fallbackUser);
 
   const value: AuthContextValue = useMemo(
     () => ({
       client,
-      user: session?.user ?? null,
+      user,
       session,
+      isAuthenticated,
       isAuthRequired,
       isLoading,
       sendOtpCode,
       verifyOtpCode,
       signOut,
     }),
-    [client, session, isAuthRequired, isLoading, sendOtpCode, verifyOtpCode, signOut]
+    [client, user, session, isAuthenticated, isAuthRequired, isLoading, sendOtpCode, verifyOtpCode, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

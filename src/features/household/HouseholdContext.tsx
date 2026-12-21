@@ -4,10 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import type { PopoteDataPack } from "../../domain/models/dataPack";
+import { useOnlineStatus } from "../../app/useOnlineStatus";
 import {
   DEFAULT_LOCAL_HOUSEHOLD,
   SHARED_CATALOG_HOUSEHOLD_ID,
@@ -22,7 +23,11 @@ import type {
   UpdateStockInput,
 } from "../../domain/models/stock";
 import { buildIngredientCatalog } from "../../domain/services/ingredientCategorizer";
-import { computeRecipeDeduction, getExpiryInfo } from "../../domain/services/stockService";
+import {
+  computeRecipeDeduction,
+  getExpiryInfo,
+  sortStockByName,
+} from "../../domain/services/stockService";
 import {
   createCloudHousehold,
   deleteCloudHousehold,
@@ -85,6 +90,8 @@ interface HouseholdContextValue {
   activeHousehold: Household;
   households: Household[];
   needsHousehold: boolean;
+  isOnline: boolean;
+  isSyncingCatalog: boolean;
   recipes: Recipe[];
   ingredients: RawIngredient[];
   ingredientCatalog: Map<string, CatalogIngredient>;
@@ -100,9 +107,6 @@ interface HouseholdContextValue {
   joinHouseholdByCode: (code: string) => Promise<Household | null>;
   refreshHouseholds: () => Promise<Household[]>;
   toggleFavorite: (recipeId: string) => Promise<void>;
-  importPack: (pack: PopoteDataPack) => Promise<{ recipes: number; ingredients: number }>;
-  exportPack: () => PopoteDataPack;
-  clearCatalog: () => Promise<void>;
   addStockItem: (input: AddStockInput) => Promise<StockItem>;
   updateStockItem: (uid: string, patch: UpdateStockInput) => Promise<void>;
   removeStockItem: (uid: string) => Promise<void>;
@@ -119,6 +123,7 @@ const HouseholdContext = createContext<HouseholdContextValue | null>(null);
 export function HouseholdProvider({ children }: { children: ReactNode }) {
   const storage = useStorage();
   const { client, user } = useAuth();
+  const isOnline = useOnlineStatus();
 
   const [households, setHouseholds] = useState<Household[]>(() => {
     const cached = readCachedHouseholds();
@@ -134,8 +139,14 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSyncingCatalog, setIsSyncingCatalog] = useState(false);
   const [needsHousehold, setNeedsHousehold] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const isOnlineRef = useRef(isOnline);
+  isOnlineRef.current = isOnline;
+  const activeHouseholdIdRef = useRef(activeHousehold.id);
+  activeHouseholdIdRef.current = activeHousehold.id;
 
   const loadHouseholdData = useCallback(
     async (householdId: string) => {
@@ -149,6 +160,27 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setIngredients(loadedIngredients);
       setFavoriteIds(loadedFavs);
       setStockItems(loadedStock);
+      return { loadedRecipes };
+    },
+    [storage]
+  );
+
+  const refreshActiveHousehold = useCallback(
+    async (householdId: string) => {
+      if (!storage.refreshHousehold || !isOnlineRef.current) return;
+      try {
+        const updated = await storage.refreshHousehold(householdId);
+        if (updated && activeHouseholdIdRef.current === householdId) {
+          const [loadedFavs, loadedStock] = await Promise.all([
+            storage.interactions.listFavoriteIds(householdId),
+            storage.stock.listStock(householdId),
+          ]);
+          setFavoriteIds(loadedFavs);
+          setStockItems(loadedStock);
+        }
+      } catch {
+        // Keep last cached state when refresh fails transiently
+      }
     },
     [storage]
   );
@@ -178,8 +210,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         setIsLoading(true);
         setError(null);
         const defaultHousehold = await storage.households.ensureDefaultHousehold();
-        await migrateLegacyLocalStorage(storage, defaultHousehold.id);
-        await bootstrapLocalDataPackIfNeeded(storage, defaultHousehold.id);
+        if (!storage.isCloudBacked) {
+          await migrateLegacyLocalStorage(storage, defaultHousehold.id);
+          await bootstrapLocalDataPackIfNeeded(storage, defaultHousehold.id);
+        }
 
         let chosen: Household | null = defaultHousehold;
         if (client && user) {
@@ -189,15 +223,17 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           const cachedMatch = cachedList.find((h) => h.id === cachedId) ?? cachedList[0] ?? null;
           if (cachedMatch) chosen = cachedMatch;
 
-          try {
-            const remote = await listUserHouseholds(client, user.id);
-            if (!cancelled) {
-              setHouseholds(remote);
-              writeCachedHouseholds(remote);
-              chosen = remote.find((h) => h.id === cachedId) ?? remote[0] ?? null;
+          if (isOnlineRef.current) {
+            try {
+              const remote = await listUserHouseholds(client, user.id);
+              if (!cancelled) {
+                setHouseholds(remote);
+                writeCachedHouseholds(remote);
+                chosen = remote.find((h) => h.id === cachedId) ?? remote[0] ?? null;
+              }
+            } catch {
+              // Offline / transient failure: keep cached households
             }
-          } catch {
-            // Offline: keep cached households so the user is never bounced out
           }
         }
 
@@ -213,13 +249,58 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           ]);
           setRecipes(loadedRecipes);
           setIngredients(loadedIngredients);
+          if (storage.refreshCatalogIfNeeded && isOnlineRef.current) {
+            if (loadedRecipes.length === 0) setIsSyncingCatalog(true);
+            void storage
+              .refreshCatalogIfNeeded()
+              .then(async (changed) => {
+                if (!cancelled && changed) {
+                  const [r, ing] = await Promise.all([
+                    storage.recipes.listRecipes(SHARED_CATALOG_HOUSEHOLD_ID),
+                    storage.recipes.listIngredients(SHARED_CATALOG_HOUSEHOLD_ID),
+                  ]);
+                  setRecipes(r);
+                  setIngredients(ing);
+                }
+              })
+              .catch(() => {})
+              .finally(() => {
+                if (!cancelled) setIsSyncingCatalog(false);
+              });
+          }
           return;
         }
+
         setNeedsHousehold(false);
         setActiveHousehold(chosen);
         writeCachedHouseholdId(chosen.id);
-        storage.setActiveHouseholdId?.(chosen.id);
-        await loadHouseholdData(chosen.id);
+        const { loadedRecipes } = await loadHouseholdData(chosen.id);
+
+        if (isOnlineRef.current) {
+          const catalogTask = storage.refreshCatalogIfNeeded
+            ? (() => {
+                if (loadedRecipes.length === 0) setIsSyncingCatalog(true);
+                return storage
+                  .refreshCatalogIfNeeded()
+                  .then(async (changed) => {
+                    if (!cancelled && changed) {
+                      const [r, ing] = await Promise.all([
+                        storage.recipes.listRecipes(SHARED_CATALOG_HOUSEHOLD_ID),
+                        storage.recipes.listIngredients(SHARED_CATALOG_HOUSEHOLD_ID),
+                      ]);
+                      setRecipes(r);
+                      setIngredients(ing);
+                    }
+                  })
+                  .catch(() => {})
+                  .finally(() => {
+                    if (!cancelled) setIsSyncingCatalog(false);
+                  });
+              })()
+            : Promise.resolve();
+
+          void Promise.all([catalogTask, refreshActiveHousehold(chosen.id)]);
+        }
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Erreur d'initialisation du stockage");
@@ -236,20 +317,24 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [storage, client, user, loadHouseholdData]);
+  }, [storage, client, user, loadHouseholdData, refreshActiveHousehold]);
+
+  // Refresh live household data (never the recipe catalog) when coming back online or refocusing tab.
+  useEffect(() => {
+    if (!isOnline || needsHousehold || isLoading) return;
+    void refreshActiveHousehold(activeHousehold.id);
+  }, [isOnline, needsHousehold, isLoading, activeHousehold.id, refreshActiveHousehold]);
 
   useEffect(() => {
-    let previousSyncedAt: string | null = storage.getSyncStatus?.().lastSyncedAt ?? null;
-    const unsubscribe = storage.subscribeSyncStatus?.((nextStatus) => {
-      if (nextStatus.lastSyncedAt && nextStatus.lastSyncedAt !== previousSyncedAt) {
-        previousSyncedAt = nextStatus.lastSyncedAt;
-        void loadHouseholdData(activeHousehold.id);
+    if (typeof document === "undefined") return;
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && isOnlineRef.current && !needsHousehold) {
+        void refreshActiveHousehold(activeHouseholdIdRef.current);
       }
-    });
-    return () => {
-      unsubscribe?.();
     };
-  }, [storage, loadHouseholdData, activeHousehold.id]);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [needsHousehold, refreshActiveHousehold]);
 
   const switchHousehold = useCallback(
     async (householdId: string) => {
@@ -257,10 +342,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       if (!target) return;
       setActiveHousehold(target);
       writeCachedHouseholdId(target.id);
-      storage.setActiveHouseholdId?.(target.id);
       await loadHouseholdData(target.id);
+      await refreshActiveHousehold(target.id);
     },
-    [households, storage, loadHouseholdData]
+    [households, loadHouseholdData, refreshActiveHousehold]
   );
 
   const createHousehold = useCallback(
@@ -274,11 +359,11 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setNeedsHousehold(false);
       setActiveHousehold(target);
       writeCachedHouseholdId(target.id);
-      storage.setActiveHouseholdId?.(target.id);
       await loadHouseholdData(target.id);
+      await refreshActiveHousehold(target.id);
       return target;
     },
-    [client, user, refreshHouseholds, storage, loadHouseholdData]
+    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
   );
 
   const renameHousehold = useCallback(
@@ -312,10 +397,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setNeedsHousehold(false);
       setActiveHousehold(nextActive);
       writeCachedHouseholdId(nextActive.id);
-      storage.setActiveHouseholdId?.(nextActive.id);
       await loadHouseholdData(nextActive.id);
+      await refreshActiveHousehold(nextActive.id);
     },
-    [client, user, refreshHouseholds, storage, loadHouseholdData]
+    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
   );
 
   const leaveHousehold = useCallback(
@@ -333,10 +418,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setNeedsHousehold(false);
       setActiveHousehold(nextActive);
       writeCachedHouseholdId(nextActive.id);
-      storage.setActiveHouseholdId?.(nextActive.id);
       await loadHouseholdData(nextActive.id);
+      await refreshActiveHousehold(nextActive.id);
     },
-    [client, user, refreshHouseholds, storage, loadHouseholdData]
+    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
   );
 
   const joinHouseholdByCode = useCallback(
@@ -351,12 +436,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         setNeedsHousehold(false);
         setActiveHousehold(target);
         writeCachedHouseholdId(target.id);
-        storage.setActiveHouseholdId?.(target.id);
         await loadHouseholdData(target.id);
+        await refreshActiveHousehold(target.id);
       }
       return target;
     },
-    [client, user, refreshHouseholds, storage, loadHouseholdData]
+    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
   );
 
   const ingredientCatalog = useMemo(
@@ -366,40 +451,23 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const toggleFavorite = useCallback(
     async (recipeId: string) => {
-      const nowFav = await storage.interactions.toggleFavorite(activeHousehold.id, recipeId);
+      const previous = new Set(favoriteIds);
+      const wasFav = previous.has(recipeId);
       setFavoriteIds((prev) => {
         const next = new Set(prev);
-        if (nowFav) next.add(recipeId);
-        else next.delete(recipeId);
+        if (wasFav) next.delete(recipeId);
+        else next.add(recipeId);
         return next;
       });
+      try {
+        await storage.interactions.setFavorite(activeHousehold.id, recipeId, !wasFav);
+      } catch (err) {
+        setFavoriteIds(previous);
+        throw err;
+      }
     },
-    [storage, activeHousehold.id]
+    [storage, activeHousehold.id, favoriteIds]
   );
-
-  const importPack = useCallback(
-    async (pack: PopoteDataPack) => {
-      const counts = await storage.recipes.importDataPack(SHARED_CATALOG_HOUSEHOLD_ID, pack);
-      await loadHouseholdData(activeHousehold.id);
-      return counts;
-    },
-    [storage, activeHousehold.id, loadHouseholdData]
-  );
-
-  const exportPack = useCallback((): PopoteDataPack => {
-    return {
-      format: "popote-data-pack",
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      recipes,
-      ingredients,
-    };
-  }, [recipes, ingredients]);
-
-  const clearCatalog = useCallback(async () => {
-    await storage.recipes.clearImportedPack(SHARED_CATALOG_HOUSEHOLD_ID);
-    await loadHouseholdData(activeHousehold.id);
-  }, [storage, activeHousehold.id, loadHouseholdData]);
 
   const reloadStock = useCallback(async () => {
     const next = await storage.stock.listStock(activeHousehold.id);
@@ -417,18 +485,50 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const updateStockItem = useCallback(
     async (uid: string, patch: UpdateStockInput) => {
-      await storage.stock.updateStockItem(activeHousehold.id, uid, patch);
-      await reloadStock();
+      const previous = stockItems;
+      setStockItems((prev) => {
+        const next: StockItem[] = [];
+        for (const item of prev) {
+          if (item.uid !== uid) {
+            next.push(item);
+            continue;
+          }
+          const nextQty = patch.qty !== undefined ? Number(patch.qty.toFixed(2)) : item.qty;
+          if (nextQty <= 0) continue;
+          next.push({
+            ...item,
+            qty: nextQty,
+            unit: patch.unit !== undefined ? patch.unit.trim() || item.unit : item.unit,
+            zone: patch.zone ?? item.zone,
+            expiresAt: patch.expiresAt !== undefined ? patch.expiresAt.trim() : item.expiresAt,
+          });
+        }
+        return sortStockByName(next);
+      });
+      try {
+        await storage.stock.updateStockItem(activeHousehold.id, uid, patch);
+        await reloadStock();
+      } catch (err) {
+        setStockItems(previous);
+        throw err;
+      }
     },
-    [storage, activeHousehold.id, reloadStock]
+    [storage, activeHousehold.id, stockItems, reloadStock]
   );
 
   const removeStockItem = useCallback(
     async (uid: string) => {
-      await storage.stock.removeStockItem(activeHousehold.id, uid);
-      await reloadStock();
+      const previous = stockItems;
+      setStockItems((prev) => prev.filter((item) => item.uid !== uid));
+      try {
+        await storage.stock.removeStockItem(activeHousehold.id, uid);
+        await reloadStock();
+      } catch (err) {
+        setStockItems(previous);
+        throw err;
+      }
     },
-    [storage, activeHousehold.id, reloadStock]
+    [storage, activeHousehold.id, stockItems, reloadStock]
   );
 
   const restoreStockItems = useCallback(
@@ -468,6 +568,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       activeHousehold,
       households,
       needsHousehold,
+      isOnline,
+      isSyncingCatalog,
       recipes,
       ingredients,
       ingredientCatalog,
@@ -483,9 +585,6 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       joinHouseholdByCode,
       refreshHouseholds,
       toggleFavorite,
-      importPack,
-      exportPack,
-      clearCatalog,
       addStockItem,
       updateStockItem,
       removeStockItem,
@@ -497,6 +596,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       activeHousehold,
       households,
       needsHousehold,
+      isOnline,
+      isSyncingCatalog,
       recipes,
       ingredients,
       ingredientCatalog,
@@ -512,9 +613,6 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       joinHouseholdByCode,
       refreshHouseholds,
       toggleFavorite,
-      importPack,
-      exportPack,
-      clearCatalog,
       addStockItem,
       updateStockItem,
       removeStockItem,

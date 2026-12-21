@@ -129,8 +129,13 @@
   inset: -6px;
 }
 
-.favBtn:active {
+.favBtn:active:not(:disabled) {
   transform: scale(0.9);
+}
+
+.favBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .favBtn svg {

@@ -47,6 +47,7 @@ export function RecipeDetailPage() {
   const storage = useStorage();
   const {
     activeHousehold,
+    isOnline,
     recipes,
     favoriteIds,
     stockItems,
@@ -111,6 +112,7 @@ export function RecipeDetailPage() {
   }, []);
 
   const handleNoteChange = (nextVal: string) => {
+    if (!isOnline) return;
     setNote(nextVal);
     if (!recipe) return;
     if (noteSaveTimerRef.current !== null) {
@@ -119,17 +121,17 @@ export function RecipeDetailPage() {
     const targetRecipeId = recipe.id;
     const targetHouseholdId = activeHousehold.id;
     noteSaveTimerRef.current = window.setTimeout(() => {
-      void storage.interactions.saveNote(targetHouseholdId, targetRecipeId, nextVal);
+      void storage.interactions.saveNote(targetHouseholdId, targetRecipeId, nextVal).catch(() => {});
     }, 300);
   };
 
   const flushNoteSave = () => {
-    if (!recipe) return;
+    if (!isOnline || !recipe) return;
     if (noteSaveTimerRef.current !== null) {
       window.clearTimeout(noteSaveTimerRef.current);
       noteSaveTimerRef.current = null;
     }
-    void storage.interactions.saveNote(activeHousehold.id, recipe.id, note);
+    void storage.interactions.saveNote(activeHousehold.id, recipe.id, note).catch(() => {});
   };
 
   if (isLoading) {
@@ -316,7 +318,8 @@ export function RecipeDetailPage() {
                 type="button"
                 className={`${styles.likesBtn} ${isFav ? styles.likesBtnActive : ""}`}
                 aria-label={isFav ? "Retirer des favoris" : "Ajouter aux favoris"}
-                onClick={() => void toggleFavorite(recipe.id)}
+                disabled={!isOnline}
+                onClick={() => void toggleFavorite(recipe.id).catch(() => {})}
               >
                 <HeartIcon filled={isFav} />
                 <span>{formatLikes(recipe.likes)}</span>
@@ -518,6 +521,7 @@ export function RecipeDetailPage() {
               type="button"
               className={styles.deductBtn}
               disabled={
+                !isOnline ||
                 deducting ||
                 !(recipe.constituents || []).some((c) =>
                   Boolean(findMatchingStockItem(stockItems, c))
@@ -564,6 +568,7 @@ export function RecipeDetailPage() {
                   <button
                     type="button"
                     className={styles.undoBtn}
+                    disabled={!isOnline}
                     onClick={() => {
                       const snap = deductionSnapshot;
                       setDeductionSnapshot(null);
@@ -591,8 +596,13 @@ export function RecipeDetailPage() {
               <textarea
                 className={styles.noteInput}
                 rows={2}
-                placeholder="Touchez pour ajouter une note privée"
+                placeholder={
+                  isOnline
+                    ? "Touchez pour ajouter une note privée"
+                    : "Disponible en ligne uniquement"
+                }
                 value={note}
+                disabled={!isOnline}
                 onChange={(e) => handleNoteChange(e.target.value)}
                 onBlur={flushNoteSave}
               />

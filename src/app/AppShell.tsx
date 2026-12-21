@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BottomNav } from "../components/ui/BottomNav";
+import { OfflineBanner } from "../components/ui/OfflineBanner";
 import { Topbar } from "../components/ui/Topbar";
 import { useHousehold } from "../features/household/HouseholdContext";
 
@@ -8,7 +9,7 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { stockItems } = useHousehold();
+  const { stockItems, isOnline } = useHousehold();
 
   return (
     <>
@@ -16,6 +17,7 @@ export function AppShell({ children }: AppShellProps) {
         Aller au contenu
       </a>
       <Topbar stockCount={stockItems.length} />
+      <OfflineBanner isOnline={isOnline} />
       {children}
       <BottomNav stockCount={stockItems.length} />
     </>

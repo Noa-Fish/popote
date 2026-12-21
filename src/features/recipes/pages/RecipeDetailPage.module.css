@@ -72,8 +72,13 @@
   transition: transform var(--dur-micro) var(--ease-out);
 }
 
-.likesBtn:active {
+.likesBtn:active:not(:disabled) {
   transform: scale(0.94);
+}
+
+.likesBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .likesBtn svg {
@@ -498,6 +503,11 @@
   font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.undoBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .ingredientQty {
