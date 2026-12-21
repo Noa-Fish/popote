@@ -217,4 +217,34 @@ export function ChevronDownIcon({ className }: { className?: string }) {
   );
 }
 
+export function PopoteLogoMark({
+  className,
+  width = 28,
+  height = 28,
+}: {
+  className?: string;
+  width?: number;
+  height?: number;
+}) {
+  return (
+    <svg
+      className={className}
+      width={width}
+      height={height}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+    >
+      <rect width="16" height="16" rx="3.5" fill="#FCF4E1" />
+      <path d="M10.5 7.5 L13.2 4.3" stroke="#C88A4B" strokeWidth="1.6" strokeLinecap="round" />
+      <ellipse cx="10.2" cy="7.2" rx="1.8" ry="1.1" transform="rotate(-25 10.2 7.2)" fill="#5AA344" />
+      <rect x="1.5" y="7.8" width="13" height="1.6" rx="0.8" fill="#C94422" />
+      <path d="M3 8.5h10v2.8a2.7 2.7 0 0 1-2.7 2.7H5.7A2.7 2.7 0 0 1 3 11.3V8.5z" fill="#D95330" />
+      <g transform="rotate(-18 6.5 6)">
+        <path d="M2.2 6.5c0-1.5 2-2.5 4.3-2.5s4.3 1 4.3 2.5H2.2z" fill="#E3623F" />
+        <circle cx="6.5" cy="3.2" r="1" fill="#C94422" />
+      </g>
+    </svg>
+  );
+}
+
 

@@ -9,7 +9,7 @@ import { AppShell } from "./AppShell";
 import { AppRouter } from "./router";
 
 function AuthGate({ children }: { children: ReactNode }) {
-  const { isAuthRequired, isLoading, session } = useAuth();
+  const { isAuthRequired, isLoading, isAuthenticated } = useAuth();
 
   if (isAuthRequired && isLoading) {
     return (
@@ -22,7 +22,7 @@ function AuthGate({ children }: { children: ReactNode }) {
     );
   }
 
-  if (isAuthRequired && !session) {
+  if (isAuthRequired && !isAuthenticated) {
     return <LoginPage />;
   }
 

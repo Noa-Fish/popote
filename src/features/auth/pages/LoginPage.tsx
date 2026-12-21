@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useOnlineStatus } from "../../../app/useOnlineStatus";
+import { PopoteLogoMark } from "../../../components/ui/Icons";
 import { useAuth } from "../AuthContext";
 import styles from "./LoginPage.module.css";
 
 export function LoginPage() {
   const { sendOtpCode, verifyOtpCode } = useAuth();
+  const isOnline = useOnlineStatus();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -70,13 +73,7 @@ export function LoginPage() {
   return (
     <main id="main-content" className={styles.page}>
       <section className={styles.card} aria-labelledby="login-title">
-        <img
-          src="/brand/popote-icon-512.png"
-          alt="Popote"
-          width={64}
-          height={64}
-          className={styles.logo}
-        />
+        <PopoteLogoMark className={styles.logo} width={64} height={64} />
         <h1 id="login-title" className={styles.title}>
           popote
         </h1>
@@ -84,6 +81,12 @@ export function LoginPage() {
           Accès privé réservé au foyer. Connectez-vous une seule fois : la session reste active
           sur cet appareil.
         </p>
+
+        {!isOnline ? (
+          <p className={styles.offlineNotice} role="status" aria-live="polite">
+            Mode hors ligne — une connexion est requise pour vous connecter.
+          </p>
+        ) : null}
 
         {step === "email" ? (
           <form onSubmit={handleSendCode} className={styles.form} noValidate>
@@ -110,7 +113,7 @@ export function LoginPage() {
               className={styles.input}
               disabled={busy}
             />
-            <button type="submit" className={styles.submitBtn} disabled={busy}>
+            <button type="submit" className={styles.submitBtn} disabled={busy || !isOnline}>
               {busy ? "Envoi en cours…" : "Recevoir mon code"}
             </button>
           </form>

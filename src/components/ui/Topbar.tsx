@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import { PopoteLogoMark } from "./Icons";
 import styles from "./Topbar.module.css";
 
 interface TopbarProps {
@@ -15,13 +16,7 @@ export function Topbar({ stockCount }: TopbarProps) {
     <header className={styles.topbar}>
       <div className={styles.inner}>
         <Link to="/" className={styles.brand} aria-label="Accueil Popote">
-          <img
-            src="/brand/popote-favicon.svg"
-            alt=""
-            className={styles.brandIcon}
-            width={28}
-            height={28}
-          />
+          <PopoteLogoMark className={styles.brandIcon} width={28} height={28} />
           <span className={styles.brandWordmark}>popote</span>
         </Link>
 
