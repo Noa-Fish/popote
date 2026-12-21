@@ -70,7 +70,7 @@ export function LoginPage() {
         </p>
 
         {step === "email" ? (
-          <form onSubmit={handleSendCode} className={styles.form}>
+          <form onSubmit={handleSendCode} className={styles.form} noValidate>
             <label className={styles.label} htmlFor="login-email">
               Votre adresse email
             </label>
@@ -91,7 +91,7 @@ export function LoginPage() {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyCode} className={styles.form}>
+          <form onSubmit={handleVerifyCode} className={styles.form} noValidate>
             <label className={styles.label} htmlFor="login-code">
               Code à 6 chiffres
             </label>

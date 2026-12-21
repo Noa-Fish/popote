@@ -29,8 +29,8 @@ interface RawMemberRow {
 interface RawInviteRow {
   code: string;
   household_id: string;
-  expires_at: string;
-  max_uses: number;
+  expires_at: string | null;
+  max_uses: number | null;
   uses_count: number;
   revoked: boolean;
 }
@@ -74,6 +74,39 @@ export async function createCloudHousehold(
     createdAt: row.created_at,
     role: "owner",
   };
+}
+
+export async function renameCloudHousehold(
+  client: SupabaseClient,
+  householdId: string,
+  name: string
+): Promise<void> {
+  const { error } = await client
+    .from("households")
+    .update({ name: name.trim() })
+    .eq("id", householdId);
+  if (error) throw new Error(error.message);
+}
+
+export async function deleteCloudHousehold(
+  client: SupabaseClient,
+  householdId: string
+): Promise<void> {
+  const { error } = await client.from("households").delete().eq("id", householdId);
+  if (error) throw new Error(error.message);
+}
+
+export async function leaveCloudHousehold(
+  client: SupabaseClient,
+  householdId: string,
+  userId: string
+): Promise<void> {
+  const { error } = await client
+    .from("household_members")
+    .delete()
+    .eq("household_id", householdId)
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
 }
 
 export async function joinCloudHouseholdByCode(
@@ -133,7 +166,13 @@ export async function createHouseholdInvite(
   const code = generateInviteCode();
   const { data, error } = await client
     .from("household_invites")
-    .insert({ code, household_id: householdId, created_by: userId })
+    .insert({
+      code,
+      household_id: householdId,
+      created_by: userId,
+      expires_at: null,
+      max_uses: null,
+    })
     .select("code, household_id, expires_at, max_uses, uses_count, revoked")
     .single();
   if (error) throw new Error(error.message);
@@ -157,4 +196,14 @@ export async function revokeHouseholdInvite(
     .update({ revoked: true })
     .eq("code", code);
   if (error) throw new Error(error.message);
+}
+
+export async function renewHouseholdInvite(
+  client: SupabaseClient,
+  householdId: string,
+  userId: string,
+  previousCode: string
+): Promise<HouseholdInvite> {
+  await revokeHouseholdInvite(client, previousCode);
+  return createHouseholdInvite(client, householdId, userId);
 }

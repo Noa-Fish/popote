@@ -25,8 +25,11 @@ import { buildIngredientCatalog } from "../../domain/services/ingredientCategori
 import { computeRecipeDeduction, getExpiryInfo } from "../../domain/services/stockService";
 import {
   createCloudHousehold,
+  deleteCloudHousehold,
   joinCloudHouseholdByCode,
+  leaveCloudHousehold,
   listUserHouseholds,
+  renameCloudHousehold,
 } from "../../storage/adapters/supabase/householdCloudService";
 import { bootstrapLocalDataPackIfNeeded } from "../../storage/localPackBootstrap";
 import { migrateLegacyLocalStorage } from "../../storage/migrations/migrateLegacyKeys";
@@ -81,6 +84,7 @@ function writeCachedHouseholds(list: Household[]) {
 interface HouseholdContextValue {
   activeHousehold: Household;
   households: Household[];
+  needsHousehold: boolean;
   recipes: Recipe[];
   ingredients: RawIngredient[];
   ingredientCatalog: Map<string, CatalogIngredient>;
@@ -90,6 +94,9 @@ interface HouseholdContextValue {
   error: string | null;
   switchHousehold: (householdId: string) => Promise<void>;
   createHousehold: (name: string) => Promise<Household>;
+  renameHousehold: (householdId: string, name: string) => Promise<void>;
+  deleteHousehold: (householdId: string) => Promise<void>;
+  leaveHousehold: (householdId: string) => Promise<void>;
   joinHouseholdByCode: (code: string) => Promise<Household | null>;
   refreshHouseholds: () => Promise<Household[]>;
   toggleFavorite: (recipeId: string) => Promise<void>;
@@ -126,6 +133,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [needsHousehold, setNeedsHousehold] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const loadHouseholdData = useCallback(
@@ -172,11 +180,12 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         await migrateLegacyLocalStorage(storage, defaultHousehold.id);
         await bootstrapLocalDataPackIfNeeded(storage, defaultHousehold.id);
 
-        let chosen = defaultHousehold;
+        let chosen: Household | null = defaultHousehold;
         if (client && user) {
+          chosen = null;
           const cachedId = readCachedHouseholdId();
           const cachedList = readCachedHouseholds();
-          const cachedMatch = cachedList.find((h) => h.id === cachedId) ?? cachedList[0];
+          const cachedMatch = cachedList.find((h) => h.id === cachedId) ?? cachedList[0] ?? null;
           if (cachedMatch) chosen = cachedMatch;
 
           try {
@@ -184,9 +193,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
             if (!cancelled) {
               setHouseholds(remote);
               writeCachedHouseholds(remote);
-              if (remote.length > 0) {
-                chosen = remote.find((h) => h.id === cachedId) ?? remote[0];
-              }
+              chosen = remote.find((h) => h.id === cachedId) ?? remote[0] ?? null;
             }
           } catch {
             // Offline: keep cached households so the user is never bounced out
@@ -194,6 +201,20 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         }
 
         if (cancelled) return;
+        if (!chosen) {
+          setNeedsHousehold(true);
+          setActiveHousehold(DEFAULT_LOCAL_HOUSEHOLD);
+          setFavoriteIds(new Set());
+          setStockItems([]);
+          const [loadedRecipes, loadedIngredients] = await Promise.all([
+            storage.recipes.listRecipes(SHARED_CATALOG_HOUSEHOLD_ID),
+            storage.recipes.listIngredients(SHARED_CATALOG_HOUSEHOLD_ID),
+          ]);
+          setRecipes(loadedRecipes);
+          setIngredients(loadedIngredients);
+          return;
+        }
+        setNeedsHousehold(false);
         setActiveHousehold(chosen);
         writeCachedHouseholdId(chosen.id);
         storage.setActiveHouseholdId?.(chosen.id);
@@ -249,11 +270,70 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const created = await createCloudHousehold(client, name);
       const nextList = await refreshHouseholds();
       const target = nextList.find((h) => h.id === created.id) ?? created;
+      setNeedsHousehold(false);
       setActiveHousehold(target);
       writeCachedHouseholdId(target.id);
       storage.setActiveHouseholdId?.(target.id);
       await loadHouseholdData(target.id);
       return target;
+    },
+    [client, user, refreshHouseholds, storage, loadHouseholdData]
+  );
+
+  const renameHousehold = useCallback(
+    async (householdId: string, name: string) => {
+      if (!client || !user) throw new Error("Connexion requise.");
+      await renameCloudHousehold(client, householdId, name);
+      const nextList = await refreshHouseholds();
+      const updated = nextList.find((h) => h.id === householdId);
+      if (updated && activeHousehold.id === householdId) {
+        setActiveHousehold(updated);
+      }
+    },
+    [client, user, refreshHouseholds, activeHousehold.id]
+  );
+
+  const deleteHousehold = useCallback(
+    async (householdId: string) => {
+      if (!client || !user) throw new Error("Connexion requise.");
+      if (householdId === SHARED_CATALOG_HOUSEHOLD_ID) {
+        throw new Error("Le foyer catalogue principal ne peut pas être supprimé.");
+      }
+      await deleteCloudHousehold(client, householdId);
+      const nextList = await refreshHouseholds();
+      const nextActive = nextList[0] ?? null;
+      if (!nextActive) {
+        setNeedsHousehold(true);
+        setFavoriteIds(new Set());
+        setStockItems([]);
+        return;
+      }
+      setNeedsHousehold(false);
+      setActiveHousehold(nextActive);
+      writeCachedHouseholdId(nextActive.id);
+      storage.setActiveHouseholdId?.(nextActive.id);
+      await loadHouseholdData(nextActive.id);
+    },
+    [client, user, refreshHouseholds, storage, loadHouseholdData]
+  );
+
+  const leaveHousehold = useCallback(
+    async (householdId: string) => {
+      if (!client || !user) throw new Error("Connexion requise.");
+      await leaveCloudHousehold(client, householdId, user.id);
+      const nextList = await refreshHouseholds();
+      const nextActive = nextList[0] ?? null;
+      if (!nextActive) {
+        setNeedsHousehold(true);
+        setFavoriteIds(new Set());
+        setStockItems([]);
+        return;
+      }
+      setNeedsHousehold(false);
+      setActiveHousehold(nextActive);
+      writeCachedHouseholdId(nextActive.id);
+      storage.setActiveHouseholdId?.(nextActive.id);
+      await loadHouseholdData(nextActive.id);
     },
     [client, user, refreshHouseholds, storage, loadHouseholdData]
   );
@@ -267,6 +347,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const nextList = await refreshHouseholds();
       const target = nextList.find((h) => h.id === joinedId) ?? null;
       if (target) {
+        setNeedsHousehold(false);
         setActiveHousehold(target);
         writeCachedHouseholdId(target.id);
         storage.setActiveHouseholdId?.(target.id);
@@ -376,6 +457,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     () => ({
       activeHousehold,
       households,
+      needsHousehold,
       recipes,
       ingredients,
       ingredientCatalog,
@@ -385,6 +467,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       error,
       switchHousehold,
       createHousehold,
+      renameHousehold,
+      deleteHousehold,
+      leaveHousehold,
       joinHouseholdByCode,
       refreshHouseholds,
       toggleFavorite,
@@ -400,6 +485,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     [
       activeHousehold,
       households,
+      needsHousehold,
       recipes,
       ingredients,
       ingredientCatalog,
@@ -409,6 +495,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       error,
       switchHousehold,
       createHousehold,
+      renameHousehold,
+      deleteHousehold,
+      leaveHousehold,
       joinHouseholdByCode,
       refreshHouseholds,
       toggleFavorite,

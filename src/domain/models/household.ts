@@ -17,8 +17,8 @@ export interface HouseholdMember {
 export interface HouseholdInvite {
   code: string;
   householdId: string;
-  expiresAt: string;
-  maxUses: number;
+  expiresAt: string | null;
+  maxUses: number | null;
   usesCount: number;
   revoked: boolean;
 }
