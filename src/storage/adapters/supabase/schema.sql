@@ -178,3 +178,78 @@ create policy "Anon manage default household stock"
   to anon
   using (household_id = '00000000-0000-4000-8000-000000000001'::uuid)
   with check (household_id = '00000000-0000-4000-8000-000000000001'::uuid);
+
+-- User profiles (first / last name) & secure household member listing RPC
+create table if not exists public.user_profiles (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  first_name text not null default '',
+  last_name text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_profiles enable row level security;
+
+create policy "Users read their own profile"
+  on public.user_profiles for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "Users insert their own profile"
+  on public.user_profiles for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "Users update their own profile"
+  on public.user_profiles for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create or replace function public.list_household_members_with_profile(target_household_id uuid)
+returns table (
+  household_id uuid,
+  user_id uuid,
+  role text,
+  joined_at timestamptz,
+  email text,
+  first_name text,
+  last_name text
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  if not exists (
+    select 1
+    from public.household_members hm_check
+    where hm_check.household_id = target_household_id
+      and hm_check.user_id = (select auth.uid())
+  ) then
+    raise exception 'Permission denied';
+  end if;
+
+  return query
+  select
+    hm.household_id,
+    hm.user_id,
+    hm.role,
+    hm.joined_at,
+    coalesce(u.email::text, ''),
+    coalesce(p.first_name, ''),
+    coalesce(p.last_name, '')
+  from public.household_members hm
+  join auth.users u on u.id = hm.user_id
+  left join public.user_profiles p on p.user_id = hm.user_id
+  where hm.household_id = target_household_id
+  order by hm.joined_at asc;
+end;
+$$;
+
+revoke execute on function public.list_household_members_with_profile(uuid) from public, anon;
+grant execute on function public.list_household_members_with_profile(uuid) to authenticated;

@@ -12,7 +12,10 @@ interface MockTableStore {
   household_stock: Record<string, unknown>[];
 }
 
-function createMockSupabaseClient(options?: { failOnWrite?: boolean }) {
+function createMockSupabaseClient(options?: {
+  failOnWrite?: boolean;
+  onSelectDelay?: (table: keyof MockTableStore) => Promise<void>;
+}) {
   const store: MockTableStore = {
     household_recipes: [],
     household_ingredients: [],
@@ -49,7 +52,9 @@ function createMockSupabaseClient(options?: { failOnWrite?: boolean }) {
               return Promise.resolve({ data: rows, error: null });
             },
             then(resolve: (value: { data: Record<string, unknown>[]; error: null }) => void) {
-              return Promise.resolve({ data: rows, error: null }).then(resolve);
+              const snapshot = [...rows];
+              const delay = options?.onSelectDelay ? options.onSelectDelay(table) : Promise.resolve();
+              return delay.then(() => ({ data: snapshot, error: null })).then(resolve);
             },
           };
           return chain;
@@ -282,5 +287,68 @@ describe("HybridSupabaseStorageAdapter (Offline-First)", () => {
 
     const favsH2 = await adapter.interactions.listFavoriteIds(secondHouseholdId);
     expect([...favsH2]).toEqual(["r-fav-h2"]);
+  });
+
+  it("does not resurrect a stock item deleted while a remote pull is in flight", async () => {
+    const dbName = `popote_hybrid_race_${Math.random()}`;
+    let stockSelectCount = 0;
+    let releaseFirstStockPull!: () => void;
+    let notifyFirstStockPullStarted!: () => void;
+    const firstStockPullStarted = new Promise<void>((resolve) => {
+      notifyFirstStockPullStarted = resolve;
+    });
+    const firstStockPullGate = new Promise<void>((resolve) => {
+      releaseFirstStockPull = resolve;
+    });
+
+    const mock = createMockSupabaseClient({
+      onSelectDelay: (table) => {
+        if (table === "household_stock" && stockSelectCount === 0) {
+          stockSelectCount += 1;
+          notifyFirstStockPullStarted();
+          return firstStockPullGate;
+        }
+        return Promise.resolve();
+      },
+    });
+
+    mock.store.household_stock.push({
+      household_id: DEFAULT_LOCAL_HOUSEHOLD.id,
+      uid: "stk-noix",
+      ingredient_id: "",
+      name: "Noix",
+      qty: 1,
+      unit: "paquet",
+      zone: "placard",
+      expires_at: "",
+      image_url: "",
+      added_at: "2026-12-21",
+      updated_at: "2026-12-21T10:00:00.000Z",
+    });
+
+    const adapter = createHybridSupabaseStorageAdapter({
+      client: mock.client,
+      dbName,
+      isOnline: () => true,
+    });
+    adaptersToClose.push(adapter);
+
+    const firstSync = adapter.syncNow?.();
+    await firstStockPullStarted;
+
+    // Delete locally while the stale remote pull is still in flight
+    await adapter.stock.removeStockItem(DEFAULT_LOCAL_HOUSEHOLD.id, "stk-noix");
+
+    // Release the stale pull response containing "Noix"
+    releaseFirstStockPull();
+    await firstSync;
+    await adapter.syncNow?.();
+
+    expect(await adapter.stock.listStock(DEFAULT_LOCAL_HOUSEHOLD.id)).toEqual([]);
+    expect(mock.store.household_stock).toEqual([]);
+
+    const db = await openPopoteDb(dbName);
+    expect(await db.count("sync_queue")).toBe(0);
+    db.close();
   });
 });
