@@ -22,6 +22,7 @@ export function StockPage() {
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("all");
   const [query, setQuery] = useState("");
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<StockItem | null>(null);
   const [undoItem, setUndoItem] = useState<StockItem | null>(null);
   const undoTimerRef = useRef<number | null>(null);
 
@@ -189,20 +190,26 @@ export function StockPage() {
               key={item.uid}
               item={item}
               onUpdate={updateStockItem}
-              onRemove={handleRemoveWithUndo}
+              onEdit={setEditingItem}
             />
           ))}
         </section>
       )}
 
       <StockAddSheet
-        open={addSheetOpen}
-        onClose={() => setAddSheetOpen(false)}
+        open={addSheetOpen || editingItem !== null}
+        onClose={() => {
+          setAddSheetOpen(false);
+          setEditingItem(null);
+        }}
         ingredientCatalog={ingredientCatalog}
         defaultZone={zoneFilter === "all" ? "frigo" : zoneFilter}
+        editingItem={editingItem}
         onAdd={async (input) => {
           await addStockItem(input);
         }}
+        onUpdate={updateStockItem}
+        onRemove={handleRemoveWithUndo}
       />
     </main>
   );

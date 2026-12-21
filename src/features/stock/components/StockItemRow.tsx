@@ -1,5 +1,4 @@
-import { DatePickerPopover, type DatePreset } from "../../../components/ui/DatePickerPopover";
-import { SelectDropdown } from "../../../components/ui/SelectDropdown";
+import { formatFrenchDate } from "../../../components/ui/DatePickerPopover";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import {
   STOCK_ZONES,
@@ -9,17 +8,10 @@ import {
 import { getExpiryInfo } from "../../../domain/services/stockService";
 import styles from "./StockItemRow.module.css";
 
-const DLC_PRESETS: readonly DatePreset[] = [
-  { label: "+3 j", days: 3 },
-  { label: "+7 j", days: 7 },
-  { label: "+14 j", days: 14 },
-  { label: "+1 mois", days: 30 },
-];
-
 interface StockItemRowProps {
   item: StockItem;
   onUpdate: (uid: string, patch: UpdateStockInput) => Promise<void>;
-  onRemove: (uid: string) => Promise<void>;
+  onEdit: (item: StockItem) => void;
 }
 
 function getStepDelta(unit: string): number {
@@ -30,13 +22,20 @@ function getStepDelta(unit: string): number {
   return 1;
 }
 
-export function StockItemRow({ item, onUpdate, onRemove }: StockItemRowProps) {
+export function StockItemRow({ item, onUpdate, onEdit }: StockItemRowProps) {
   const expiry = getExpiryInfo(item.expiresAt);
   const step = getStepDelta(item.unit);
+  const zoneLabel = STOCK_ZONES.find((z) => z.value === item.zone)?.label ?? item.zone;
+  const formattedDate = formatFrenchDate(item.expiresAt);
 
   return (
     <article className={styles.card}>
-      <div className={styles.main}>
+      <button
+        type="button"
+        className={styles.mainBtn}
+        onClick={() => onEdit(item)}
+        aria-label={`Modifier ${item.name}`}
+      >
         {item.imageUrl ? (
           <SmartImage src={item.imageUrl} alt="" className={styles.thumb} />
         ) : (
@@ -48,67 +47,38 @@ export function StockItemRow({ item, onUpdate, onRemove }: StockItemRowProps) {
         <div className={styles.info}>
           <div className={styles.titleRow}>
             <h3 className={styles.name}>{item.name}</h3>
-            <span className={`${styles.dlcBadge} ${styles[`dlc_${expiry.level}`]}`}>
-              {expiry.label}
-            </span>
+            {expiry.level !== "none" ? (
+              <span className={`${styles.dlcBadge} ${styles[`dlc_${expiry.level}`]}`}>
+                {expiry.label}
+              </span>
+            ) : null}
           </div>
 
-          <div className={styles.metaRow}>
-            <div className={styles.zoneWrap}>
-              <SelectDropdown
-                value={item.zone}
-                options={STOCK_ZONES}
-                onChange={(nextZone) => void onUpdate(item.uid, { zone: nextZone })}
-                ariaLabel={`Zone de rangement pour ${item.name}`}
-                align="left"
-                fullWidth
-              />
-            </div>
-
-            <div className={styles.dateWrap}>
-              <DatePickerPopover
-                value={item.expiresAt}
-                onChange={(nextIso) => void onUpdate(item.uid, { expiresAt: nextIso })}
-                ariaLabel={`Date limite pour ${item.name}`}
-                placeholder="Sans DLC"
-                presets={DLC_PRESETS}
-                placement="bottom"
-              />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className={styles.actions}>
-        <div className={styles.stepper}>
-          <button
-            type="button"
-            className={styles.stepBtn}
-            aria-label={`Diminuer ${item.name}`}
-            onClick={() => void onUpdate(item.uid, { qty: Math.max(0, item.qty - step) })}
-          >
-            −
-          </button>
-          <span className={styles.qtyText}>
-            {Number(item.qty.toFixed(2)).toLocaleString("fr-FR")} {item.unit}
+          <span className={styles.metaLine}>
+            {zoneLabel} · {formattedDate || "Sans DLC"}
           </span>
-          <button
-            type="button"
-            className={styles.stepBtn}
-            aria-label={`Augmenter ${item.name}`}
-            onClick={() => void onUpdate(item.uid, { qty: item.qty + step })}
-          >
-            +
-          </button>
         </div>
+      </button>
 
+      <div className={styles.stepper}>
         <button
           type="button"
-          className={styles.deleteBtn}
-          aria-label={`Supprimer ${item.name}`}
-          onClick={() => void onRemove(item.uid)}
+          className={styles.stepBtn}
+          aria-label={`Diminuer ${item.name}`}
+          onClick={() => void onUpdate(item.uid, { qty: Math.max(0, item.qty - step) })}
         >
-          ✕
+          −
+        </button>
+        <span className={styles.qtyText}>
+          {Number(item.qty.toFixed(2)).toLocaleString("fr-FR")} {item.unit}
+        </span>
+        <button
+          type="button"
+          className={styles.stepBtn}
+          aria-label={`Augmenter ${item.name}`}
+          onClick={() => void onUpdate(item.uid, { qty: item.qty + step })}
+        >
+          +
         </button>
       </div>
     </article>

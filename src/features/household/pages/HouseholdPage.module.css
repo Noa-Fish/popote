@@ -294,12 +294,13 @@
 }
 
 .profileSaveBtn {
-  min-width: 168px;
+  min-width: 184px;
 }
 
-.profileSuccess {
-  font-size: 0.84rem;
-  font-weight: 700;
+.profileSaveBtnSaved:disabled {
+  opacity: 1;
+  background: var(--success-bg);
+  border-color: transparent;
   color: var(--success-text);
 }
 

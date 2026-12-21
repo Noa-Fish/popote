@@ -83,7 +83,8 @@ export function HouseholdPage() {
   const [invites, setInvites] = useState<HouseholdInvite[]>([]);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [profileSaved, setProfileSaved] = useState<string | null>(null);
+  const [savedProfile, setSavedProfile] = useState({ firstName: "", lastName: "" });
+  const [profileStatus, setProfileStatus] = useState<"idle" | "saved">("idle");
   const [profileError, setProfileError] = useState<string | null>(null);
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -115,6 +116,8 @@ export function HouseholdPage() {
   const isOwner = activeHousehold.role === "owner";
   const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
   const activeInvite = invites[0] ?? null;
+  const isProfileDirty =
+    firstName.trim() !== savedProfile.firstName || lastName.trim() !== savedProfile.lastName;
 
   const loadDetails = useCallback(async () => {
     const targetHouseholdId = activeHousehold.id;
@@ -145,16 +148,22 @@ export function HouseholdPage() {
     if (!user) return;
     const cached = readCachedProfile(user.id);
     if (cached) {
+      const next = { firstName: cached.firstName.trim(), lastName: cached.lastName.trim() };
       setFirstName(cached.firstName);
       setLastName(cached.lastName);
+      setSavedProfile(next);
+      setProfileStatus("idle");
     }
     if (!client) return;
     let cancelled = false;
     void getUserProfile(client, user.id)
       .then((profile) => {
         if (cancelled) return;
+        const next = { firstName: profile.firstName.trim(), lastName: profile.lastName.trim() };
         setFirstName(profile.firstName);
         setLastName(profile.lastName);
+        setSavedProfile(next);
+        setProfileStatus("idle");
         writeCachedProfile(profile);
       })
       .catch(() => {
@@ -398,10 +407,9 @@ export function HouseholdPage() {
 
   async function handleSaveProfile(e: FormEvent) {
     e.preventDefault();
-    if (!client || !user) return;
+    if (!client || !user || !isProfileDirty) return;
     setBusyAction("profile");
     setProfileError(null);
-    setProfileSaved(null);
     try {
       const saved = await upsertUserProfile(client, {
         userId: user.id,
@@ -410,9 +418,12 @@ export function HouseholdPage() {
       });
       setFirstName(saved.firstName);
       setLastName(saved.lastName);
+      setSavedProfile({
+        firstName: saved.firstName.trim(),
+        lastName: saved.lastName.trim(),
+      });
+      setProfileStatus("saved");
       writeCachedProfile(saved);
-      setProfileSaved("Profil enregistré ✓");
-      window.setTimeout(() => setProfileSaved(null), 2500);
       await loadDetails();
     } catch (err) {
       setProfileError(
@@ -708,7 +719,8 @@ export function HouseholdPage() {
                   value={firstName}
                   onChange={(e) => {
                     setFirstName(e.target.value);
-                    if (profileSaved) setProfileSaved(null);
+                    if (profileStatus !== "idle") setProfileStatus("idle");
+                    if (profileError) setProfileError(null);
                   }}
                   className={styles.input}
                   disabled={busy}
@@ -728,7 +740,8 @@ export function HouseholdPage() {
                   value={lastName}
                   onChange={(e) => {
                     setLastName(e.target.value);
-                    if (profileSaved) setProfileSaved(null);
+                    if (profileStatus !== "idle") setProfileStatus("idle");
+                    if (profileError) setProfileError(null);
                   }}
                   className={styles.input}
                   disabled={busy}
@@ -739,16 +752,18 @@ export function HouseholdPage() {
             <div className={styles.profileActions}>
               <button
                 type="submit"
-                className={`${styles.secondaryBtn} ${styles.profileSaveBtn}`}
-                disabled={busy}
+                aria-live="polite"
+                className={`${styles.secondaryBtn} ${styles.profileSaveBtn} ${
+                  !isProfileDirty && profileStatus === "saved" ? styles.profileSaveBtnSaved : ""
+                }`}
+                disabled={busy || !isProfileDirty}
               >
-                {busyAction === "profile" ? "Enregistrement…" : "Enregistrer le profil"}
+                {busyAction === "profile"
+                  ? "Enregistrement…"
+                  : !isProfileDirty && profileStatus === "saved"
+                    ? "Enregistré ✓"
+                    : "Enregistrer le profil"}
               </button>
-              {profileSaved ? (
-                <span className={styles.profileSuccess} role="status" aria-live="polite">
-                  {profileSaved}
-                </span>
-              ) : null}
             </div>
 
             {profileError ? (

@@ -38,7 +38,7 @@ function toLocalIso(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
-function formatFrenchDate(iso: string): string {
+export function formatFrenchDate(iso: string): string {
   const d = parseLocalIso(iso);
   if (!d) return "";
   return d.toLocaleDateString("fr-FR", {
@@ -58,6 +58,152 @@ function addLocalDays(base: Date, days: number): string {
   return toLocalIso(d);
 }
 
+export interface CalendarGridProps {
+  value: string;
+  onSelect: (nextIso: string) => void;
+  presets?: readonly DatePreset[];
+  className?: string;
+}
+
+export function CalendarGrid({ value, onSelect, presets, className }: CalendarGridProps) {
+  const today = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  }, []);
+  const todayIso = useMemo(() => toLocalIso(today), [today]);
+
+  const [viewMonth, setViewMonth] = useState<Date>(() => {
+    const parsed = parseLocalIso(value);
+    const ref = parsed ?? today;
+    return new Date(ref.getFullYear(), ref.getMonth(), 1);
+  });
+
+  useEffect(() => {
+    const parsed = parseLocalIso(value);
+    const ref = parsed ?? today;
+    setViewMonth(new Date(ref.getFullYear(), ref.getMonth(), 1));
+  }, [value, today]);
+
+  const calendarCells = useMemo(() => {
+    const year = viewMonth.getFullYear();
+    const month = viewMonth.getMonth();
+    const firstOfMonth = new Date(year, month, 1);
+    const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday-first
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells: ({ iso: string; day: number } | null)[] = [];
+    for (let i = 0; i < startOffset; i++) {
+      cells.push(null);
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({
+        iso: toLocalIso(new Date(year, month, d)),
+        day: d,
+      });
+    }
+    return cells;
+  }, [viewMonth]);
+
+  return (
+    <div className={className}>
+      <div className={styles.header}>
+        <button
+          type="button"
+          className={styles.navBtn}
+          aria-label="Mois précédent"
+          onClick={() =>
+            setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
+          }
+        >
+          ‹
+        </button>
+        <strong className={styles.monthTitle}>{formatMonthHeading(viewMonth)}</strong>
+        <button
+          type="button"
+          className={styles.navBtn}
+          aria-label="Mois suivant"
+          onClick={() =>
+            setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
+          }
+        >
+          ›
+        </button>
+      </div>
+
+      <div className={styles.weekdays} aria-hidden="true">
+        {WEEKDAYS.map((wd) => (
+          <span key={wd} className={styles.weekday}>
+            {wd}
+          </span>
+        ))}
+      </div>
+
+      <div className={styles.grid}>
+        {calendarCells.map((cell, idx) => {
+          if (!cell) {
+            return <span key={`empty-${idx}`} className={styles.emptyCell} />;
+          }
+          const isSelected = cell.iso === value;
+          const isToday = cell.iso === todayIso;
+          return (
+            <button
+              key={cell.iso}
+              type="button"
+              className={[
+                styles.dayBtn,
+                isToday ? styles.dayToday : "",
+                isSelected ? styles.daySelected : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+              aria-label={formatFrenchDate(cell.iso)}
+              aria-pressed={isSelected}
+              onClick={() => onSelect(cell.iso)}
+            >
+              {cell.day}
+            </button>
+          );
+        })}
+      </div>
+
+      {presets && presets.length > 0 ? (
+        <div className={styles.presets}>
+          {presets.map((preset) => {
+            const target = addLocalDays(today, preset.days);
+            return (
+              <button
+                key={preset.label}
+                type="button"
+                className={`${styles.presetBtn} ${value === target ? styles.presetBtnActive : ""}`}
+                onClick={() => onSelect(target)}
+              >
+                {preset.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      <div className={styles.footer}>
+        <button
+          type="button"
+          className={styles.footerBtn}
+          onClick={() => onSelect(todayIso)}
+        >
+          Aujourd&apos;hui
+        </button>
+        <button
+          type="button"
+          className={`${styles.footerBtn} ${styles.clearBtn}`}
+          onClick={() => onSelect("")}
+        >
+          Effacer
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function DatePickerPopover({
   id,
   value,
@@ -74,27 +220,12 @@ export function DatePickerPopover({
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const dialogId = useId();
 
-  const today = useMemo(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  }, []);
-  const todayIso = useMemo(() => toLocalIso(today), [today]);
-
-  const [viewMonth, setViewMonth] = useState<Date>(() => {
-    const parsed = parseLocalIso(value);
-    const ref = parsed ?? today;
-    return new Date(ref.getFullYear(), ref.getMonth(), 1);
-  });
-
   useEffect(() => {
     if (!open) return;
-    const parsed = parseLocalIso(value);
-    const ref = parsed ?? today;
-    setViewMonth(new Date(ref.getFullYear(), ref.getMonth(), 1));
     if (placement === "inline") {
       popoverRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
     }
-  }, [open, value, today, placement]);
+  }, [open, placement]);
 
   useEffect(() => {
     if (!open) return;
@@ -120,26 +251,6 @@ export function DatePickerPopover({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
-
-  const calendarCells = useMemo(() => {
-    const year = viewMonth.getFullYear();
-    const month = viewMonth.getMonth();
-    const firstOfMonth = new Date(year, month, 1);
-    const startOffset = (firstOfMonth.getDay() + 6) % 7; // Monday-first
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-    const cells: ({ iso: string; day: number } | null)[] = [];
-    for (let i = 0; i < startOffset; i++) {
-      cells.push(null);
-    }
-    for (let d = 1; d <= daysInMonth; d++) {
-      cells.push({
-        iso: toLocalIso(new Date(year, month, d)),
-        day: d,
-      });
-    }
-    return cells;
-  }, [viewMonth]);
 
   const formattedValue = formatFrenchDate(value);
 
@@ -186,100 +297,7 @@ export function DatePickerPopover({
           aria-label={ariaLabel}
           className={popoverClasses}
         >
-          <div className={styles.header}>
-            <button
-              type="button"
-              className={styles.navBtn}
-              aria-label="Mois précédent"
-              onClick={() =>
-                setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
-              }
-            >
-              ‹
-            </button>
-            <strong className={styles.monthTitle}>{formatMonthHeading(viewMonth)}</strong>
-            <button
-              type="button"
-              className={styles.navBtn}
-              aria-label="Mois suivant"
-              onClick={() =>
-                setViewMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
-              }
-            >
-              ›
-            </button>
-          </div>
-
-          <div className={styles.weekdays} aria-hidden="true">
-            {WEEKDAYS.map((wd) => (
-              <span key={wd} className={styles.weekday}>
-                {wd}
-              </span>
-            ))}
-          </div>
-
-          <div className={styles.grid}>
-            {calendarCells.map((cell, idx) => {
-              if (!cell) {
-                return <span key={`empty-${idx}`} className={styles.emptyCell} />;
-              }
-              const isSelected = cell.iso === value;
-              const isToday = cell.iso === todayIso;
-              return (
-                <button
-                  key={cell.iso}
-                  type="button"
-                  className={[
-                    styles.dayBtn,
-                    isToday ? styles.dayToday : "",
-                    isSelected ? styles.daySelected : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  aria-label={formatFrenchDate(cell.iso)}
-                  aria-pressed={isSelected}
-                  onClick={() => selectDate(cell.iso)}
-                >
-                  {cell.day}
-                </button>
-              );
-            })}
-          </div>
-
-          {presets && presets.length > 0 ? (
-            <div className={styles.presets}>
-              {presets.map((preset) => {
-                const target = addLocalDays(today, preset.days);
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    className={`${styles.presetBtn} ${value === target ? styles.presetBtnActive : ""}`}
-                    onClick={() => selectDate(target)}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          <div className={styles.footer}>
-            <button
-              type="button"
-              className={styles.footerBtn}
-              onClick={() => selectDate(todayIso)}
-            >
-              Aujourd&apos;hui
-            </button>
-            <button
-              type="button"
-              className={`${styles.footerBtn} ${styles.clearBtn}`}
-              onClick={() => selectDate("")}
-            >
-              Effacer
-            </button>
-          </div>
+          <CalendarGrid value={value} onSelect={selectDate} presets={presets} />
         </div>
       ) : null}
     </div>
