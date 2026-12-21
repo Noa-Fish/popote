@@ -14,7 +14,7 @@ interface DatePickerPopoverProps {
   ariaLabel: string;
   placeholder?: string;
   presets?: readonly DatePreset[];
-  placement?: "bottom" | "top";
+  placement?: "bottom" | "top" | "inline";
   align?: "left" | "right";
 }
 
@@ -71,6 +71,7 @@ export function DatePickerPopover({
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const dialogId = useId();
 
   const today = useMemo(() => {
@@ -90,7 +91,10 @@ export function DatePickerPopover({
     const parsed = parseLocalIso(value);
     const ref = parsed ?? today;
     setViewMonth(new Date(ref.getFullYear(), ref.getMonth(), 1));
-  }, [open, value, today]);
+    if (placement === "inline") {
+      popoverRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }
+  }, [open, value, today, placement]);
 
   useEffect(() => {
     if (!open) return;
@@ -147,9 +151,15 @@ export function DatePickerPopover({
 
   const popoverClasses = [
     styles.popover,
-    placement === "top" ? styles.popoverTop : styles.popoverBottom,
-    align === "right" ? styles.popoverRight : styles.popoverLeft,
-  ].join(" ");
+    placement === "inline"
+      ? styles.popoverInline
+      : placement === "top"
+        ? styles.popoverTop
+        : styles.popoverBottom,
+    placement !== "inline" ? (align === "right" ? styles.popoverRight : styles.popoverLeft) : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <div className={styles.root} ref={rootRef}>
@@ -170,6 +180,7 @@ export function DatePickerPopover({
 
       {open ? (
         <div
+          ref={popoverRef}
           id={dialogId}
           role="dialog"
           aria-label={ariaLabel}

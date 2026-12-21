@@ -238,7 +238,7 @@ export function StockAddSheet({
             onChange={setExpiresAt}
             ariaLabel="Date limite (DLC optionnelle)"
             placeholder="Choisir une date…"
-            placement="top"
+            placement="inline"
           />
           <div className={styles.presetRow}>
             {DLC_PRESETS.map((preset) => {

@@ -92,6 +92,15 @@
   transform-origin: bottom right;
 }
 
+.popoverInline {
+  position: static;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 8px;
+  box-shadow: none;
+  transform-origin: top center;
+}
+
 .header {
   display: flex;
   align-items: center;
