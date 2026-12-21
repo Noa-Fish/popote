@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { ClockIcon, HeartIcon } from "../../../components/ui/Icons";
 import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { SmartImage } from "../../../components/ui/SmartImage";
@@ -9,25 +9,30 @@ import styles from "./RecipeCard.module.css";
 interface RecipeCardProps {
   recipe: Recipe;
   isFavorite: boolean;
+  favoriteDisabled?: boolean;
+  priority?: boolean;
   onToggleFavorite: (recipeId: string) => void;
 }
 
-export function RecipeCard({ recipe, isFavorite, onToggleFavorite }: RecipeCardProps) {
-  const navigate = useNavigate();
-
-  const openDetail = () => {
-    navigate(`/recettes/${encodeURIComponent(recipe.slug)}`);
-  };
+export function RecipeCard({
+  recipe,
+  isFavorite,
+  favoriteDisabled = false,
+  priority = false,
+  onToggleFavorite,
+}: RecipeCardProps) {
+  const detailPath = `/recettes/${encodeURIComponent(recipe.slug)}`;
 
   return (
-    <article className={styles.card} onClick={openDetail}>
+    <article className={styles.card}>
       <div className={styles.imageWrap}>
         <SmartImage
           src={recipe.image}
           fallbackSrc={recipe.remoteImageUrl}
           alt={recipe.title}
           className={styles.image}
-          loading="lazy"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : undefined}
         />
       </div>
 
@@ -35,7 +40,10 @@ export function RecipeCard({ recipe, isFavorite, onToggleFavorite }: RecipeCardP
         <h2 className={styles.title}>{recipe.title}</h2>
         <div className={styles.meta}>
           <span className={styles.metaItem}>
-            <span className={styles.starIcon}>★</span> {formatRating(recipe.rating)}
+            <span className={styles.starIcon} aria-hidden="true">
+              ★
+            </span>{" "}
+            {formatRating(recipe.rating)}
           </span>
           <span className={styles.metaItem}>
             <ClockIcon className={styles.clockIcon} /> {formatDuration(recipe.totalTime)}
@@ -49,24 +57,15 @@ export function RecipeCard({ recipe, isFavorite, onToggleFavorite }: RecipeCardP
             type="button"
             className={`${styles.favBtn} ${isFavorite ? styles.favBtnActive : ""}`}
             aria-label={isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(recipe.id);
-            }}
+            disabled={favoriteDisabled}
+            onClick={() => onToggleFavorite(recipe.id)}
           >
             <HeartIcon filled={isFavorite} />
           </button>
 
-          <button
-            type="button"
-            className={styles.viewBtn}
-            onClick={(e) => {
-              e.stopPropagation();
-              openDetail();
-            }}
-          >
+          <Link to={detailPath} className={styles.viewBtn}>
             Voir la recette
-          </button>
+          </Link>
         </div>
       </div>
     </article>

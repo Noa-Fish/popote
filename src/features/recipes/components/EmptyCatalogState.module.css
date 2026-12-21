@@ -3,7 +3,7 @@
   margin: 36px auto;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 26px;
+  border-radius: var(--radius-lg);
   padding: 32px 24px;
   text-align: center;
   box-shadow: var(--shadow);
@@ -16,8 +16,8 @@
 .icon {
   width: 84px;
   height: 84px;
-  border-radius: 22px;
-  box-shadow: 0 8px 20px rgba(217, 83, 48, 0.16);
+  border-radius: var(--radius-card);
+  box-shadow: 0 8px 20px var(--coral-tint-strong);
 }
 
 .title {
@@ -43,11 +43,13 @@
   font-size: 0.92rem;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(240, 90, 62, 0.28);
+  box-shadow: 0 6px 18px var(--coral-tint-strong);
 }
 
-.ctaBtn:hover {
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .ctaBtn:hover {
+    transform: translateY(-1px);
+  }
 }
 
 .note {

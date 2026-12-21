@@ -90,11 +90,21 @@
   font-weight: 700;
   cursor: pointer;
   box-shadow: var(--shadow);
+  font-variant-numeric: tabular-nums;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
 }
 
-.loadMoreBtn:hover {
-  border-color: var(--coral);
-  color: var(--coral);
+@media (hover: hover) {
+  .loadMoreBtn:hover {
+    border-color: var(--coral);
+    color: var(--coral);
+  }
+}
+
+.loadMoreBtn:active {
+  transform: scale(0.97);
 }
 
 .emptyState {
@@ -105,12 +115,19 @@
 
 .resetEmptyBtn {
   margin-top: 12px;
+  min-height: 44px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--coral);
   border-radius: 999px;
-  padding: 8px 16px;
+  padding: 8px 18px;
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+.resetEmptyBtn:active {
+  transform: scale(0.97);
 }

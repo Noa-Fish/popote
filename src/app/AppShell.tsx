@@ -1,45 +1,25 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { BottomNav } from "../components/ui/BottomNav";
+import { OfflineBanner } from "../components/ui/OfflineBanner";
 import { Topbar } from "../components/ui/Topbar";
 import { useHousehold } from "../features/household/HouseholdContext";
-import { DataPackModal } from "../features/recipes/components/DataPackModal";
-import { useSyncStatus } from "../storage/StorageContext";
 
 interface AppShellProps {
-  catalogModalOpen: boolean;
-  onOpenCatalogModal: () => void;
-  onCloseCatalogModal: () => void;
   children: ReactNode;
 }
 
-export function AppShell({
-  catalogModalOpen,
-  onOpenCatalogModal,
-  onCloseCatalogModal,
-  children,
-}: AppShellProps) {
-  const { recipes, stockItems } = useHousehold();
-  const { syncStatus, syncNow } = useSyncStatus();
+export function AppShell({ children }: AppShellProps) {
+  const { stockItems, isOnline } = useHousehold();
 
   return (
     <>
-      <Topbar
-        recipeCount={recipes.length}
-        stockCount={stockItems.length}
-        syncStatus={syncStatus}
-        onSyncNow={syncNow}
-        onOpenCatalogModal={onOpenCatalogModal}
-      />
+      <a href="#main-content" className="skip-link">
+        Aller au contenu
+      </a>
+      <Topbar stockCount={stockItems.length} />
+      <OfflineBanner isOnline={isOnline} />
       {children}
-      <DataPackModal open={catalogModalOpen} onClose={onCloseCatalogModal} />
+      <BottomNav stockCount={stockItems.length} />
     </>
   );
-}
-
-export function useCatalogModalState() {
-  const [open, setOpen] = useState(false);
-  return {
-    open,
-    openModal: () => setOpen(true),
-    closeModal: () => setOpen(false),
-  };
 }

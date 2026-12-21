@@ -162,3 +162,89 @@ export function PrintIcon({ className }: { className?: string }) {
   );
 }
 
+export function CalendarIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="18" height="18" rx="3" />
+      <line x1="16" y1="2" x2="16" y2="6" />
+      <line x1="8" y1="2" x2="8" y2="6" />
+      <line x1="3" y1="10" x2="21" y2="10" />
+    </svg>
+  );
+}
+
+export function PencilIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+export function PopoteLogoMark({
+  className,
+  width = 28,
+  height = 28,
+}: {
+  className?: string;
+  width?: number;
+  height?: number;
+}) {
+  return (
+    <svg
+      className={className}
+      width={width}
+      height={height}
+      viewBox="0 0 16 16"
+      aria-hidden="true"
+    >
+      <rect width="16" height="16" rx="3.5" fill="#FCF4E1" />
+      <path d="M10.5 7.5 L13.2 4.3" stroke="#C88A4B" strokeWidth="1.6" strokeLinecap="round" />
+      <ellipse cx="10.2" cy="7.2" rx="1.8" ry="1.1" transform="rotate(-25 10.2 7.2)" fill="#5AA344" />
+      <rect x="1.5" y="7.8" width="13" height="1.6" rx="0.8" fill="#C94422" />
+      <path d="M3 8.5h10v2.8a2.7 2.7 0 0 1-2.7 2.7H5.7A2.7 2.7 0 0 1 3 11.3V8.5z" fill="#D95330" />
+      <g transform="rotate(-18 6.5 6)">
+        <path d="M2.2 6.5c0-1.5 2-2.5 4.3-2.5s4.3 1 4.3 2.5H2.2z" fill="#E3623F" />
+        <circle cx="6.5" cy="3.2" r="1" fill="#C94422" />
+      </g>
+    </svg>
+  );
+}
+
+

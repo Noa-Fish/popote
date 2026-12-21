@@ -3,6 +3,7 @@
   background: var(--surface);
   color: var(--text);
   border-radius: 999px;
+  min-height: 38px;
   padding: 6px 14px;
   font-size: 0.85rem;
   font-weight: 600;
@@ -12,10 +13,25 @@
   justify-content: center;
   gap: 6px;
   white-space: nowrap;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.pill:hover {
-  border-color: #d6ccc1;
+@media (max-width: 767px) {
+  .pill {
+    min-height: 44px;
+  }
+}
+
+@media (hover: hover) {
+  .pill:hover {
+    border-color: var(--border-hover);
+  }
+}
+
+.pill:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .active {
@@ -31,6 +47,7 @@
 }
 
 .iconOnly {
+  min-width: 44px;
   padding: 6px 11px;
 }
 

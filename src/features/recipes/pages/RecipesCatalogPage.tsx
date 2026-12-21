@@ -3,7 +3,6 @@ import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
 } from "../../../domain/services/recipeFilter";
-import { useSyncStatus } from "../../../storage/StorageContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { ActiveFilterChips } from "../components/ActiveFilterChips";
 import { EmptyCatalogState } from "../components/EmptyCatalogState";
@@ -17,14 +16,17 @@ import styles from "./RecipesCatalogPage.module.css";
 const PAGE_SIZE = 30;
 const SKELETON_COUNT = 10;
 
-interface RecipesCatalogPageProps {
-  onOpenCatalogModal: () => void;
-}
-
-export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPageProps) {
-  const { recipes, ingredientCatalog, favoriteIds, isLoading, error, toggleFavorite } =
-    useHousehold();
-  const { syncStatus } = useSyncStatus();
+export function RecipesCatalogPage() {
+  const {
+    recipes,
+    ingredientCatalog,
+    favoriteIds,
+    isOnline,
+    isSyncingCatalog,
+    isLoading,
+    error,
+    toggleFavorite,
+  } = useHousehold();
   const {
     filters,
     setQuickFilter,
@@ -78,11 +80,12 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
     [filteredRecipes, visibleCount]
   );
 
-  const isInitialSyncing = recipes.length === 0 && syncStatus.state === "syncing";
+  const isInitialSyncing = recipes.length === 0 && isSyncingCatalog;
 
   if (isLoading || isInitialSyncing) {
     return (
-      <main className="container">
+      <main id="main-content" className="container">
+        <h1 className="sr-only">Catalogue des recettes</h1>
         <p className={styles.loadingBanner}>
           {isInitialSyncing
             ? "Synchronisation du catalogue de recettes…"
@@ -103,7 +106,8 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
 
   if (error) {
     return (
-      <main className="container">
+      <main id="main-content" className="container">
+        <h1 className="sr-only">Catalogue des recettes</h1>
         <p className={styles.emptyState}>{error}</p>
       </main>
     );
@@ -111,8 +115,8 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
 
   if (recipes.length === 0) {
     return (
-      <main className="container">
-        <EmptyCatalogState onOpenImport={onOpenCatalogModal} />
+      <main id="main-content" className="container">
+        <EmptyCatalogState />
       </main>
     );
   }
@@ -120,7 +124,8 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
   const remainingCount = filteredRecipes.length - visibleRecipes.length;
 
   return (
-    <main className="container">
+    <main id="main-content" className="container">
+      <h1 className="sr-only">Catalogue des recettes</h1>
       <RecipeSearchBar
         query={filters.searchQuery}
         onQueryChange={setSearchQuery}
@@ -151,12 +156,14 @@ export function RecipesCatalogPage({ onOpenCatalogModal }: RecipesCatalogPagePro
       {filteredRecipes.length > 0 ? (
         <>
           <section className={styles.grid} aria-live="polite">
-            {visibleRecipes.map((recipe) => (
+            {visibleRecipes.map((recipe, idx) => (
               <RecipeCard
                 key={recipe.id}
                 recipe={recipe}
+                priority={idx < 4}
                 isFavorite={favoriteIds.has(recipe.id)}
-                onToggleFavorite={(id) => void toggleFavorite(id)}
+                favoriteDisabled={!isOnline}
+                onToggleFavorite={(id) => void toggleFavorite(id).catch(() => {})}
               />
             ))}
           </section>

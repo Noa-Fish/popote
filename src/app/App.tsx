@@ -1,28 +1,50 @@
+import type { ReactNode } from "react";
 import { BrowserRouter } from "react-router-dom";
+import { AuthProvider, useAuth } from "../features/auth/AuthContext";
+import { LoginPage } from "../features/auth/pages/LoginPage";
 import { HouseholdProvider } from "../features/household/HouseholdContext";
 import { RecipeFiltersProvider } from "../features/recipes/context/RecipeFiltersContext";
 import { StorageProvider } from "../storage/StorageContext";
-import { AppShell, useCatalogModalState } from "./AppShell";
+import { AppShell } from "./AppShell";
 import { AppRouter } from "./router";
 
-export function App() {
-  const modal = useCatalogModalState();
+function AuthGate({ children }: { children: ReactNode }) {
+  const { isAuthRequired, isLoading, isAuthenticated } = useAuth();
 
+  if (isAuthRequired && isLoading) {
+    return (
+      <main
+        className="container"
+        style={{ padding: "48px 16px", textAlign: "center", color: "var(--muted)" }}
+      >
+        Chargement de votre session…
+      </main>
+    );
+  }
+
+  if (isAuthRequired && !isAuthenticated) {
+    return <LoginPage />;
+  }
+
+  return <>{children}</>;
+}
+
+export function App() {
   return (
     <StorageProvider>
-      <HouseholdProvider>
-        <RecipeFiltersProvider>
-          <BrowserRouter>
-            <AppShell
-              catalogModalOpen={modal.open}
-              onOpenCatalogModal={modal.openModal}
-              onCloseCatalogModal={modal.closeModal}
-            >
-              <AppRouter onOpenCatalogModal={modal.openModal} />
-            </AppShell>
-          </BrowserRouter>
-        </RecipeFiltersProvider>
-      </HouseholdProvider>
+      <AuthProvider>
+        <AuthGate>
+          <HouseholdProvider>
+            <BrowserRouter>
+              <RecipeFiltersProvider>
+                <AppShell>
+                  <AppRouter />
+                </AppShell>
+              </RecipeFiltersProvider>
+            </BrowserRouter>
+          </HouseholdProvider>
+        </AuthGate>
+      </AuthProvider>
     </StorageProvider>
   );
 }
