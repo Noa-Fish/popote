@@ -8,17 +8,23 @@ export interface SelectOption<T extends string> {
 }
 
 interface SelectDropdownProps<T extends string> {
+  id?: string;
   value: T;
   options: readonly SelectOption<T>[];
   onChange: (value: T) => void;
   ariaLabel: string;
+  align?: "left" | "right";
+  fullWidth?: boolean;
 }
 
 export function SelectDropdown<T extends string>({
+  id,
   value,
   options,
   onChange,
   ariaLabel,
+  align = "right",
+  fullWidth = false,
 }: SelectDropdownProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -38,6 +44,7 @@ export function SelectDropdown<T extends string>({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        event.stopPropagation();
         setOpen(false);
         triggerRef.current?.focus();
       }
@@ -58,11 +65,15 @@ export function SelectDropdown<T extends string>({
   }
 
   return (
-    <div className={styles.root} ref={rootRef}>
+    <div
+      className={`${styles.root} ${fullWidth ? styles.rootFullWidth : ""}`}
+      ref={rootRef}
+    >
       <button
         ref={triggerRef}
+        id={id}
         type="button"
-        className={`${styles.trigger} ${open ? styles.triggerOpen : ""}`}
+        className={`${styles.trigger} ${fullWidth ? styles.triggerFullWidth : ""} ${open ? styles.triggerOpen : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
@@ -78,7 +89,7 @@ export function SelectDropdown<T extends string>({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className={styles.menu}
+          className={`${styles.menu} ${align === "left" ? styles.menuLeft : ""} ${fullWidth ? styles.menuFullWidth : ""}`}
         >
           {options.map((option) => {
             const isSelected = option.value === value;

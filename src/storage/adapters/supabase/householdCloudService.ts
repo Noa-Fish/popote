@@ -5,6 +5,7 @@ import {
   type Household,
   type HouseholdInvite,
   type HouseholdMember,
+  type UserProfile,
 } from "../../../domain/models/household";
 
 interface RawHouseholdRow {
@@ -24,6 +25,15 @@ interface RawMemberRow {
   user_id: string;
   role: "owner" | "member";
   joined_at: string;
+  email?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+}
+
+interface RawUserProfileRow {
+  user_id: string;
+  first_name: string | null;
+  last_name: string | null;
 }
 
 interface RawInviteRow {
@@ -151,18 +161,65 @@ export async function listHouseholdMembers(
   client: SupabaseClient,
   householdId: string
 ): Promise<HouseholdMember[]> {
-  const { data, error } = await client
-    .from("household_members")
-    .select("household_id, user_id, role, joined_at")
-    .eq("household_id", householdId)
-    .order("joined_at", { ascending: true });
+  const { data, error } = await client.rpc("list_household_members_with_profile", {
+    target_household_id: householdId,
+  });
   if (error) throw new Error(translateHouseholdError(error.message));
   return ((data ?? []) as RawMemberRow[]).map((r) => ({
     householdId: r.household_id,
     userId: r.user_id,
     role: r.role,
     joinedAt: r.joined_at,
+    email: r.email ?? "",
+    firstName: r.first_name ?? "",
+    lastName: r.last_name ?? "",
   }));
+}
+
+export async function getUserProfile(
+  client: SupabaseClient,
+  userId: string
+): Promise<UserProfile> {
+  const { data, error } = await client
+    .from("user_profiles")
+    .select("user_id, first_name, last_name")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(translateHouseholdError(error.message));
+  const row = data as RawUserProfileRow | null;
+  return {
+    userId,
+    firstName: row?.first_name ?? "",
+    lastName: row?.last_name ?? "",
+  };
+}
+
+export async function upsertUserProfile(
+  client: SupabaseClient,
+  profile: UserProfile
+): Promise<UserProfile> {
+  const firstName = profile.firstName.trim();
+  const lastName = profile.lastName.trim();
+  const { data, error } = await client
+    .from("user_profiles")
+    .upsert(
+      {
+        user_id: profile.userId,
+        first_name: firstName,
+        last_name: lastName,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "user_id" }
+    )
+    .select("user_id, first_name, last_name")
+    .single();
+  if (error) throw new Error(translateHouseholdError(error.message));
+  const row = data as RawUserProfileRow;
+  return {
+    userId: row.user_id,
+    firstName: row.first_name ?? "",
+    lastName: row.last_name ?? "",
+  };
 }
 
 export async function listHouseholdInvites(

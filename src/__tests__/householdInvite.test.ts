@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatMemberDisplayName,
   generateInviteCode,
   isValidInviteCode,
   normalizeInviteCode,
@@ -36,5 +37,22 @@ describe("household invite codes", () => {
       "Votre session a expiré. Veuillez vous reconnecter."
     );
     expect(translateHouseholdError("Custom error")).toBe("Custom error");
+  });
+
+  it("formats member display names with graceful fallbacks", () => {
+    expect(
+      formatMemberDisplayName({
+        firstName: "Noa",
+        lastName: "Watel",
+        email: "noa@example.com",
+      })
+    ).toBe("Noa Watel");
+    expect(formatMemberDisplayName({ firstName: "Noa", lastName: " ", email: "n@e.com" })).toBe(
+      "Noa"
+    );
+    expect(formatMemberDisplayName({ firstName: "", lastName: "", email: "n@e.com" })).toBe(
+      "n@e.com"
+    );
+    expect(formatMemberDisplayName({ firstName: "", lastName: "", email: "" })).toBe("Membre");
   });
 });

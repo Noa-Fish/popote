@@ -1,10 +1,16 @@
 .page {
   padding-top: 16px;
-  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-width: 760px;
+  max-width: 680px;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
 }
 
 .title {
@@ -15,16 +21,62 @@
   color: var(--text);
 }
 
-.twoCols {
-  display: grid;
-  grid-template-columns: 1fr;
+/* 1. Active household switcher card */
+.switcherCard {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
 }
 
-@media (min-width: 640px) {
-  .twoCols {
-    grid-template-columns: 1fr 1fr;
+@media (hover: hover) {
+  .switcherCard:hover {
+    border-color: var(--border-hover);
   }
+}
+
+.switcherCard:active {
+  transform: scale(0.985);
+}
+
+.switcherText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.switcherEyebrow {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--coral);
+}
+
+.switcherName {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-weight: var(--font-display-weight);
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.switcherChevron {
+  width: 22px;
+  height: 22px;
+  color: var(--muted);
+  flex-shrink: 0;
 }
 
 .card {
@@ -35,7 +87,7 @@
   padding: 18px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .cardHead {
@@ -56,66 +108,199 @@
 .meta {
   font-size: 0.85rem;
   color: var(--muted);
-  margin: 2px 0 0;
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
+.countPill {
+  background: var(--placeholder-bg);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. Members list */
+.memberList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.memberRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+}
+
+.memberIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.memberNameRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.memberName {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.selfTag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--coral);
+  background: var(--coral-tint);
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.memberEmail {
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.roleBadge {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--surface);
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* 3. Settings list */
+.settingsList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settingRow {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: none;
+  background: var(--surface-subtle);
+  color: var(--text);
+  font-size: 0.92rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .settingRow:hover:not(:disabled) {
+    background: var(--bg);
+  }
+
+  .settingDanger:hover:not(:disabled) {
+    background: var(--danger-bg);
+  }
+}
+
+.settingRow:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.settingRow:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.settingLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settingIcon {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.settingHint {
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settingDanger {
+  color: var(--danger-text);
+  background: transparent;
+}
+
+/* 4. Forms & profile */
 .label {
   font-size: 0.84rem;
   font-weight: 700;
   color: var(--text);
 }
 
-.badge {
-  background: var(--danger-bg);
-  color: var(--danger-text);
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: 999px;
-}
-
-.switchRow {
+.field {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.actionsRow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.profileGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
 }
 
-.pill {
-  min-height: 44px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text);
-  font-weight: 600;
-  font-size: 0.88rem;
-  cursor: pointer;
-  transition: transform var(--dur-micro) var(--ease-out),
-    border-color var(--dur-micro) var(--ease-out),
-    background-color var(--dur-micro) var(--ease-out);
-}
-
-@media (hover: hover) {
-  .pill:hover:not(.pillActive) {
-    border-color: var(--border-hover);
+@media (min-width: 520px) {
+  .profileGrid {
+    grid-template-columns: 1fr 1fr;
   }
 }
 
-.pill:active {
-  transform: scale(0.97);
+.profileActions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
-.pillActive {
-  background: var(--coral);
-  color: #ffffff;
-  border-color: var(--coral);
+.profileSaveBtn {
+  min-width: 168px;
+}
+
+.profileSuccess {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--success-text);
 }
 
 .formRow {
@@ -128,7 +313,7 @@
 .formStack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .formRow .input {
@@ -150,16 +335,28 @@
   border-color: var(--coral);
 }
 
+.actionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Buttons */
 .primaryBtn,
 .secondaryBtn,
-.dangerBtn {
+.dangerBtn,
+.ghostBtn {
   min-height: 44px;
   padding: 8px 16px;
   border-radius: 999px;
   font-weight: 700;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   cursor: pointer;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   transition: transform var(--dur-micro) var(--ease-out),
     background-color var(--dur-micro) var(--ease-out),
     border-color var(--dur-micro) var(--ease-out);
@@ -183,6 +380,20 @@
   color: var(--danger-text);
 }
 
+.ghostBtn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+}
+
+.ghostDanger {
+  color: var(--danger-text);
+}
+
+.fullWidthBtn {
+  width: 100%;
+}
+
 @media (hover: hover) {
   .primaryBtn:hover:not(:disabled) {
     background: var(--terracotta);
@@ -196,23 +407,31 @@
   .dangerBtn:hover:not(:disabled) {
     border-color: var(--coral);
   }
+
+  .ghostBtn:hover:not(:disabled) {
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .ghostDanger:hover:not(:disabled) {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+  }
 }
 
 .primaryBtn:active:not(:disabled),
 .secondaryBtn:active:not(:disabled),
-.dangerBtn:active:not(:disabled) {
+.dangerBtn:active:not(:disabled),
+.ghostBtn:active:not(:disabled) {
   transform: scale(0.97);
 }
 
 .primaryBtn:disabled,
 .secondaryBtn:disabled,
-.dangerBtn:disabled {
+.dangerBtn:disabled,
+.ghostBtn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.copyBtn {
-  min-width: 98px;
 }
 
 .confirmBox {
@@ -224,30 +443,114 @@
   background: var(--danger-bg);
 }
 
-.inviteRow {
+/* Switcher BottomSheet */
+.householdList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.householdOption {
+  width: 100%;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--surface-subtle);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.inviteCode {
+.householdOptionActive {
+  border-color: var(--coral);
+  background: var(--coral-tint);
+}
+
+.householdOptionInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.householdOptionName {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.activeCheck {
+  width: 18px;
+  height: 18px;
+  color: var(--coral);
+  flex-shrink: 0;
+}
+
+.sheetFooterSplit {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* Invite BottomSheet */
+.inviteSheetBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+
+.inviteCodeCard {
+  padding: 18px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.inviteCodeLarge {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.65rem;
   font-weight: 800;
-  font-size: 1rem;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
 
-.inviteActions {
+.invitePrimaryActions {
   display: flex;
+  gap: 10px;
+}
+
+.copyBtn {
+  min-width: 108px;
+}
+
+.shareBtn {
+  flex: 1;
+}
+
+.shareIcon {
+  width: 17px;
+  height: 17px;
+}
+
+.inviteManageRow {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
   flex-wrap: wrap;
-  gap: 6px;
 }
 
 .info {

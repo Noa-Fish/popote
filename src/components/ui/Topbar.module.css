@@ -10,21 +10,13 @@
 .inner {
   max-width: 1240px;
   margin: 0 auto;
-  padding-block: 10px;
+  padding-block: 6px;
   padding-left: max(16px, env(safe-area-inset-left));
   padding-right: max(16px, env(safe-area-inset-right));
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px 14px;
-}
-
-.brandGroup {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  justify-content: center;
+  min-height: 52px;
 }
 
 .brand {
@@ -34,71 +26,6 @@
   text-decoration: none;
   flex-shrink: 0;
   min-height: 44px;
-}
-
-.syncPill {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  transition: transform var(--dur-micro) var(--ease-out),
-    border-color var(--dur-micro) var(--ease-out);
-}
-
-.syncPill::before {
-  content: "";
-  position: absolute;
-  inset: -11px -4px;
-}
-
-.syncPill:active:not(:disabled) {
-  transform: scale(0.97);
-}
-
-.syncPill:disabled {
-  cursor: default;
-}
-
-.syncDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-  flex-shrink: 0;
-}
-
-.sync_synced .syncDot {
-  background: var(--success-text);
-}
-
-.sync_syncing .syncDot {
-  background: var(--blue);
-}
-
-.sync_pending .syncDot {
-  background: var(--gold);
-}
-
-.sync_offline .syncDot {
-  background: var(--muted);
-}
-
-.sync_error {
-  border-color: var(--danger-border);
-  color: var(--terracotta);
-}
-
-.sync_error .syncDot {
-  background: var(--terracotta);
 }
 
 .brandIcon {
@@ -118,60 +45,75 @@
 }
 
 .navTabs {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
+  display: none;
 }
 
-.navTab {
-  text-decoration: none;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  min-height: 44px;
-  padding: 8px 14px;
-  font-size: 0.84rem;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform var(--dur-micro) var(--ease-out),
-    border-color var(--dur-micro) var(--ease-out),
-    background-color var(--dur-micro) var(--ease-out);
-}
-
-@media (hover: hover) {
-  .navTab:hover {
-    border-color: var(--border-hover);
+@media (min-width: 768px) {
+  .inner {
+    justify-content: space-between;
+    padding-block: 7px;
+    min-height: 58px;
   }
 
-  .navTabActive:hover {
-    border-color: var(--coral);
+  .navTabs {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-shrink: 0;
   }
-}
 
-.navTab:active {
-  transform: scale(0.97);
-}
+  .navTab {
+    position: relative;
+    text-decoration: none;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    min-height: 44px;
+    padding: 8px 2px;
+    font-size: 0.96rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color var(--dur-micro) var(--ease-out),
+      transform var(--dur-micro) var(--ease-out);
+  }
 
-.navTabActive {
-  background: var(--coral);
-  color: #ffffff;
-  border-color: var(--coral);
-}
+  @media (hover: hover) {
+    .navTab:hover {
+      color: var(--coral);
+    }
+  }
 
-.navCount {
-  background: rgba(31, 26, 23, 0.1);
-  border-radius: 999px;
-  padding: 1px 7px;
-  font-size: 0.72rem;
-  font-variant-numeric: tabular-nums;
-}
+  .navTab:active {
+    transform: scale(0.97);
+  }
 
-.navTabActive .navCount {
-  background: rgba(255, 255, 255, 0.24);
+  .navTabActive {
+    color: var(--coral);
+    font-weight: 700;
+  }
+
+  .navTabActive::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 6px;
+    height: 2px;
+    border-radius: 999px;
+    background: var(--coral);
+  }
+
+  .navCount {
+    background: var(--coral-tint);
+    color: var(--coral);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
 }

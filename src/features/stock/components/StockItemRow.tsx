@@ -1,9 +1,9 @@
 import { DatePickerPopover, type DatePreset } from "../../../components/ui/DatePickerPopover";
+import { SelectDropdown } from "../../../components/ui/SelectDropdown";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import {
   STOCK_ZONES,
   type StockItem,
-  type StockZone,
   type UpdateStockInput,
 } from "../../../domain/models/stock";
 import { getExpiryInfo } from "../../../domain/services/stockService";
@@ -54,20 +54,16 @@ export function StockItemRow({ item, onUpdate, onRemove }: StockItemRowProps) {
           </div>
 
           <div className={styles.metaRow}>
-            <select
-              aria-label={`Zone de rangement pour ${item.name}`}
-              className={styles.zoneSelect}
-              value={item.zone}
-              onChange={(e) =>
-                void onUpdate(item.uid, { zone: e.target.value as StockZone })
-              }
-            >
-              {STOCK_ZONES.map((z) => (
-                <option key={z.value} value={z.value}>
-                  {z.label}
-                </option>
-              ))}
-            </select>
+            <div className={styles.zoneWrap}>
+              <SelectDropdown
+                value={item.zone}
+                options={STOCK_ZONES}
+                onChange={(nextZone) => void onUpdate(item.uid, { zone: nextZone })}
+                ariaLabel={`Zone de rangement pour ${item.name}`}
+                align="left"
+                fullWidth
+              />
+            </div>
 
             <div className={styles.dateWrap}>
               <DatePickerPopover

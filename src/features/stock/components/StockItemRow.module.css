@@ -101,16 +101,8 @@
   gap: 8px;
 }
 
-.zoneSelect {
-  min-height: 44px;
-  padding: 8px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 600;
+.zoneWrap {
+  min-width: 136px;
 }
 
 .dateWrap {

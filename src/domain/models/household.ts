@@ -12,6 +12,25 @@ export interface HouseholdMember {
   userId: string;
   role: "owner" | "member";
   joinedAt: string;
+  email?: string;
+  firstName?: string;
+  lastName?: string;
+}
+
+export interface UserProfile {
+  userId: string;
+  firstName: string;
+  lastName: string;
+}
+
+export function formatMemberDisplayName(
+  member: Pick<HouseholdMember, "firstName" | "lastName" | "email">
+): string {
+  const fullName = [member.firstName?.trim(), member.lastName?.trim()].filter(Boolean).join(" ");
+  if (fullName) return fullName;
+  const email = member.email?.trim();
+  if (email) return email;
+  return "Membre";
 }
 
 export interface HouseholdInvite {

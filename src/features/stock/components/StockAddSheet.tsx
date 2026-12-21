@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { DatePickerPopover } from "../../../components/ui/DatePickerPopover";
+import { SelectDropdown } from "../../../components/ui/SelectDropdown";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import { STOCK_UNITS, STOCK_ZONES, type AddStockInput, type StockZone } from "../../../domain/models/stock";
@@ -199,18 +200,15 @@ export function StockAddSheet({
             <label htmlFor="stock-ing-unit" className={styles.label}>
               Unité
             </label>
-            <select
+            <SelectDropdown
               id="stock-ing-unit"
-              className={styles.input}
               value={unit}
-              onChange={(e) => setUnit(e.target.value)}
-            >
-              {STOCK_UNITS.map((u) => (
-                <option key={u} value={u}>
-                  {u}
-                </option>
-              ))}
-            </select>
+              options={STOCK_UNITS.map((u) => ({ value: u, label: u }))}
+              onChange={setUnit}
+              ariaLabel="Unité"
+              align="left"
+              fullWidth
+            />
           </div>
         </div>
 

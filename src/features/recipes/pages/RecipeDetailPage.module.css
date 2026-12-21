@@ -11,7 +11,7 @@
 
 .panel {
   background: var(--surface);
-  padding: 72px 18px 48px;
+  padding: 72px 18px calc(84px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
 }
