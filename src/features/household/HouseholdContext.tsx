@@ -158,7 +158,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       setHouseholds(fallback);
       return fallback;
     }
-    const remote = await listUserHouseholds(client);
+    const remote = await listUserHouseholds(client, user.id);
     if (remote.length > 0) {
       setHouseholds(remote);
       writeCachedHouseholds(remote);
@@ -189,7 +189,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           if (cachedMatch) chosen = cachedMatch;
 
           try {
-            const remote = await listUserHouseholds(client);
+            const remote = await listUserHouseholds(client, user.id);
             if (!cancelled) {
               setHouseholds(remote);
               writeCachedHouseholds(remote);

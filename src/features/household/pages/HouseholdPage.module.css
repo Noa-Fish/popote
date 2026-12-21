@@ -110,9 +110,12 @@
   gap: 10px;
 }
 
+.formRow .input {
+  flex: 1 1 180px;
+}
+
 .input {
   width: 100%;
-  flex: 1 1 180px;
   min-height: 44px;
   padding: 10px 14px;
   border-radius: 14px;

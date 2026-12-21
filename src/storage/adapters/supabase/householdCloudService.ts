@@ -35,10 +35,14 @@ interface RawInviteRow {
   revoked: boolean;
 }
 
-export async function listUserHouseholds(client: SupabaseClient): Promise<Household[]> {
+export async function listUserHouseholds(
+  client: SupabaseClient,
+  userId: string
+): Promise<Household[]> {
   const { data, error } = await client
     .from("household_members")
-    .select("role, households ( id, slug, name, created_at )");
+    .select("role, households ( id, slug, name, created_at )")
+    .eq("user_id", userId);
   if (error) throw new Error(error.message);
 
   const rows = (data ?? []) as unknown as RawMembershipWithHousehold[];
