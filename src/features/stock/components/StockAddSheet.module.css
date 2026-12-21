@@ -66,6 +66,35 @@
   font-size: 1rem;
 }
 
+.input[aria-invalid="true"] {
+  border-color: var(--coral);
+}
+
+.inputShake {
+  animation: fieldShake 260ms var(--ease-out);
+}
+
+@keyframes fieldShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inputShake {
+    animation: none;
+  }
+}
+
 .suggestions {
   list-style: none;
   margin: 4px 0 0;

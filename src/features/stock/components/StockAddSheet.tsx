@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { CalendarGrid, formatFrenchDate } from "../../../components/ui/DatePickerPopover";
 import { CalendarIcon } from "../../../components/ui/Icons";
@@ -60,13 +60,29 @@ export function StockAddSheet({
   const [unit, setUnit] = useState("pièce");
   const [zone, setZone] = useState<StockZone>(defaultZone);
   const [expiresAt, setExpiresAt] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [qtyError, setQtyError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [shakeField, setShakeField] = useState<"name" | "qty" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const qtyInputRef = useRef<HTMLInputElement | null>(null);
+
+  const triggerShake = (field: "name" | "qty") => {
+    setShakeField(null);
+    window.requestAnimationFrame(() => {
+      setShakeField(field);
+    });
+  };
 
   useEffect(() => {
     if (!open) return;
     setSheetView("form");
-    setError(null);
+    setNameError(null);
+    setQtyError(null);
+    setSubmitError(null);
+    setShakeField(null);
     if (editingItem) {
       setName(editingItem.name);
       setSelectedIngredient(null);
@@ -115,19 +131,36 @@ export function StockAddSheet({
     if (ing.defaultUnit && (STOCK_UNITS as readonly string[]).includes(ing.defaultUnit)) {
       setUnit(ing.defaultUnit);
     }
-    setError(null);
+    setNameError(null);
+    setSubmitError(null);
   };
 
   const handleClose = () => {
     setSheetView("form");
+    setNameError(null);
+    setQtyError(null);
+    setSubmitError(null);
+    setShakeField(null);
     onClose();
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setSubmitError(null);
+
+    const trimmed = name.trim();
+    if (!editingItem && !trimmed) {
+      setNameError("Indiquez un nom d'ingrédient.");
+      triggerShake("name");
+      nameInputRef.current?.focus();
+      return;
+    }
+
     const parsedQty = Number(qty.replace(",", "."));
     if (!Number.isFinite(parsedQty) || parsedQty <= 0) {
-      setError("La quantité doit être supérieure à 0.");
+      setQtyError("La quantité doit être supérieure à 0.");
+      triggerShake("qty");
+      qtyInputRef.current?.focus();
       return;
     }
 
@@ -135,7 +168,7 @@ export function StockAddSheet({
       if (!onUpdate) return;
       try {
         setSubmitting(true);
-        setError(null);
+        setQtyError(null);
         await onUpdate(editingItem.uid, {
           qty: parsedQty,
           unit,
@@ -144,22 +177,17 @@ export function StockAddSheet({
         });
         handleClose();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Impossible de modifier cet article.");
+        setSubmitError(err instanceof Error ? err.message : "Impossible de modifier cet article.");
       } finally {
         setSubmitting(false);
       }
       return;
     }
 
-    const trimmed = name.trim();
-    if (!trimmed) {
-      setError("Veuillez saisir le nom d'un ingrédient.");
-      return;
-    }
-
     try {
       setSubmitting(true);
-      setError(null);
+      setNameError(null);
+      setQtyError(null);
       await onAdd({
         ingredientId: selectedIngredient?.id || "",
         name: trimmed,
@@ -171,7 +199,7 @@ export function StockAddSheet({
       });
       handleClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible d'ajouter cet article.");
+      setSubmitError(err instanceof Error ? err.message : "Impossible d'ajouter cet article.");
     } finally {
       setSubmitting(false);
     }
@@ -181,11 +209,11 @@ export function StockAddSheet({
     if (!editingItem || !onRemove) return;
     try {
       setSubmitting(true);
-      setError(null);
+      setSubmitError(null);
       await onRemove(editingItem.uid);
       handleClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Impossible de supprimer cet article.");
+      setSubmitError(err instanceof Error ? err.message : "Impossible de supprimer cet article.");
     } finally {
       setSubmitting(false);
     }
@@ -288,7 +316,12 @@ export function StockAddSheet({
           />
         </div>
       ) : (
-        <form id="stock-add-form" className={styles.form} onSubmit={(e) => void handleSubmit(e)}>
+        <form
+          id="stock-add-form"
+          className={styles.form}
+          noValidate
+          onSubmit={(e) => void handleSubmit(e)}
+        >
           {isEditing && editingItem ? (
             <div className={styles.itemHeader}>
               {editingItem.imageUrl ? (
@@ -306,20 +339,32 @@ export function StockAddSheet({
                 Ingrédient
               </label>
               <input
+                ref={nameInputRef}
                 id="stock-ing-name"
                 type="text"
-                className={styles.input}
+                className={`${styles.input} ${shakeField === "name" ? styles.inputShake : ""}`}
                 placeholder="Ex. Tomates, Lait, Pâtes…"
                 value={name}
                 autoComplete="off"
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? "stock-name-error" : undefined}
+                onAnimationEnd={() => {
+                  if (shakeField === "name") setShakeField(null);
+                }}
                 onChange={(e) => {
                   setName(e.target.value);
                   if (selectedIngredient && e.target.value !== selectedIngredient.name) {
                     setSelectedIngredient(null);
                   }
-                  setError(null);
+                  if (nameError) setNameError(null);
+                  if (submitError) setSubmitError(null);
                 }}
               />
+              {nameError ? (
+                <p id="stock-name-error" className={styles.errorText} role="alert">
+                  {nameError}
+                </p>
+              ) : null}
               {suggestions.length > 0 ? (
                 <ul className={styles.suggestions} role="listbox" aria-label="Suggestions d'ingrédients">
                   {suggestions.map((ing) => (
@@ -350,15 +395,30 @@ export function StockAddSheet({
               Quantité
             </label>
             <input
+              ref={qtyInputRef}
               id="stock-ing-qty"
               type="number"
               inputMode="decimal"
               step="any"
               min="0.1"
-              className={styles.input}
+              className={`${styles.input} ${shakeField === "qty" ? styles.inputShake : ""}`}
               value={qty}
-              onChange={(e) => setQty(e.target.value)}
+              aria-invalid={Boolean(qtyError)}
+              aria-describedby={qtyError ? "stock-qty-error" : undefined}
+              onAnimationEnd={() => {
+                if (shakeField === "qty") setShakeField(null);
+              }}
+              onChange={(e) => {
+                setQty(e.target.value);
+                if (qtyError) setQtyError(null);
+                if (submitError) setSubmitError(null);
+              }}
             />
+            {qtyError ? (
+              <p id="stock-qty-error" className={styles.errorText} role="alert">
+                {qtyError}
+              </p>
+            ) : null}
           </div>
 
           <div className={styles.field}>
@@ -452,7 +512,11 @@ export function StockAddSheet({
             </div>
           </div>
 
-          {error ? <p className={styles.errorText}>{error}</p> : null}
+          {submitError ? (
+            <p className={styles.errorText} role="alert">
+              {submitError}
+            </p>
+          ) : null}
         </form>
       )}
     </BottomSheet>

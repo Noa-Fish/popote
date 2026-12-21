@@ -132,4 +132,42 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
       expect(onRemove).toHaveBeenCalledWith("stk-1");
     });
   });
+
+  it("shows inline field errors with aria-invalid and focus on invalid submit", async () => {
+    const onAdd = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <StockAddSheet
+        open
+        onClose={vi.fn()}
+        ingredientCatalog={new Map()}
+        onAdd={onAdd}
+      />
+    );
+
+    const nameInput = screen.getByLabelText(/ingrédient/i);
+    const qtyInput = screen.getByLabelText(/quantité/i);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+    expect(nameInput).toHaveAttribute("aria-invalid", "true");
+    expect(nameInput).toHaveAttribute("aria-describedby", "stock-name-error");
+    expect(screen.getByText("Indiquez un nom d'ingrédient.")).toHaveAttribute("id", "stock-name-error");
+    expect(nameInput).toHaveFocus();
+    expect(onAdd).not.toHaveBeenCalled();
+
+    fireEvent.change(nameInput, { target: { value: "Pomme" } });
+    expect(nameInput).toHaveAttribute("aria-invalid", "false");
+    expect(screen.queryByText("Indiquez un nom d'ingrédient.")).not.toBeInTheDocument();
+
+    fireEvent.change(qtyInput, { target: { value: "0" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
+    expect(qtyInput).toHaveAttribute("aria-invalid", "true");
+    expect(qtyInput).toHaveAttribute("aria-describedby", "stock-qty-error");
+    expect(screen.getByText("La quantité doit être supérieure à 0.")).toHaveAttribute(
+      "id",
+      "stock-qty-error"
+    );
+    expect(qtyInput).toHaveFocus();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
 });
