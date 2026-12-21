@@ -12,7 +12,10 @@ interface MockTableStore {
   household_stock: Record<string, unknown>[];
 }
 
-function createMockSupabaseClient(options?: { failOnWrite?: boolean }) {
+function createMockSupabaseClient(options?: {
+  failOnWrite?: boolean;
+  onSelectDelay?: (table: keyof MockTableStore) => Promise<void>;
+}) {
   const store: MockTableStore = {
     household_recipes: [],
     household_ingredients: [],
@@ -49,7 +52,9 @@ function createMockSupabaseClient(options?: { failOnWrite?: boolean }) {
               return Promise.resolve({ data: rows, error: null });
             },
             then(resolve: (value: { data: Record<string, unknown>[]; error: null }) => void) {
-              return Promise.resolve({ data: rows, error: null }).then(resolve);
+              const snapshot = [...rows];
+              const delay = options?.onSelectDelay ? options.onSelectDelay(table) : Promise.resolve();
+              return delay.then(() => ({ data: snapshot, error: null })).then(resolve);
             },
           };
           return chain;
@@ -239,5 +244,111 @@ describe("HybridSupabaseStorageAdapter (Offline-First)", () => {
     // Local item must still be intact (not overwritten by remote pull)
     const stock = await adapter.stock.listStock(DEFAULT_LOCAL_HOUSEHOLD.id);
     expect(stock.map((s) => s.name)).toEqual(["Pâtes"]);
+  });
+
+  it("pulls shared read-only catalog while isolating favorites and stock per active household", async () => {
+    const dbName = `popote_hybrid_multi_${Math.random()}`;
+    const secondHouseholdId = "00000000-0000-4000-8000-000000000099";
+    const mock = createMockSupabaseClient();
+
+    mock.store.household_recipes.push({
+      household_id: DEFAULT_LOCAL_HOUSEHOLD.id,
+      id: "r-shared-1",
+      slug: "pates-shared",
+      sort_order: 0,
+      payload: { id: "r-shared-1", slug: "pates-shared", title: "Pâtes partagées" },
+      updated_at: "2026-12-20T10:00:00.000Z",
+    });
+    mock.store.recipe_favorites.push(
+      {
+        household_id: DEFAULT_LOCAL_HOUSEHOLD.id,
+        recipe_id: "r-fav-h1",
+        updated_at: "2026-12-20T10:00:00.000Z",
+      },
+      {
+        household_id: secondHouseholdId,
+        recipe_id: "r-fav-h2",
+        updated_at: "2026-12-20T10:00:00.000Z",
+      }
+    );
+
+    const adapter = createHybridSupabaseStorageAdapter({
+      client: mock.client,
+      dbName,
+      householdId: secondHouseholdId,
+      isOnline: () => true,
+    });
+    adaptersToClose.push(adapter);
+
+    await adapter.syncNow?.();
+
+    const catalog = await adapter.recipes.listRecipes(DEFAULT_LOCAL_HOUSEHOLD.id);
+    expect(catalog.map((r) => r.id)).toEqual(["r-shared-1"]);
+
+    const favsH2 = await adapter.interactions.listFavoriteIds(secondHouseholdId);
+    expect([...favsH2]).toEqual(["r-fav-h2"]);
+  });
+
+  it("does not resurrect a stock item deleted while a remote pull is in flight", async () => {
+    const dbName = `popote_hybrid_race_${Math.random()}`;
+    let stockSelectCount = 0;
+    let releaseFirstStockPull!: () => void;
+    let notifyFirstStockPullStarted!: () => void;
+    const firstStockPullStarted = new Promise<void>((resolve) => {
+      notifyFirstStockPullStarted = resolve;
+    });
+    const firstStockPullGate = new Promise<void>((resolve) => {
+      releaseFirstStockPull = resolve;
+    });
+
+    const mock = createMockSupabaseClient({
+      onSelectDelay: (table) => {
+        if (table === "household_stock" && stockSelectCount === 0) {
+          stockSelectCount += 1;
+          notifyFirstStockPullStarted();
+          return firstStockPullGate;
+        }
+        return Promise.resolve();
+      },
+    });
+
+    mock.store.household_stock.push({
+      household_id: DEFAULT_LOCAL_HOUSEHOLD.id,
+      uid: "stk-noix",
+      ingredient_id: "",
+      name: "Noix",
+      qty: 1,
+      unit: "paquet",
+      zone: "placard",
+      expires_at: "",
+      image_url: "",
+      added_at: "2026-12-21",
+      updated_at: "2026-12-21T10:00:00.000Z",
+    });
+
+    const adapter = createHybridSupabaseStorageAdapter({
+      client: mock.client,
+      dbName,
+      isOnline: () => true,
+    });
+    adaptersToClose.push(adapter);
+
+    const firstSync = adapter.syncNow?.();
+    await firstStockPullStarted;
+
+    // Delete locally while the stale remote pull is still in flight
+    await adapter.stock.removeStockItem(DEFAULT_LOCAL_HOUSEHOLD.id, "stk-noix");
+
+    // Release the stale pull response containing "Noix"
+    releaseFirstStockPull();
+    await firstSync;
+    await adapter.syncNow?.();
+
+    expect(await adapter.stock.listStock(DEFAULT_LOCAL_HOUSEHOLD.id)).toEqual([]);
+    expect(mock.store.household_stock).toEqual([]);
+
+    const db = await openPopoteDb(dbName);
+    expect(await db.count("sync_queue")).toBe(0);
+    db.close();
   });
 });

@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PopoteDataPack } from "../../../domain/models/dataPack";
-import { DEFAULT_LOCAL_HOUSEHOLD, type Household } from "../../../domain/models/household";
+import {
+  DEFAULT_LOCAL_HOUSEHOLD,
+  SHARED_CATALOG_HOUSEHOLD_ID,
+  type Household,
+} from "../../../domain/models/household";
 import type { RawIngredient } from "../../../domain/models/ingredient";
 import type { Recipe } from "../../../domain/models/recipe";
 import type {
@@ -108,7 +112,11 @@ export function createHybridSupabaseStorageAdapter(
   const listeners = new Set<(status: SyncStatus) => void>();
 
   let closed = false;
+  let activeHouseholdId = defaultHouseholdId;
   let syncInFlight: Promise<void> | null = null;
+  let mutationEpoch = 0;
+  let resyncRequested = false;
+  let catalogPulled = false;
   let status: SyncStatus = {
     mode: "hybrid",
     state: isOnline() ? "synced" : "offline",
@@ -152,6 +160,10 @@ export function createHybridSupabaseStorageAdapter(
     recordKey: string,
     payload: unknown
   ): Promise<void> {
+    mutationEpoch += 1;
+    if (entity === "household_recipes") {
+      catalogPulled = false;
+    }
     const db = await dbPromise;
     await db.add("sync_queue", {
       entity,
@@ -355,24 +367,33 @@ export function createHybridSupabaseStorageAdapter(
     return all;
   }
 
-  async function pullHousehold(householdId: string): Promise<boolean> {
+  async function pullHousehold(
+    householdId: string,
+    expectedEpoch: number,
+    includeCatalog: boolean
+  ): Promise<boolean> {
+    const catalogHouseholdId = SHARED_CATALOG_HOUSEHOLD_ID;
     const [remoteRecipes, remoteIngredients, favsRes, notesRes, stockRes] = await Promise.all([
-      fetchAllPages<RemoteRecipeRow>((from, to) =>
-        client
-          .from("household_recipes")
-          .select("household_id,id,slug,sort_order,payload,updated_at")
-          .eq("household_id", householdId)
-          .order("sort_order", { ascending: true })
-          .range(from, to)
-      ),
-      fetchAllPages<RemoteIngredientRow>((from, to) =>
-        client
-          .from("household_ingredients")
-          .select("household_id,id,payload,updated_at")
-          .eq("household_id", householdId)
-          .order("id", { ascending: true })
-          .range(from, to)
-      ),
+      includeCatalog
+        ? fetchAllPages<RemoteRecipeRow>((from, to) =>
+            client
+              .from("household_recipes")
+              .select("household_id,id,slug,sort_order,payload,updated_at")
+              .eq("household_id", catalogHouseholdId)
+              .order("sort_order", { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve<RemoteRecipeRow[]>([]),
+      includeCatalog
+        ? fetchAllPages<RemoteIngredientRow>((from, to) =>
+            client
+              .from("household_ingredients")
+              .select("household_id,id,payload,updated_at")
+              .eq("household_id", catalogHouseholdId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          )
+        : Promise.resolve<RemoteIngredientRow[]>([]),
       client
         .from("recipe_favorites")
         .select("household_id,recipe_id,updated_at")
@@ -393,6 +414,11 @@ export function createHybridSupabaseStorageAdapter(
     if (notesRes.error) throw new Error(notesRes.error.message);
     if (stockRes.error) throw new Error(stockRes.error.message);
 
+    // Abort applying stale remote data if a local mutation or household switch happened mid-pull.
+    if (closed || mutationEpoch !== expectedEpoch || activeHouseholdId !== householdId) {
+      return false;
+    }
+
     const db = await dbPromise;
     const remoteFavs = (favsRes.data ?? []) as RemoteFavoriteRow[];
     const remoteNotes = (notesRes.data ?? []) as RemoteNoteRow[];
@@ -400,6 +426,7 @@ export function createHybridSupabaseStorageAdapter(
 
     const tx = db.transaction(
       [
+        "sync_queue",
         "household_recipes",
         "household_ingredients",
         "recipe_favorites",
@@ -409,13 +436,24 @@ export function createHybridSupabaseStorageAdapter(
       "readwrite"
     );
 
-    if (remoteRecipes.length > 0) {
+    const pendingInTx = await tx.objectStore("sync_queue").count();
+    if (
+      closed ||
+      mutationEpoch !== expectedEpoch ||
+      activeHouseholdId !== householdId ||
+      pendingInTx > 0
+    ) {
+      await tx.done;
+      return false;
+    }
+
+    if (includeCatalog && remoteRecipes.length > 0) {
       const recipeStore = tx.objectStore("household_recipes");
-      const existingKeys = await recipeStore.index("by_household").getAllKeys(householdId);
+      const existingKeys = await recipeStore.index("by_household").getAllKeys(catalogHouseholdId);
       for (const key of existingKeys) await recipeStore.delete(key);
       for (const row of remoteRecipes) {
         await recipeStore.put({
-          householdId: row.household_id,
+          householdId: catalogHouseholdId,
           id: row.id,
           slug: row.slug,
           order: row.sort_order,
@@ -424,13 +462,13 @@ export function createHybridSupabaseStorageAdapter(
       }
     }
 
-    if (remoteIngredients.length > 0) {
+    if (includeCatalog && remoteIngredients.length > 0) {
       const ingStore = tx.objectStore("household_ingredients");
-      const existingKeys = await ingStore.index("by_household").getAllKeys(householdId);
+      const existingKeys = await ingStore.index("by_household").getAllKeys(catalogHouseholdId);
       for (const key of existingKeys) await ingStore.delete(key);
       for (const row of remoteIngredients) {
         await ingStore.put({
-          householdId: row.household_id,
+          householdId: catalogHouseholdId,
           id: row.id,
           ingredient: row.payload,
         });
@@ -480,12 +518,18 @@ export function createHybridSupabaseStorageAdapter(
     }
 
     await tx.done;
+    if (includeCatalog) {
+      catalogPulled = true;
+    }
     return true;
   }
 
   async function syncNow(): Promise<void> {
     if (closed) return;
-    if (syncInFlight) return syncInFlight;
+    if (syncInFlight) {
+      resyncRequested = true;
+      return syncInFlight;
+    }
 
     syncInFlight = (async () => {
       const pending = await refreshPendingCount();
@@ -495,17 +539,31 @@ export function createHybridSupabaseStorageAdapter(
       }
 
       emitStatus({ state: "syncing", lastError: null });
+      let didApplyPull = false;
       try {
-        const queueEmpty = await flushQueue();
-        if (queueEmpty) {
-          await pullHousehold(defaultHouseholdId);
-          onRemotePulled?.();
-        }
+        let iterations = 0;
+        do {
+          resyncRequested = false;
+          iterations += 1;
+          const queueEmpty = await flushQueue();
+          if (queueEmpty) {
+            const epochBeforePull = mutationEpoch;
+            const targetHouseholdId = activeHouseholdId;
+            const applied = await pullHousehold(targetHouseholdId, epochBeforePull, !catalogPulled);
+            if (applied) {
+              didApplyPull = true;
+              onRemotePulled?.();
+            } else if (!closed && isOnline()) {
+              resyncRequested = true;
+            }
+          }
+        } while (!closed && isOnline() && resyncRequested && iterations < 10);
+
         const finalPending = await refreshPendingCount();
         emitStatus({
           pendingCount: finalPending,
           state: finalPending > 0 ? "pending" : "synced",
-          lastSyncedAt: new Date().toISOString(),
+          lastSyncedAt: didApplyPull ? new Date().toISOString() : status.lastSyncedAt,
           lastError: null,
         });
       } catch (err) {
@@ -518,6 +576,9 @@ export function createHybridSupabaseStorageAdapter(
         });
       } finally {
         syncInFlight = null;
+        if (resyncRequested && !closed && isOnline()) {
+          void syncNow();
+        }
       }
     })();
 
@@ -662,6 +723,12 @@ export function createHybridSupabaseStorageAdapter(
       };
     },
     syncNow,
+    setActiveHouseholdId: (nextId: string) => {
+      if (!nextId || nextId === activeHouseholdId) return;
+      activeHouseholdId = nextId;
+      resyncRequested = true;
+      scheduleSync();
+    },
     close: () => {
       if (closed) return;
       closed = true;

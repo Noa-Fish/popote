@@ -1,11 +1,82 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import type { HabitKey } from "../../../domain/models/recipe";
 import {
+  HABIT_LABELS,
   INITIAL_FILTER_STATE,
   type QuickFilterMode,
   type RecipeFilterState,
   type RecipeSortOption,
 } from "../../../domain/services/recipeFilter";
+
+const VALID_HABITS = Object.keys(HABIT_LABELS) as HabitKey[];
+
+const VALID_SORTS: readonly RecipeSortOption[] = ["default", "rating", "time", "likes"];
+const VALID_TIMES: readonly number[] = [20, 35];
+const VALID_PRICES: readonly number[] = [1, 2, 3];
+
+function parseFiltersFromSearch(search: string): RecipeFilterState {
+  const params = new URLSearchParams(search);
+  const q = params.get("q") ?? "";
+  const f = params.get("f") === "favs" ? "favs" : "all";
+  const ingRaw = params.get("ing") ?? "";
+  const selectedIngredients = ingRaw
+    ? ingRaw
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
+  const hRaw = params.get("h") ?? "";
+  const selectedHabits = hRaw
+    ? hRaw
+        .split(",")
+        .map((s) => s.trim() as HabitKey)
+        .filter((h) => VALID_HABITS.includes(h))
+    : [];
+  const tNum = Number(params.get("t"));
+  const maxTime = VALID_TIMES.includes(tNum) ? tNum : null;
+  const pNum = Number(params.get("p"));
+  const priceLevel = VALID_PRICES.includes(pNum) ? pNum : null;
+  const videoOnly = params.get("v") === "1";
+  const sortRaw = params.get("sort") as RecipeSortOption | null;
+  const sortBy = sortRaw && VALID_SORTS.includes(sortRaw) ? sortRaw : "default";
+
+  return {
+    quickFilter: f,
+    searchQuery: q,
+    selectedIngredients,
+    selectedHabits,
+    maxTime,
+    priceLevel,
+    videoOnly,
+    sortBy,
+  };
+}
+
+function serializeFiltersToParams(filters: RecipeFilterState): URLSearchParams {
+  const params = new URLSearchParams();
+  if (filters.searchQuery.trim()) params.set("q", filters.searchQuery.trim());
+  if (filters.quickFilter === "favs") params.set("f", "favs");
+  if (filters.selectedIngredients.length > 0) {
+    params.set("ing", filters.selectedIngredients.join(","));
+  }
+  if (filters.selectedHabits.length > 0) {
+    params.set("h", filters.selectedHabits.join(","));
+  }
+  if (filters.maxTime !== null) params.set("t", String(filters.maxTime));
+  if (filters.priceLevel !== null) params.set("p", String(filters.priceLevel));
+  if (filters.videoOnly) params.set("v", "1");
+  if (filters.sortBy !== "default") params.set("sort", filters.sortBy);
+  return params;
+}
 
 interface RecipeFiltersContextValue {
   filters: RecipeFilterState;
@@ -24,7 +95,21 @@ interface RecipeFiltersContextValue {
 const RecipeFiltersContext = createContext<RecipeFiltersContextValue | null>(null);
 
 export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
-  const [filters, setFilters] = useState<RecipeFilterState>(INITIAL_FILTER_STATE);
+  const location = useLocation();
+  const [, setSearchParams] = useSearchParams();
+  const [filters, setFilters] = useState<RecipeFilterState>(() =>
+    location.pathname === "/" ? parseFiltersFromSearch(location.search) : INITIAL_FILTER_STATE
+  );
+
+  useEffect(() => {
+    if (location.pathname !== "/") return;
+    const nextParams = serializeFiltersToParams(filters);
+    const nextStr = nextParams.toString();
+    const currentStr = new URLSearchParams(location.search).toString();
+    if (nextStr !== currentStr) {
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [filters, location.pathname, location.search, setSearchParams]);
 
   const setQuickFilter = useCallback((quickFilter: QuickFilterMode) => {
     setFilters((prev) => ({ ...prev, quickFilter }));

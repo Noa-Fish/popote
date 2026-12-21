@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import styles from "./BottomSheet.module.css";
 
 interface BottomSheetProps {
@@ -10,27 +10,66 @@ interface BottomSheetProps {
 }
 
 export function BottomSheet({ open, onClose, title, footer, children }: BottomSheetProps) {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+
   useEffect(() => {
-    if (!open) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open) {
+      previousFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+      if (typeof dialog.showModal === "function") {
+        if (!dialog.open) dialog.showModal();
+      } else {
+        dialog.setAttribute("open", "");
+      }
+    } else {
+      if (typeof dialog.close === "function" && dialog.open) {
+        dialog.close();
+      } else {
+        dialog.removeAttribute("open");
+      }
+      const prev = previousFocusRef.current;
+      previousFocusRef.current = null;
+      if (prev && prev.isConnected) {
+        prev.focus();
+      }
+    }
+  }, [open]);
+
+  useEffect(() => {
+    return () => {
+      const dialog = dialogRef.current;
+      if (dialog && typeof dialog.close === "function" && dialog.open) {
+        dialog.close();
+      }
     };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [open, onClose]);
+  }, []);
 
   if (!open) return null;
 
   return (
-    <div
-      className={styles.backdrop}
+    <dialog
+      ref={dialogRef}
+      className={styles.dialog}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={title}>
+      <div className={styles.sheet}>
         <div className={styles.head}>
-          <strong>{title}</strong>
+          <h2 id={titleId} className={styles.title}>
+            {title}
+          </h2>
           <button
             className={styles.closeBtn}
             type="button"
@@ -43,6 +82,6 @@ export function BottomSheet({ open, onClose, title, footer, children }: BottomSh
         <div className={styles.body}>{children}</div>
         {footer ? <div className={styles.foot}>{footer}</div> : null}
       </div>
-    </div>
+    </dialog>
   );
 }

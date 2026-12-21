@@ -4,17 +4,13 @@
 
 .input {
   width: 100%;
-  padding: 8px 12px;
+  min-height: 44px;
+  padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
-  font-size: 0.85rem;
+  font-size: 1rem;
   color: var(--text);
-  outline: none;
-}
-
-.input:focus {
-  border-color: var(--coral);
 }
 
 .dropdown {
@@ -25,41 +21,41 @@
   z-index: 40;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-md);
   box-shadow: 0 12px 28px rgba(31, 26, 23, 0.14);
   max-height: 260px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
 }
 
 .catHeader {
-  font-size: 0.7rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.78rem;
+  font-weight: 700;
   color: var(--muted);
-  padding: 6px 8px 3px;
+  padding: 6px 8px 4px;
 }
 
 .option {
   width: 100%;
+  min-height: 44px;
   border: none;
   background: transparent;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 8px;
+  padding: 8px 10px;
   border-radius: 10px;
   cursor: pointer;
   text-align: left;
-  font-size: 0.86rem;
+  font-size: 0.88rem;
   color: var(--text);
 }
 
-.option:hover,
-.option:focus {
-  background: var(--bg);
-  outline: none;
+@media (hover: hover) {
+  .option:hover {
+    background: var(--bg);
+  }
 }
 
 .optionImg {
@@ -67,6 +63,6 @@
   height: 28px;
   border-radius: 50%;
   object-fit: cover;
-  background: #f5efe9;
+  background: var(--placeholder-bg);
   flex-shrink: 0;
 }

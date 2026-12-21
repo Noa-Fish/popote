@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { DifficultyBars } from "../../../components/ui/DifficultyBars";
 import {
   FlameIcon,
@@ -20,6 +21,7 @@ import {
   formatUtensils,
 } from "../../../domain/services/quantityFormatter";
 import { findMatchingStockItem } from "../../../domain/services/stockService";
+import type { StockItem } from "../../../domain/models/stock";
 import { useStorage } from "../../../storage/StorageContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { HeroMediaStage, type HeroMediaStageHandle } from "../components/HeroMediaStage";
@@ -51,6 +53,7 @@ export function RecipeDetailPage() {
     isLoading,
     toggleFavorite,
     deductRecipeFromStock,
+    restoreStockItems,
   } = useHousehold();
   const { supported: wakeLockSupported, enabled: wakeEnabled, setWakeLockEnabled } = useWakeLock();
 
@@ -62,9 +65,13 @@ export function RecipeDetailPage() {
   const [activeStepIndex, setActiveStepIndex] = useState(-1);
   const [note, setNote] = useState("");
   const [deductionMsg, setDeductionMsg] = useState<string | null>(null);
+  const [deductionSnapshot, setDeductionSnapshot] = useState<StockItem[] | null>(null);
+  const [deducting, setDeducting] = useState(false);
   const [actionToast, setActionToast] = useState<string>("");
   const [pantryInfoOpen, setPantryInfoOpen] = useState(false);
   const noteSaveTimerRef = useRef<number | null>(null);
+  const deductionTimerRef = useRef<number | null>(null);
+  const actionToastTimerRef = useRef<number | null>(null);
   const heroStageRef = useRef<HeroMediaStageHandle | null>(null);
 
   useEffect(() => {
@@ -94,6 +101,12 @@ export function RecipeDetailPage() {
       if (noteSaveTimerRef.current !== null) {
         window.clearTimeout(noteSaveTimerRef.current);
       }
+      if (deductionTimerRef.current !== null) {
+        window.clearTimeout(deductionTimerRef.current);
+      }
+      if (actionToastTimerRef.current !== null) {
+        window.clearTimeout(actionToastTimerRef.current);
+      }
     };
   }, []);
 
@@ -121,15 +134,15 @@ export function RecipeDetailPage() {
 
   if (isLoading) {
     return (
-      <section className={styles.detailView}>
+      <main id="main-content" className={styles.detailView}>
         <div className={styles.notFound}>Chargement de la recette…</div>
-      </section>
+      </main>
     );
   }
 
   if (!recipe) {
     return (
-      <section className={styles.detailView}>
+      <main id="main-content" className={styles.detailView}>
         <div className={styles.notFound}>
           <h1>Recette introuvable</h1>
           <p>Cette recette n&apos;est pas présente dans votre catalogue local.</p>
@@ -141,7 +154,7 @@ export function RecipeDetailPage() {
             ← Retour aux recettes
           </button>
         </div>
-      </section>
+      </main>
     );
   }
 
@@ -176,10 +189,16 @@ export function RecipeDetailPage() {
       : "none",
   } as CSSProperties;
 
-  const goBack = () => navigate("/");
+  const goBack = () => {
+    if (window.history.state && window.history.state.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/");
+    }
+  };
 
   return (
-    <section className={styles.detailView} aria-live="polite">
+    <main id="main-content" className={styles.detailView}>
       <div className={styles.layout} style={layoutStyle}>
         <HeroMediaStage
           ref={heroStageRef}
@@ -256,17 +275,6 @@ export function RecipeDetailPage() {
           </div>
 
           <div className={styles.recipeActionsRow}>
-            <button
-              type="button"
-              className={styles.addToMenuBtn}
-              onClick={() => {
-                setActionToast("Planificateur hebdomadaire bientôt disponible (E3)");
-                window.setTimeout(() => setActionToast(""), 2600);
-              }}
-            >
-              + Ajouter au menu
-            </button>
-
             <div className={styles.recipeActionIcons}>
               <button
                 type="button"
@@ -280,7 +288,13 @@ export function RecipeDetailPage() {
                   } else if (navigator.clipboard) {
                     void navigator.clipboard.writeText(url).then(() => {
                       setActionToast("Lien copié dans le presse-papiers !");
-                      window.setTimeout(() => setActionToast(""), 2200);
+                      if (actionToastTimerRef.current !== null) {
+                        window.clearTimeout(actionToastTimerRef.current);
+                      }
+                      actionToastTimerRef.current = window.setTimeout(
+                        () => setActionToast(""),
+                        2200
+                      );
                     });
                   }
                 }}
@@ -310,7 +324,11 @@ export function RecipeDetailPage() {
             </div>
           </div>
 
-          {actionToast ? <div className={styles.actionToast}>{actionToast}</div> : null}
+          {actionToast ? (
+            <div className={styles.actionToast} role="status" aria-live="polite">
+              {actionToast}
+            </div>
+          ) : null}
 
           <div className={styles.statsBand}>
             <div className={styles.statItem}>
@@ -377,7 +395,7 @@ export function RecipeDetailPage() {
 
           {(recipe.additionalConstituents?.length ?? 0) > 0 ? (
             <div className={styles.pantryBox}>
-              <div className={styles.pantryTitle}>Assurez-vous d&apos;avoir...</div>
+              <div className={styles.pantryTitle}>Assurez-vous d&apos;avoir…</div>
               <p className={styles.pantryList}>
                 {recipe.additionalConstituents!.map((ac, idx) => {
                   const qty = formatIngredientQty(ac, covers);
@@ -472,61 +490,97 @@ export function RecipeDetailPage() {
             })}
           </ol>
 
-          {pantryInfoOpen ? (
-            <div
-              className={styles.modalBackdrop}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="pantry-modal-title"
-              onClick={() => setPantryInfoOpen(false)}
-            >
-              <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-                <h3 id="pantry-modal-title" className={styles.modalTitle}>
-                  Assaisonnement
-                </h3>
-                <p className={styles.modalLead}>
-                  Vous avez déjà sûrement ces ingrédients dans vos placards (eau, sel, ...).
-                </p>
-                <p className={styles.modalBody}>
-                  Ces produits ne sont pas ajoutés à votre panier. Ajoutez-les manuellement à
-                  votre panier si il vous en manque.
-                </p>
-                <button
-                  type="button"
-                  className={styles.modalOkBtn}
-                  onClick={() => setPantryInfoOpen(false)}
-                >
-                  Okay
-                </button>
-              </div>
-            </div>
-          ) : null}
+          <BottomSheet
+            open={pantryInfoOpen}
+            onClose={() => setPantryInfoOpen(false)}
+            title="Assaisonnement"
+            footer={
+              <button
+                type="button"
+                className={styles.modalOkBtn}
+                onClick={() => setPantryInfoOpen(false)}
+              >
+                Compris
+              </button>
+            }
+          >
+            <p className={styles.modalLead}>
+              Vous avez déjà sûrement ces ingrédients dans vos placards (eau, sel, poivre…).
+            </p>
+            <p className={styles.modalBody}>
+              Ces produits ne sont pas ajoutés à votre panier. Ajoutez-les manuellement s&apos;il
+              vous en manque.
+            </p>
+          </BottomSheet>
 
           <div className={styles.stockActionRow}>
             <button
               type="button"
               className={styles.deductBtn}
               disabled={
+                deducting ||
                 !(recipe.constituents || []).some((c) =>
                   Boolean(findMatchingStockItem(stockItems, c))
                 )
               }
               onClick={() => {
-                void deductRecipeFromStock(recipe.constituents || [], covers).then((res) => {
-                  const count = res.deductedNames.length;
-                  setDeductionMsg(
-                    count > 0
-                      ? `${count} ingrédient${count > 1 ? "s" : ""} déduit${
-                          count > 1 ? "s" : ""
-                        } du stock.`
-                      : "Aucun ingrédient correspondant en stock."
-                  );
-                });
+                const snapshot = stockItems.map((item) => ({ ...item }));
+                setDeducting(true);
+                void deductRecipeFromStock(recipe.constituents || [], covers)
+                  .then((res) => {
+                    const count = res.deductedNames.length;
+                    setDeductionMsg(
+                      count > 0
+                        ? `${count} ingrédient${count > 1 ? "s" : ""} déduit${
+                            count > 1 ? "s" : ""
+                          } du stock.`
+                        : "Aucun ingrédient correspondant en stock."
+                    );
+                    if (count > 0) {
+                      setDeductionSnapshot(snapshot);
+                      if (deductionTimerRef.current !== null) {
+                        window.clearTimeout(deductionTimerRef.current);
+                      }
+                      deductionTimerRef.current = window.setTimeout(() => {
+                        setDeductionSnapshot(null);
+                      }, 6000);
+                    } else {
+                      setDeductionSnapshot(null);
+                    }
+                  })
+                  .finally(() => {
+                    setDeducting(false);
+                  });
               }}
             >
-              J&apos;ai cuisiné · Déduire du stock ({covers} pers.)
+              {deducting
+                ? "Déduction…"
+                : `J'ai cuisiné · Déduire du stock (${covers} pers.)`}
             </button>
-            {deductionMsg ? <span className={styles.deductionMsg}>{deductionMsg}</span> : null}
+            {deductionMsg ? (
+              <div className={styles.deductionRow} role="status" aria-live="polite">
+                <span className={styles.deductionMsg}>{deductionMsg}</span>
+                {deductionSnapshot ? (
+                  <button
+                    type="button"
+                    className={styles.undoBtn}
+                    onClick={() => {
+                      const snap = deductionSnapshot;
+                      setDeductionSnapshot(null);
+                      if (deductionTimerRef.current !== null) {
+                        window.clearTimeout(deductionTimerRef.current);
+                        deductionTimerRef.current = null;
+                      }
+                      void restoreStockItems(snap).then(() => {
+                        setDeductionMsg("Stock restauré.");
+                      });
+                    }}
+                  >
+                    Annuler
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className={styles.notesCard}>
@@ -674,6 +728,6 @@ export function RecipeDetailPage() {
           </div>
         </div>
       </div>
-    </section>
+    </main>
   );
 }

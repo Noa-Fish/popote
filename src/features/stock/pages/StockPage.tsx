@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { STOCK_ZONES, type StockZone } from "../../../domain/models/stock";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { STOCK_ZONES, type StockItem, type StockZone } from "../../../domain/models/stock";
 import { filterStockItems } from "../../../domain/services/stockService";
 import { useHousehold } from "../../household/HouseholdContext";
 import { StockAddSheet } from "../components/StockAddSheet";
@@ -16,11 +16,23 @@ export function StockPage() {
     addStockItem,
     updateStockItem,
     removeStockItem,
+    restoreStockItems,
   } = useHousehold();
 
   const [zoneFilter, setZoneFilter] = useState<ZoneFilter>("all");
   const [query, setQuery] = useState("");
   const [addSheetOpen, setAddSheetOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<StockItem | null>(null);
+  const [undoItem, setUndoItem] = useState<StockItem | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+    };
+  }, []);
 
   const stats = useMemo(() => {
     const byZone: Record<StockZone, number> = {
@@ -41,8 +53,33 @@ export function StockPage() {
     [stockItems, zoneFilter, query]
   );
 
+  const handleRemoveWithUndo = async (uid: string) => {
+    const target = stockItems.find((i) => i.uid === uid) ?? null;
+    await removeStockItem(uid);
+    if (target) {
+      setUndoItem(target);
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+      }
+      undoTimerRef.current = window.setTimeout(() => {
+        setUndoItem(null);
+      }, 6000);
+    }
+  };
+
+  const handleUndo = async () => {
+    if (!undoItem) return;
+    const itemToRestore = undoItem;
+    setUndoItem(null);
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    await restoreStockItems([itemToRestore]);
+  };
+
   return (
-    <main className={styles.page}>
+    <main id="main-content" className={styles.page}>
       <section className={styles.header}>
         <div>
           <h1 className={styles.title}>Mon stock cuisine</h1>
@@ -68,7 +105,7 @@ export function StockPage() {
         <input
           type="search"
           className={styles.searchInput}
-          placeholder="Rechercher dans mon stock..."
+          placeholder="Rechercher dans mon stock…"
           aria-label="Rechercher dans mon stock"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -99,8 +136,23 @@ export function StockPage() {
         </div>
       </section>
 
+      {undoItem ? (
+        <div className={styles.undoBar} role="status" aria-live="polite">
+          <span>
+            <strong>{undoItem.name}</strong> retiré du stock.
+          </span>
+          <button
+            type="button"
+            className={styles.undoBtn}
+            onClick={() => void handleUndo()}
+          >
+            Annuler
+          </button>
+        </div>
+      ) : null}
+
       {isLoading ? (
-        <div className={styles.emptyCard}>Chargement du stock...</div>
+        <div className={styles.emptyCard}>Chargement du stock…</div>
       ) : stockItems.length === 0 ? (
         <div className={styles.emptyCard}>
           <h2>Votre garde-manger est vide</h2>
@@ -138,20 +190,26 @@ export function StockPage() {
               key={item.uid}
               item={item}
               onUpdate={updateStockItem}
-              onRemove={removeStockItem}
+              onEdit={setEditingItem}
             />
           ))}
         </section>
       )}
 
       <StockAddSheet
-        open={addSheetOpen}
-        onClose={() => setAddSheetOpen(false)}
+        open={addSheetOpen || editingItem !== null}
+        onClose={() => {
+          setAddSheetOpen(false);
+          setEditingItem(null);
+        }}
         ingredientCatalog={ingredientCatalog}
         defaultZone={zoneFilter === "all" ? "frigo" : zoneFilter}
+        editingItem={editingItem}
         onAdd={async (input) => {
           await addStockItem(input);
         }}
+        onUpdate={updateStockItem}
+        onRemove={handleRemoveWithUndo}
       />
     </main>
   );
