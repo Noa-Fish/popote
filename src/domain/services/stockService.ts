@@ -65,8 +65,43 @@ export function getExpiryInfo(
   return { level: "ok", days, label: `J-${days}` };
 }
 
+const UNIT_PLURALS: Record<string, string> = {
+  pièce: "pièces",
+  pot: "pots",
+  boîte: "boîtes",
+  paquet: "paquets",
+  tranche: "tranches",
+};
+
+export function formatStockQty(qty: number, unit: string): string {
+  const rounded = Number(qty.toFixed(2));
+  const formattedQty = rounded.toLocaleString("fr-FR");
+  const label = rounded >= 2 ? (UNIT_PLURALS[unit] ?? unit) : unit;
+  return `${formattedQty} ${label}`;
+}
+
 export function sortStockByName(items: StockItem[]): StockItem[] {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, "fr"));
+}
+
+export function isUrgentStockItem(
+  item: StockItem,
+  referenceDate: Date = new Date()
+): boolean {
+  const { level } = getExpiryInfo(item.expiresAt, referenceDate);
+  return level === "expired" || level === "soon";
+}
+
+export function sortStockByUrgency(
+  items: StockItem[],
+  referenceDate: Date = new Date()
+): StockItem[] {
+  return [...items].sort((a, b) => {
+    const da = getExpiryInfo(a.expiresAt, referenceDate).days;
+    const db = getExpiryInfo(b.expiresAt, referenceDate).days;
+    if (da !== db) return da - db;
+    return a.name.localeCompare(b.name, "fr");
+  });
 }
 
 export function filterStockItems(

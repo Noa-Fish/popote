@@ -43,16 +43,10 @@ describe("household invite codes", () => {
     expect(
       formatMemberDisplayName({
         firstName: "Camille",
-        lastName: "Dupont",
         email: "camille@example.com",
       })
-    ).toBe("Camille Dupont");
-    expect(formatMemberDisplayName({ firstName: "Camille", lastName: " ", email: "c@e.com" })).toBe(
-      "Camille"
-    );
-    expect(formatMemberDisplayName({ firstName: "", lastName: "", email: "c@e.com" })).toBe(
-      "c@e.com"
-    );
-    expect(formatMemberDisplayName({ firstName: "", lastName: "", email: "" })).toBe("Membre");
+    ).toBe("Camille");
+    expect(formatMemberDisplayName({ firstName: "  ", email: "c@e.com" })).toBe("c@e.com");
+    expect(formatMemberDisplayName({ firstName: "", email: "" })).toBe("Membre");
   });
 });

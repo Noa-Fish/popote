@@ -13,12 +13,7 @@ export const STOCK_UNITS = [
   "ml",
   "cl",
   "L",
-  "pot",
-  "boîte",
-  "paquet",
   "tranche",
-  "c. à s.",
-  "c. à c.",
 ] as const;
 
 export type ExpiryLevel = "expired" | "soon" | "ok" | "none";

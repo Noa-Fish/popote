@@ -19,31 +19,25 @@ const SAMPLE_ITEM: StockItem = {
   updatedAt: "2026-12-21T10:00:00.000Z",
 };
 
-describe("StockItemRow (Option B)", () => {
-  it("opens edit sheet when clicking the main area and keeps stepper independent", () => {
-    const onUpdate = vi.fn().mockResolvedValue(undefined);
+describe("StockItemRow (tap-to-edit)", () => {
+  it("opens edit sheet on click without inline stepper buttons", () => {
     const onEdit = vi.fn();
 
-    render(<StockItemRow item={SAMPLE_ITEM} onUpdate={onUpdate} onEdit={onEdit} />);
+    render(<StockItemRow item={SAMPLE_ITEM} showZone onEdit={onEdit} />);
 
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /supprimer tomate/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/Placard ·/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /augmenter tomate/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /diminuer tomate/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/2 pièces · Placard ·/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /modifier tomate/i }));
     expect(onEdit).toHaveBeenCalledWith(SAMPLE_ITEM);
-    expect(onUpdate).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole("button", { name: /augmenter tomate/i }));
-    expect(onUpdate).toHaveBeenCalledWith("stk-1", { qty: 3 });
-
-    fireEvent.click(screen.getByRole("button", { name: /diminuer tomate/i }));
-    expect(onUpdate).toHaveBeenCalledWith("stk-1", { qty: 1 });
   });
 });
 
 describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
-  it("supports 1-tap unit, Autres subview, 1-tap +7 j toggle, and Calendrier subview", async () => {
+  it("supports direct 1-tap units, 1-tap +7 j toggle, and Calendrier subview", async () => {
     const onAdd = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
 
@@ -57,17 +51,14 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
     );
 
     fireEvent.change(screen.getByLabelText(/ingrédient/i), { target: { value: "Crème" } });
-    fireEvent.change(screen.getByLabelText(/quantité/i), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText("Quantité"), { target: { value: "2" } });
 
-    // 1-tap quick unit
+    // All 7 units are directly visible with no "Autres" subview
+    expect(screen.queryByRole("button", { name: /autres/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "g" }));
     expect(screen.getByRole("button", { name: "g" })).toHaveAttribute("aria-pressed", "true");
-
-    // Autres subview picks a secondary unit and returns to form
-    fireEvent.click(screen.getByRole("button", { name: /autres/i }));
-    expect(screen.getByRole("heading", { name: "Autres unités" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "boîte" }));
-    expect(screen.getByRole("button", { name: /boîte/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "tranche" }));
+    expect(screen.getByRole("button", { name: "tranche" })).toHaveAttribute("aria-pressed", "true");
 
     // 1-tap +7 j preset toggles on then off
     const plus7 = screen.getByRole("button", { name: "+7 j" });
@@ -88,7 +79,7 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
         ingredientId: "",
         name: "Crème",
         qty: 2,
-        unit: "boîte",
+        unit: "tranche",
         zone: "frigo",
         expiresAt: offsetIsoDate(0),
         imageUrl: "",
@@ -115,12 +106,13 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
     );
 
     expect(screen.getByRole("heading", { name: "Modifier l'article" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Augmenter la quantité" }));
     fireEvent.click(screen.getByRole("button", { name: "Frigo" }));
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
 
     await waitFor(() => {
       expect(onUpdate).toHaveBeenCalledWith("stk-1", {
-        qty: 2,
+        qty: 3,
         unit: "pièce",
         zone: "frigo",
         expiresAt: SAMPLE_ITEM.expiresAt,
@@ -146,7 +138,7 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
     );
 
     const nameInput = screen.getByLabelText(/ingrédient/i);
-    const qtyInput = screen.getByLabelText(/quantité/i);
+    const qtyInput = screen.getByLabelText("Quantité");
 
     fireEvent.click(screen.getByRole("button", { name: "Ajouter" }));
     expect(nameInput).toHaveAttribute("aria-invalid", "true");

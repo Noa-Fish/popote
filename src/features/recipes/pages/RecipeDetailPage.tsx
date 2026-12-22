@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { DifficultyBars } from "../../../components/ui/DifficultyBars";
+import { FavoriteHeart } from "../../../components/ui/FavoriteHeart";
 import {
   FlameIcon,
-  HeartIcon,
   KnifeIcon,
   PotIcon,
   PrintIcon,
@@ -306,7 +306,7 @@ export function RecipeDetailPage() {
 
               <button
                 type="button"
-                className={styles.iconActionBtn}
+                className={`${styles.iconActionBtn} ${styles.printActionBtn}`}
                 aria-label="Imprimer la recette"
                 title="Imprimer"
                 onClick={() => window.print()}
@@ -321,7 +321,7 @@ export function RecipeDetailPage() {
                 disabled={!isOnline}
                 onClick={() => void toggleFavorite(recipe.id).catch(() => {})}
               >
-                <HeartIcon filled={isFav} />
+                <FavoriteHeart filled={isFav} />
                 <span>{formatLikes(recipe.likes)}</span>
               </button>
             </div>
@@ -610,25 +610,24 @@ export function RecipeDetailPage() {
             </div>
           </div>
 
-          <div className={styles.wakeRow}>
+          <label
+            className={styles.wakeRow}
+            title={
+              wakeLockSupported
+                ? "Empêcher l'écran de s'éteindre pendant la préparation"
+                : "Wake Lock non supporté par ce navigateur"
+            }
+          >
             <span>Désactiver la veille</span>
-            <label
-              className={styles.switch}
-              aria-label="Désactiver la veille"
-              title={
-                wakeLockSupported
-                  ? "Empêcher l'écran de s'éteindre pendant la préparation"
-                  : "Wake Lock non supporté par ce navigateur"
-              }
-            >
+            <span className={styles.switch}>
               <input
                 type="checkbox"
                 checked={wakeEnabled}
                 onChange={(e) => void setWakeLockEnabled(e.target.checked)}
               />
               <span className={styles.slider} />
-            </label>
-          </div>
+            </span>
+          </label>
 
           {(recipe.nutritionalFacts || []).length > 0 ? (
             <details className={`${styles.accordion} ${styles.accordionCream}`}>
@@ -662,64 +661,56 @@ export function RecipeDetailPage() {
             </details>
           ) : null}
 
-          {recipe.priceLevel > 0 || recipe.priceLabel ? (
+          {recipe.priceLevel > 0 || recipe.priceLabel || (recipe.scores || []).length > 0 ? (
             <details className={styles.accordion}>
               <summary>
-                <span>Prix par portion</span>
-                <span className={styles.accordionRight}>
-                  <PriceBadge level={recipe.priceLevel} />
-                  <span>▾</span>
-                </span>
-              </summary>
-              <div className={styles.accordionBody}>
-                <div className={styles.priceTierList}>
-                  {[
-                    { level: 1, symbol: "€", text: "Nos recettes à -2 € par portion" },
-                    { level: 2, symbol: "€€", text: "Nos recettes entre 2 € et 4 € par portion" },
-                    { level: 3, symbol: "€€€", text: "Nos recettes à +4 € par portion" },
-                  ].map((tier) => (
-                    <div
-                      key={tier.level}
-                      className={`${styles.priceTierRow} ${
-                        recipe.priceLevel === tier.level ? styles.priceTierActive : ""
-                      }`}
-                    >
-                      <span className={styles.priceTierSymbol}>{tier.symbol}</span>
-                      <span>{tier.text}</span>
-                    </div>
-                  ))}
+                <div>
+                  Infos prix &amp; scores
+                  <span className={styles.accordionSub}>
+                    Détails budget, Nutri-Score et Green-Score
+                  </span>
                 </div>
-                <p className={styles.priceDisclaimer}>
-                  Le prix proposé est indicatif et dépend de votre enseigne, de la disponibilité
-                  des produits et de la marque choisie.
-                </p>
-              </div>
-            </details>
-          ) : null}
-
-          {(recipe.scores || []).length > 0 ? (
-            <details className={`${styles.accordion} ${styles.accordionCream}`}>
-              <summary>
-                <span>Scores</span>
-                <span className={styles.accordionRight}>
-                  {nutri ? (
-                    <ScoreBadge id={nutri.id} score={nutri.score} label={nutri.label} />
-                  ) : null}
-                  {green ? (
-                    <ScoreBadge id={green.id} score={green.score} label={green.label} />
-                  ) : null}
-                  <span>▾</span>
-                </span>
+                <span className={styles.accordionRight}>▾</span>
               </summary>
               <div className={styles.accordionBody}>
-                {recipe.scores.map((s) => (
-                  <div key={s.id}>
-                    <p>
-                      <strong>{s.label}</strong>
+                {recipe.priceLevel > 0 || recipe.priceLabel ? (
+                  <>
+                    <div className={styles.priceTierList}>
+                      {[
+                        { level: 1, symbol: "€", text: "Nos recettes à -2 € par portion" },
+                        { level: 2, symbol: "€€", text: "Nos recettes entre 2 € et 4 € par portion" },
+                        { level: 3, symbol: "€€€", text: "Nos recettes à +4 € par portion" },
+                      ].map((tier) => (
+                        <div
+                          key={tier.level}
+                          className={`${styles.priceTierRow} ${
+                            recipe.priceLevel === tier.level ? styles.priceTierActive : ""
+                          }`}
+                        >
+                          <span className={styles.priceTierSymbol}>{tier.symbol}</span>
+                          <span>{tier.text}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <p className={styles.priceDisclaimer}>
+                      Le prix proposé est indicatif et dépend de votre enseigne, de la disponibilité
+                      des produits et de la marque choisie.
                     </p>
-                    {s.description ? <p>{s.description}</p> : null}
+                  </>
+                ) : null}
+
+                {(recipe.scores || []).length > 0 ? (
+                  <div>
+                    {recipe.scores.map((s) => (
+                      <div key={s.id}>
+                        <p>
+                          <strong>{s.label}</strong>
+                        </p>
+                        {s.description ? <p>{s.description}</p> : null}
+                      </div>
+                    ))}
                   </div>
-                ))}
+                ) : null}
               </div>
             </details>
           ) : null}

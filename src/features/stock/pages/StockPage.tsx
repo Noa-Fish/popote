@@ -1,13 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PlusIcon } from "../../../components/ui/Icons";
 import { UndoToast } from "../../../components/ui/UndoToast";
 import { STOCK_ZONES, type StockItem, type StockZone } from "../../../domain/models/stock";
-import { filterStockItems } from "../../../domain/services/stockService";
+import {
+  filterStockItems,
+  isUrgentStockItem,
+  sortStockByUrgency,
+} from "../../../domain/services/stockService";
 import { useHousehold } from "../../household/HouseholdContext";
 import { StockAddSheet } from "../components/StockAddSheet";
 import { StockItemRow } from "../components/StockItemRow";
 import styles from "./StockPage.module.css";
 
 type ZoneFilter = StockZone | "all";
+
+const COMPACT_ZONE_LABELS: Record<StockZone, string> = {
+  frigo: "Frigo",
+  placard: "Placard",
+  congelateur: "Congél.",
+};
 
 export function StockPage() {
   const {
@@ -37,35 +48,34 @@ export function StockPage() {
     };
   }, []);
 
-  const stats = useMemo(() => {
-    const byZone: Record<StockZone, number> = {
-      frigo: 0,
-      placard: 0,
-      congelateur: 0,
-    };
-
-    for (const item of stockItems) {
-      byZone[item.zone] += 1;
-    }
-
-    return { total: stockItems.length, byZone };
-  }, [stockItems]);
-
   const filteredItems = useMemo(
     () => filterStockItems(stockItems, { zone: zoneFilter, query }),
     [stockItems, zoneFilter, query]
   );
 
-  const handleUpdateSafe = async (uid: string, patch: Parameters<typeof updateStockItem>[1]) => {
-    setActionError(null);
-    try {
-      await updateStockItem(uid, patch);
-    } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Impossible de mettre à jour cet article."
-      );
+  const urgentItems = useMemo(() => {
+    if (zoneFilter !== "all") return [];
+    return sortStockByUrgency(filteredItems.filter((item) => isUrgentStockItem(item)));
+  }, [filteredItems, zoneFilter]);
+
+  const zoneGroups = useMemo(() => {
+    if (zoneFilter !== "all") {
+      return [];
     }
-  };
+    const urgentIds = new Set(urgentItems.map((i) => i.uid));
+    return STOCK_ZONES.map((z) => ({
+      zone: z.value,
+      label: z.label,
+      items: sortStockByUrgency(
+        filteredItems.filter((item) => item.zone === z.value && !urgentIds.has(item.uid))
+      ),
+    })).filter((g) => g.items.length > 0);
+  }, [filteredItems, urgentItems, zoneFilter]);
+
+  const activeZoneItems = useMemo(() => {
+    if (zoneFilter === "all") return [];
+    return sortStockByUrgency(filteredItems);
+  }, [filteredItems, zoneFilter]);
 
   const handleRemoveWithUndo = async (uid: string) => {
     const target = stockItems.find((i) => i.uid === uid) ?? null;
@@ -109,61 +119,45 @@ export function StockPage() {
   return (
     <main id="main-content" className={styles.page}>
       <section className={styles.header}>
-        <div>
-          <h1 className={styles.title}>Mon stock cuisine</h1>
-          <p className={styles.subtitle}>
-            {stats.total === 0
-              ? "Gérez vos ingrédients par zone (frigo, placard, congélateur)."
-              : `${stats.total} article${stats.total > 1 ? "s" : ""} en stock`}
-          </p>
-        </div>
-
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.addBtn}
-            disabled={!isOnline}
-            onClick={() => setAddSheetOpen(true)}
-          >
-            + Ajouter
-          </button>
-        </div>
+        <h1 className={styles.title}>Mon stock</h1>
       </section>
 
-      <section className={styles.controls} aria-label="Filtres du stock">
-        <input
-          type="search"
-          className={styles.searchInput}
-          placeholder="Rechercher dans mon stock…"
-          aria-label="Rechercher dans mon stock"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+      {stockItems.length > 0 ? (
+        <section className={styles.controls} aria-label="Filtres du stock">
+          <input
+            type="search"
+            className={styles.searchInput}
+            placeholder="Rechercher…"
+            aria-label="Rechercher dans mon stock"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
 
-        <div className={styles.zonePills} role="tablist" aria-label="Zones de rangement">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={zoneFilter === "all"}
-            className={`${styles.zonePill} ${zoneFilter === "all" ? styles.zonePillActive : ""}`}
-            onClick={() => setZoneFilter("all")}
-          >
-            Toutes ({stats.total})
-          </button>
-          {STOCK_ZONES.map((z) => (
+          <div className={styles.zonePills} role="tablist" aria-label="Zones de rangement">
             <button
-              key={z.value}
               type="button"
               role="tab"
-              aria-selected={zoneFilter === z.value}
-              className={`${styles.zonePill} ${zoneFilter === z.value ? styles.zonePillActive : ""}`}
-              onClick={() => setZoneFilter(z.value)}
+              aria-selected={zoneFilter === "all"}
+              className={`${styles.zonePill} ${zoneFilter === "all" ? styles.zonePillActive : ""}`}
+              onClick={() => setZoneFilter("all")}
             >
-              {z.label} ({stats.byZone[z.value]})
+              Tout
             </button>
-          ))}
-        </div>
-      </section>
+            {STOCK_ZONES.map((z) => (
+              <button
+                key={z.value}
+                type="button"
+                role="tab"
+                aria-selected={zoneFilter === z.value}
+                className={`${styles.zonePill} ${zoneFilter === z.value ? styles.zonePillActive : ""}`}
+                onClick={() => setZoneFilter(z.value)}
+              >
+                {COMPACT_ZONE_LABELS[z.value]}
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {actionError ? (
         <p className={styles.errorBanner} role="alert">
@@ -216,19 +210,75 @@ export function StockPage() {
             Réinitialiser les filtres
           </button>
         </div>
-      ) : (
-        <section className={styles.list} aria-label="Articles en stock">
-          {filteredItems.map((item) => (
-            <StockItemRow
-              key={item.uid}
-              item={item}
-              readOnly={!isOnline}
-              onUpdate={handleUpdateSafe}
-              onEdit={setEditingItem}
-            />
+      ) : zoneFilter === "all" ? (
+        <div className={styles.groups} aria-label="Articles en stock">
+          {urgentItems.length > 0 ? (
+            <section className={styles.group}>
+              <div className={styles.groupHead}>
+                <h2 className={`${styles.groupTitle} ${styles.groupTitleUrgent}`}>
+                  À consommer vite
+                </h2>
+                <span className={styles.groupCount}>{urgentItems.length}</span>
+              </div>
+              <div className={`${styles.groupCard} ${styles.groupCardUrgent}`}>
+                {urgentItems.map((item) => (
+                  <StockItemRow
+                    key={item.uid}
+                    item={item}
+                    showZone
+                    readOnly={!isOnline}
+                    onEdit={setEditingItem}
+                  />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {zoneGroups.map((group) => (
+            <section key={group.zone} className={styles.group}>
+              <div className={styles.groupHead}>
+                <h2 className={styles.groupTitle}>{group.label}</h2>
+                <span className={styles.groupCount}>{group.items.length}</span>
+              </div>
+              <div className={styles.groupCard}>
+                {group.items.map((item) => (
+                  <StockItemRow
+                    key={item.uid}
+                    item={item}
+                    readOnly={!isOnline}
+                    onEdit={setEditingItem}
+                  />
+                ))}
+              </div>
+            </section>
           ))}
+        </div>
+      ) : (
+        <section className={styles.group} aria-label="Articles en stock">
+          <div className={styles.groupCard}>
+            {activeZoneItems.map((item) => (
+              <StockItemRow
+                key={item.uid}
+                item={item}
+                readOnly={!isOnline}
+                onEdit={setEditingItem}
+              />
+            ))}
+          </div>
         </section>
       )}
+
+      {!isLoading && stockItems.length > 0 ? (
+        <button
+          type="button"
+          className={styles.fab}
+          aria-label="Ajouter un ingrédient au stock"
+          disabled={!isOnline}
+          onClick={() => setAddSheetOpen(true)}
+        >
+          <PlusIcon className={styles.fabIcon} />
+        </button>
+      ) : null}
 
       <StockAddSheet
         open={addSheetOpen || editingItem !== null}

@@ -43,7 +43,6 @@ function readCachedProfile(userId: string): UserProfile | null {
     return {
       userId,
       firstName: typeof parsed.firstName === "string" ? parsed.firstName : "",
-      lastName: typeof parsed.lastName === "string" ? parsed.lastName : "",
     };
   } catch {
     return null;
@@ -81,11 +80,10 @@ export function HouseholdPage() {
   } = useHousehold();
 
   const [members, setMembers] = useState<HouseholdMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(true);
   const [invites, setInvites] = useState<HouseholdInvite[]>([]);
   const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [savedProfile, setSavedProfile] = useState({ firstName: "", lastName: "" });
-  const [profileStatus, setProfileStatus] = useState<"idle" | "saved">("idle");
+  const [savedFirstName, setSavedFirstName] = useState("");
   const [profileError, setProfileError] = useState<string | null>(null);
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -110,6 +108,8 @@ export function HouseholdPage() {
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const createInputRef = useRef<HTMLInputElement | null>(null);
   const joinInputRef = useRef<HTMLInputElement | null>(null);
+  const firstNameInputRef = useRef<HTMLInputElement | null>(null);
+  const savingProfileRef = useRef(false);
   const activeHouseholdIdRef = useRef(activeHousehold.id);
   activeHouseholdIdRef.current = activeHousehold.id;
 
@@ -118,16 +118,16 @@ export function HouseholdPage() {
   const isOwner = activeHousehold.role === "owner";
   const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
   const activeInvite = invites[0] ?? null;
-  const isProfileDirty =
-    firstName.trim() !== savedProfile.firstName || lastName.trim() !== savedProfile.lastName;
 
   const loadDetails = useCallback(async () => {
     const targetHouseholdId = activeHousehold.id;
     if (!client || !user || needsHousehold || activeHousehold.mode !== "cloud") {
       setMembers([]);
       setInvites([]);
+      setMembersLoading(false);
       return;
     }
+    setMembersLoading(true);
     try {
       const m = await listHouseholdMembers(client, targetHouseholdId);
       if (activeHouseholdIdRef.current === targetHouseholdId) {
@@ -143,6 +143,10 @@ export function HouseholdPage() {
       }
     } catch {
       // Offline: keep last known state without blocking the page
+    } finally {
+      if (activeHouseholdIdRef.current === targetHouseholdId) {
+        setMembersLoading(false);
+      }
     }
   }, [client, user, needsHousehold, activeHousehold.id, activeHousehold.mode, isOwner]);
 
@@ -150,22 +154,16 @@ export function HouseholdPage() {
     if (!user) return;
     const cached = readCachedProfile(user.id);
     if (cached) {
-      const next = { firstName: cached.firstName.trim(), lastName: cached.lastName.trim() };
       setFirstName(cached.firstName);
-      setLastName(cached.lastName);
-      setSavedProfile(next);
-      setProfileStatus("idle");
+      setSavedFirstName(cached.firstName.trim());
     }
     if (!client) return;
     let cancelled = false;
     void getUserProfile(client, user.id)
       .then((profile) => {
         if (cancelled) return;
-        const next = { firstName: profile.firstName.trim(), lastName: profile.lastName.trim() };
         setFirstName(profile.firstName);
-        setLastName(profile.lastName);
-        setSavedProfile(next);
-        setProfileStatus("idle");
+        setSavedFirstName(profile.firstName.trim());
         writeCachedProfile(profile);
       })
       .catch(() => {
@@ -407,31 +405,31 @@ export function HouseholdPage() {
     }
   }
 
-  async function handleSaveProfile(e: FormEvent) {
-    e.preventDefault();
-    if (!client || !user || !isProfileDirty) return;
+  async function saveFirstName() {
+    if (!client || !user || !isOnline || savingProfileRef.current) return;
+    const trimmed = firstName.trim();
+    if (trimmed === savedFirstName) {
+      if (firstName !== trimmed) setFirstName(trimmed);
+      return;
+    }
+    savingProfileRef.current = true;
     setBusyAction("profile");
     setProfileError(null);
     try {
       const saved = await upsertUserProfile(client, {
         userId: user.id,
-        firstName,
-        lastName,
+        firstName: trimmed,
       });
       setFirstName(saved.firstName);
-      setLastName(saved.lastName);
-      setSavedProfile({
-        firstName: saved.firstName.trim(),
-        lastName: saved.lastName.trim(),
-      });
-      setProfileStatus("saved");
+      setSavedFirstName(saved.firstName.trim());
       writeCachedProfile(saved);
       await loadDetails();
     } catch (err) {
       setProfileError(
-        err instanceof Error ? err.message : "Impossible d'enregistrer le profil."
+        err instanceof Error ? err.message : "Impossible d'enregistrer le prénom."
       );
     } finally {
+      savingProfileRef.current = false;
       setBusyAction(null);
     }
   }
@@ -536,7 +534,13 @@ export function HouseholdPage() {
                     })}
                   </ul>
                 ) : (
-                  <p className={styles.meta}>Aucun membre chargé (hors ligne).</p>
+                  <p className={styles.meta}>
+                    {membersLoading && isOnline
+                      ? "Chargement des membres…"
+                      : !isOnline
+                        ? "Membres indisponibles hors ligne."
+                        : "Aucun membre à afficher."}
+                  </p>
                 )}
 
                 {isOwner ? (
@@ -700,83 +704,58 @@ export function HouseholdPage() {
               <h2 className={styles.cardTitle}>Compte &amp; profil</h2>
               <p className={styles.meta}>{user.email}</p>
             </div>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              firstNameInputRef.current?.blur();
+              void saveFirstName();
+            }}
+            className={styles.formStack}
+            noValidate
+          >
+            <div className={styles.field}>
+              <label htmlFor="profile-first-name" className={styles.label}>
+                Prénom
+              </label>
+              <input
+                ref={firstNameInputRef}
+                id="profile-first-name"
+                name="firstName"
+                type="text"
+                autoComplete="given-name"
+                enterKeyHint="done"
+                placeholder="Ex. Camille…"
+                value={firstName}
+                onChange={(e) => {
+                  setFirstName(e.target.value);
+                  if (profileError) setProfileError(null);
+                }}
+                onBlur={() => void saveFirstName()}
+                className={styles.input}
+                disabled={mutationsDisabled}
+                aria-invalid={Boolean(profileError)}
+                aria-describedby={profileError ? "profile-error" : undefined}
+              />
+            </div>
+
+            {profileError ? (
+              <p id="profile-error" className={styles.error} role="alert">
+                {profileError}
+              </p>
+            ) : null}
+          </form>
+
+          <div className={styles.accountFooter}>
             <button
               type="button"
-              className={styles.dangerBtn}
+              className={`${styles.ghostBtn} ${styles.ghostDanger}`}
               onClick={() => void signOut()}
             >
               Se déconnecter
             </button>
           </div>
-
-          <form onSubmit={handleSaveProfile} className={styles.formStack} noValidate>
-            <div className={styles.profileGrid}>
-              <div className={styles.field}>
-                <label htmlFor="profile-first-name" className={styles.label}>
-                  Prénom
-                </label>
-                <input
-                  id="profile-first-name"
-                  name="firstName"
-                  type="text"
-                  autoComplete="given-name"
-                  placeholder="Ex. Camille…"
-                  value={firstName}
-                  onChange={(e) => {
-                    setFirstName(e.target.value);
-                    if (profileStatus !== "idle") setProfileStatus("idle");
-                    if (profileError) setProfileError(null);
-                  }}
-                  className={styles.input}
-                  disabled={busy}
-                />
-              </div>
-
-              <div className={styles.field}>
-                <label htmlFor="profile-last-name" className={styles.label}>
-                  Nom
-                </label>
-                <input
-                  id="profile-last-name"
-                  name="lastName"
-                  type="text"
-                  autoComplete="family-name"
-                  placeholder="Ex. Dupont…"
-                  value={lastName}
-                  onChange={(e) => {
-                    setLastName(e.target.value);
-                    if (profileStatus !== "idle") setProfileStatus("idle");
-                    if (profileError) setProfileError(null);
-                  }}
-                  className={styles.input}
-                  disabled={busy}
-                />
-              </div>
-            </div>
-
-            <div className={styles.profileActions}>
-              <button
-                type="submit"
-                aria-live="polite"
-                className={`${styles.secondaryBtn} ${styles.profileSaveBtn} ${
-                  !isProfileDirty && profileStatus === "saved" ? styles.profileSaveBtnSaved : ""
-                }`}
-                disabled={mutationsDisabled || !isProfileDirty}
-              >
-                {busyAction === "profile"
-                  ? "Enregistrement…"
-                  : !isProfileDirty && profileStatus === "saved"
-                    ? "Enregistré ✓"
-                    : "Enregistrer le profil"}
-              </button>
-            </div>
-
-            {profileError ? (
-              <p className={styles.error} role="alert">
-                {profileError}
-              </p>
-            ) : null}
-          </form>
         </section>
       ) : null}
 

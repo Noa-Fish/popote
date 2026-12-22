@@ -27,12 +27,7 @@ interface StockAddSheetProps {
   onRemove?: (uid: string) => Promise<void>;
 }
 
-type SheetView = "form" | "unit" | "date";
-
-const QUICK_UNITS = ["pièce", "g", "kg", "L", "paquet"] as const;
-const OTHER_UNITS = STOCK_UNITS.filter(
-  (u) => !(QUICK_UNITS as readonly string[]).includes(u)
-);
+type SheetView = "form" | "date";
 
 const DLC_PRESETS = [
   { label: "+3 j", days: 3 },
@@ -40,6 +35,14 @@ const DLC_PRESETS = [
   { label: "+14 j", days: 14 },
   { label: "+1 mois", days: 30 },
 ] as const;
+
+function getStepDelta(unit: string): number {
+  const norm = unit.toLowerCase();
+  if (norm === "g" || norm === "ml") return 50;
+  if (norm === "cl") return 10;
+  if (norm === "kg" || norm === "l") return 0.5;
+  return 1;
+}
 
 export function StockAddSheet({
   open,
@@ -121,7 +124,9 @@ export function StockAddSheet({
     return list.slice(0, 6);
   }, [isEditing, name, ingredientCatalog, selectedIngredient]);
 
-  const isOtherUnitSelected = !(QUICK_UNITS as readonly string[]).includes(unit);
+  const availableUnits: string[] = (STOCK_UNITS as readonly string[]).includes(unit)
+    ? [...STOCK_UNITS]
+    : [...STOCK_UNITS, unit];
   const presetTargets = DLC_PRESETS.map((p) => offsetIsoDate(p.days));
   const isCustomDateSelected = Boolean(expiresAt) && !presetTargets.includes(expiresAt);
 
@@ -220,13 +225,11 @@ export function StockAddSheet({
   };
 
   const title =
-    sheetView === "unit"
-      ? "Autres unités"
-      : sheetView === "date"
-        ? "Calendrier DLC"
-        : isEditing
-          ? "Modifier l'article"
-          : "Ajouter au stock";
+    sheetView === "date"
+      ? "Calendrier DLC"
+      : isEditing
+        ? "Modifier l'article"
+        : "Ajouter au stock";
 
   const footer =
     sheetView !== "form" ? (
@@ -286,26 +289,7 @@ export function StockAddSheet({
       title={title}
       footer={footer}
     >
-      {sheetView === "unit" ? (
-        <div className={styles.subview}>
-          <p className={styles.subviewHint}>Choisissez une unité pour revenir au formulaire.</p>
-          <div className={styles.unitGrid}>
-            {OTHER_UNITS.map((u) => (
-              <button
-                key={u}
-                type="button"
-                className={`${styles.unitTile} ${unit === u ? styles.unitTileActive : ""}`}
-                onClick={() => {
-                  setUnit(u);
-                  setSheetView("form");
-                }}
-              >
-                {u}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : sheetView === "date" ? (
+      {sheetView === "date" ? (
         <div className={styles.subview}>
           <CalendarGrid
             value={expiresAt}
@@ -394,26 +378,61 @@ export function StockAddSheet({
             <label htmlFor="stock-ing-qty" className={styles.label}>
               Quantité
             </label>
-            <input
-              ref={qtyInputRef}
-              id="stock-ing-qty"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0.1"
-              className={`${styles.input} ${shakeField === "qty" ? styles.inputShake : ""}`}
-              value={qty}
-              aria-invalid={Boolean(qtyError)}
-              aria-describedby={qtyError ? "stock-qty-error" : undefined}
-              onAnimationEnd={() => {
-                if (shakeField === "qty") setShakeField(null);
-              }}
-              onChange={(e) => {
-                setQty(e.target.value);
-                if (qtyError) setQtyError(null);
-                if (submitError) setSubmitError(null);
-              }}
-            />
+            <div className={styles.qtyStepper}>
+              <button
+                type="button"
+                className={styles.qtyStepBtn}
+                aria-label="Diminuer la quantité"
+                onClick={() => {
+                  const step = getStepDelta(unit);
+                  const current = Number(qty.replace(",", "."));
+                  const minFloor = step >= 10 ? 10 : step < 1 ? 0.5 : 1;
+                  const base = Number.isFinite(current) && current > 0 ? current : minFloor;
+                  const next = Math.max(minFloor, Number((base - step).toFixed(2)));
+                  setQty(String(next));
+                  if (qtyError) setQtyError(null);
+                  if (submitError) setSubmitError(null);
+                }}
+              >
+                −
+              </button>
+              <input
+                ref={qtyInputRef}
+                id="stock-ing-qty"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0.1"
+                className={`${styles.input} ${styles.qtyInput} ${shakeField === "qty" ? styles.inputShake : ""}`}
+                value={qty}
+                aria-invalid={Boolean(qtyError)}
+                aria-describedby={qtyError ? "stock-qty-error" : undefined}
+                onAnimationEnd={() => {
+                  if (shakeField === "qty") setShakeField(null);
+                }}
+                onChange={(e) => {
+                  setQty(e.target.value);
+                  if (qtyError) setQtyError(null);
+                  if (submitError) setSubmitError(null);
+                }}
+              />
+              <button
+                type="button"
+                className={styles.qtyStepBtn}
+                aria-label="Augmenter la quantité"
+                onClick={() => {
+                  const step = getStepDelta(unit);
+                  const current = Number(qty.replace(",", "."));
+                  const base = Number.isFinite(current) && current >= 0 ? current : 0;
+                  const next = Number((base + step).toFixed(2));
+                  setQty(String(next));
+                  if (qtyError) setQtyError(null);
+                  if (submitError) setSubmitError(null);
+                }}
+              >
+                +
+              </button>
+            </div>
             {qtyError ? (
               <p id="stock-qty-error" className={styles.errorText} role="alert">
                 {qtyError}
@@ -424,7 +443,7 @@ export function StockAddSheet({
           <div className={styles.field}>
             <span className={styles.label}>Unité</span>
             <div className={styles.pillRow}>
-              {QUICK_UNITS.map((u) => (
+              {availableUnits.map((u) => (
                 <button
                   key={u}
                   type="button"
@@ -435,15 +454,6 @@ export function StockAddSheet({
                   {u}
                 </button>
               ))}
-              <button
-                type="button"
-                className={`${styles.quickPill} ${
-                  isOtherUnitSelected ? styles.quickPillActive : styles.morePill
-                }`}
-                onClick={() => setSheetView("unit")}
-              >
-                {isOtherUnitSelected ? `${unit} ⌄` : "Autres ⌄"}
-              </button>
             </div>
           </div>
 
