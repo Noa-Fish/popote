@@ -4,6 +4,7 @@ import {
   filterAndSortRecipes,
 } from "../../../domain/services/recipeFilter";
 import { useHousehold } from "../../household/HouseholdContext";
+import { PwaInstallBanner } from "../../pwa/components/PwaInstallBanner";
 import { ActiveFilterChips } from "../components/ActiveFilterChips";
 import { EmptyCatalogState } from "../components/EmptyCatalogState";
 import { FilterBottomSheet } from "../components/FilterBottomSheet";
@@ -180,6 +181,7 @@ export function RecipesCatalogPage() {
   return (
     <main id="main-content" className="container">
       <h1 className="sr-only">Catalogue des recettes</h1>
+      <PwaInstallBanner />
       <RecipeSearchBar
         query={filters.searchQuery}
         onQueryChange={setSearchQuery}

@@ -256,6 +256,24 @@
   white-space: nowrap;
 }
 
+.unreadDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--coral);
+  flex-shrink: 0;
+}
+
+.unreadBadge {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--coral);
+  background: var(--coral-soft);
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
 .settingDanger {
   color: var(--danger-text);
   background: transparent;

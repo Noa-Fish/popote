@@ -3,9 +3,10 @@ import styles from "./BottomNav.module.css";
 
 interface BottomNavProps {
   urgentStockCount: number;
+  hasUnreadWhatsNew?: boolean;
 }
 
-export function BottomNav({ urgentStockCount }: BottomNavProps) {
+export function BottomNav({ urgentStockCount, hasUnreadWhatsNew = false }: BottomNavProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
   const isStockRoute = pathname === "/stock";
@@ -126,6 +127,9 @@ export function BottomNav({ urgentStockCount }: BottomNavProps) {
               d="M11.2 24V18.5C11.2 17 12.4 15.8 14 15.8C15.6 15.8 16.8 17 16.8 18.5V24"
             />
           </svg>
+          {hasUnreadWhatsNew ? (
+            <span className={styles.unreadDot} aria-label="Nouveautés non lues" />
+          ) : null}
         </span>
         <span className={styles.label}>Foyer</span>
       </Link>

@@ -3,6 +3,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthContext";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { HouseholdProvider } from "../features/household/HouseholdContext";
+import { PwaProvider } from "../features/pwa/PwaContext";
 import { RecipeFiltersProvider } from "../features/recipes/context/RecipeFiltersContext";
 import { StorageProvider } from "../storage/StorageContext";
 import { AppShell } from "./AppShell";
@@ -32,19 +33,21 @@ function AuthGate({ children }: { children: ReactNode }) {
 export function App() {
   return (
     <StorageProvider>
-      <AuthProvider>
-        <AuthGate>
-          <HouseholdProvider>
-            <BrowserRouter>
-              <RecipeFiltersProvider>
-                <AppShell>
-                  <AppRouter />
-                </AppShell>
-              </RecipeFiltersProvider>
-            </BrowserRouter>
-          </HouseholdProvider>
-        </AuthGate>
-      </AuthProvider>
+      <PwaProvider>
+        <AuthProvider>
+          <AuthGate>
+            <HouseholdProvider>
+              <BrowserRouter>
+                <RecipeFiltersProvider>
+                  <AppShell>
+                    <AppRouter />
+                  </AppShell>
+                </RecipeFiltersProvider>
+              </BrowserRouter>
+            </HouseholdProvider>
+          </AuthGate>
+        </AuthProvider>
+      </PwaProvider>
     </StorageProvider>
   );
 }

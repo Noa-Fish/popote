@@ -255,3 +255,68 @@ $$;
 
 revoke execute on function public.list_household_members_with_profile(uuid) from public, anon;
 grant execute on function public.list_household_members_with_profile(uuid) to authenticated;
+
+-- Community roadmap reactions & feedback (Option 2: shared across authenticated users)
+create table if not exists public.roadmap_reactions (
+  item_id text not null,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  emoji text not null check (emoji in ('fire', 'heart', 'thumbs_up')),
+  created_at timestamptz not null default now(),
+  primary key (item_id, user_id, emoji)
+);
+
+create index if not exists idx_roadmap_reactions_user_id
+  on public.roadmap_reactions(user_id);
+
+alter table public.roadmap_reactions enable row level security;
+
+grant select, insert, delete on public.roadmap_reactions to authenticated;
+
+create policy "Authenticated users read roadmap reactions"
+  on public.roadmap_reactions for select
+  to authenticated
+  using (true);
+
+create policy "Users insert their own roadmap reactions"
+  on public.roadmap_reactions for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "Users delete their own roadmap reactions"
+  on public.roadmap_reactions for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create table if not exists public.app_feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  author_name text not null default '',
+  kind text not null check (kind in ('idea', 'bug')),
+  message text not null check (char_length(trim(message)) between 3 and 500),
+  status text not null default 'open' check (status in ('open', 'planned', 'done')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_app_feedback_user_id
+  on public.app_feedback(user_id);
+create index if not exists idx_app_feedback_created_at
+  on public.app_feedback(created_at desc);
+
+alter table public.app_feedback enable row level security;
+
+grant select, insert, delete on public.app_feedback to authenticated;
+
+create policy "Authenticated users read app feedback"
+  on public.app_feedback for select
+  to authenticated
+  using (true);
+
+create policy "Users insert their own app feedback"
+  on public.app_feedback for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "Users delete their own app feedback"
+  on public.app_feedback for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
