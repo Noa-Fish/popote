@@ -2,7 +2,12 @@ import { formatFrenchDate } from "../../../components/ui/DatePickerPopover";
 import { ChevronRightIcon } from "../../../components/ui/Icons";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import { STOCK_ZONES, type StockItem } from "../../../domain/models/stock";
-import { formatStockQty, getExpiryInfo } from "../../../domain/services/stockService";
+import {
+  formatStockQty,
+  getExpiryInfo,
+  getStockFillRatio,
+  isMeasurableStockUnit,
+} from "../../../domain/services/stockService";
 import styles from "./StockItemRow.module.css";
 
 interface StockItemRowProps {
@@ -27,6 +32,12 @@ export function StockItemRow({
   if (showZone) metaParts.push(zoneLabel);
   if (formattedDate) metaParts.push(formattedDate);
 
+  const fillRatio = isMeasurableStockUnit(item.unit)
+    ? getStockFillRatio(item.qty, item.initialQty)
+    : null;
+  const showFillBar = fillRatio !== null && fillRatio < 1;
+  const fillPercent = fillRatio !== null ? Math.round(fillRatio * 100) : 100;
+
   return (
     <button
       type="button"
@@ -46,6 +57,21 @@ export function StockItemRow({
       <div className={styles.info}>
         <span className={styles.name}>{item.name}</span>
         <span className={styles.metaLine}>{metaParts.join(" · ")}</span>
+        {showFillBar ? (
+          <span
+            className={styles.fillTrack}
+            role="progressbar"
+            aria-label="Niveau restant"
+            aria-valuenow={fillPercent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <span
+              className={`${styles.fillBar} ${fillRatio <= 0.25 ? styles.fillBarLow : ""}`}
+              style={{ width: `${fillPercent}%` }}
+            />
+          </span>
+        ) : null}
       </div>
 
       <div className={styles.trailing}>

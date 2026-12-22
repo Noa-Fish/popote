@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { CalendarGrid, formatFrenchDate } from "../../../components/ui/DatePickerPopover";
-import { CalendarIcon } from "../../../components/ui/Icons";
+import { CalendarIcon, ChevronDownIcon, TrashIcon } from "../../../components/ui/Icons";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import {
@@ -12,7 +12,13 @@ import {
   type StockZone,
   type UpdateStockInput,
 } from "../../../domain/models/stock";
-import { offsetIsoDate } from "../../../domain/services/stockService";
+import {
+  computeStockFillLevels,
+  formatStockQty,
+  getUnitMinStep,
+  isMeasurableStockUnit,
+  offsetIsoDate,
+} from "../../../domain/services/stockService";
 import { normalizeText } from "../../../domain/services/textNormalizer";
 import styles from "./StockAddSheet.module.css";
 
@@ -127,8 +133,31 @@ export function StockAddSheet({
   const availableUnits: string[] = (STOCK_UNITS as readonly string[]).includes(unit)
     ? [...STOCK_UNITS]
     : [...STOCK_UNITS, unit];
+
   const presetTargets = DLC_PRESETS.map((p) => offsetIsoDate(p.days));
   const isCustomDateSelected = Boolean(expiresAt) && !presetTargets.includes(expiresAt);
+
+  // Live fill-level calculations (edit mode + measurable units only)
+  const parsedLiveQty = Number(qty.replace(",", "."));
+  const safeLiveQty = Number.isFinite(parsedLiveQty) && parsedLiveQty > 0 ? parsedLiveQty : 0;
+  const unitChanged = Boolean(
+    editingItem && editingItem.unit.trim().toLowerCase() !== unit.trim().toLowerCase()
+  );
+  const rawBase = editingItem
+    ? unitChanged
+      ? safeLiveQty > 0
+        ? safeLiveQty
+        : editingItem.qty
+      : editingItem.initialQty != null && editingItem.initialQty > 0
+        ? editingItem.initialQty
+        : editingItem.qty
+    : 0;
+  const effectiveBase = Math.max(rawBase, safeLiveQty);
+  const fillLevels =
+    isEditing && isMeasurableStockUnit(unit) && effectiveBase > 0
+      ? computeStockFillLevels(effectiveBase, unit)
+      : [];
+  const liveRatio = effectiveBase > 0 ? Math.min(1, safeLiveQty / effectiveBase) : 0;
 
   const handleSelectSuggestion = (ing: CatalogIngredient) => {
     setSelectedIngredient(ing);
@@ -224,16 +253,24 @@ export function StockAddSheet({
     }
   };
 
+  const zoneLabel = STOCK_ZONES.find((z) => z.value === zone)?.label ?? zone;
+  const formattedExp = formatFrenchDate(expiresAt);
+
   const title =
     sheetView === "date"
       ? "Calendrier DLC"
-      : isEditing
-        ? "Modifier l'article"
+      : isEditing && editingItem
+        ? editingItem.name
         : "Ajouter au stock";
+
+  const subtitle =
+    sheetView === "form" && isEditing && editingItem
+      ? [zoneLabel, formattedExp].filter(Boolean).join(" · ") || undefined
+      : undefined;
 
   const footer =
     sheetView !== "form" ? (
-      <div className={styles.footerActions}>
+      <div className={styles.footerBack}>
         <button
           type="button"
           className={styles.backBtn}
@@ -246,35 +283,28 @@ export function StockAddSheet({
       <div className={styles.footerEdit}>
         <button
           type="button"
-          className={styles.deleteBtn}
+          className={styles.deleteIconBtn}
+          aria-label="Supprimer l'article"
           disabled={submitting}
           onClick={() => void handleDelete()}
         >
-          Supprimer
-        </button>
-        <div className={styles.footerActions}>
-          <button type="button" className={styles.cancelBtn} onClick={handleClose}>
-            Annuler
-          </button>
-          <button
-            type="submit"
-            form="stock-add-form"
-            className={styles.submitBtn}
-            disabled={submitting}
-          >
-            {submitting ? "Enregistrement…" : "Enregistrer"}
-          </button>
-        </div>
-      </div>
-    ) : (
-      <div className={styles.footerActions}>
-        <button type="button" className={styles.cancelBtn} onClick={handleClose}>
-          Annuler
+          <TrashIcon className={styles.deleteIcon} />
         </button>
         <button
           type="submit"
           form="stock-add-form"
-          className={styles.submitBtn}
+          className={styles.submitBtnFull}
+          disabled={submitting}
+        >
+          {submitting ? "Enregistrement…" : "Enregistrer"}
+        </button>
+      </div>
+    ) : (
+      <div className={styles.footerEdit}>
+        <button
+          type="submit"
+          form="stock-add-form"
+          className={styles.submitBtnFull}
           disabled={submitting}
         >
           {submitting ? "Ajout…" : "Ajouter"}
@@ -287,6 +317,7 @@ export function StockAddSheet({
       open={open}
       onClose={sheetView !== "form" ? () => setSheetView("form") : handleClose}
       title={title}
+      subtitle={subtitle}
       footer={footer}
     >
       {sheetView === "date" ? (
@@ -306,18 +337,7 @@ export function StockAddSheet({
           noValidate
           onSubmit={(e) => void handleSubmit(e)}
         >
-          {isEditing && editingItem ? (
-            <div className={styles.itemHeader}>
-              {editingItem.imageUrl ? (
-                <SmartImage src={editingItem.imageUrl} alt="" className={styles.itemThumb} />
-              ) : (
-                <div className={styles.itemThumbFallback} aria-hidden="true">
-                  {editingItem.name.slice(0, 1).toUpperCase()}
-                </div>
-              )}
-              <span className={styles.itemName}>{editingItem.name}</span>
-            </div>
-          ) : (
+          {!isEditing ? (
             <div className={styles.field}>
               <label htmlFor="stock-ing-name" className={styles.label}>
                 Ingrédient
@@ -372,7 +392,55 @@ export function StockAddSheet({
                 </ul>
               ) : null}
             </div>
-          )}
+          ) : null}
+
+          {fillLevels.length > 0 ? (
+            <div className={styles.field}>
+              <div className={styles.fillHead}>
+                <span className={styles.label}>Niveau restant</span>
+                <span
+                  className={`${styles.fillRatioText} ${
+                    liveRatio <= 0.25 ? styles.fillRatioLow : ""
+                  }`}
+                >
+                  {formatStockQty(safeLiveQty, unit)} / {formatStockQty(effectiveBase, unit)}
+                </span>
+              </div>
+              <div className={styles.fillGrid} role="group" aria-label="Niveau restant">
+                {fillLevels.map((lvl) => {
+                  const isActive =
+                    !lvl.disabled && Math.abs(safeLiveQty - lvl.targetQty) < 1e-6;
+                  const barPct = Math.round(lvl.ratio * 100);
+                  const isLow = lvl.ratio <= 0.25;
+                  return (
+                    <button
+                      key={lvl.id}
+                      type="button"
+                      disabled={lvl.disabled}
+                      aria-label={lvl.ariaLabel}
+                      aria-pressed={isActive}
+                      className={`${styles.fillBtn} ${isActive ? styles.fillBtnActive : ""}`}
+                      onClick={() => {
+                        setQty(String(lvl.targetQty));
+                        if (qtyError) setQtyError(null);
+                        if (submitError) setSubmitError(null);
+                      }}
+                    >
+                      <span className={styles.fillMiniTrack} aria-hidden="true">
+                        <span
+                          className={`${styles.fillMiniBar} ${
+                            isLow ? styles.fillMiniBarLow : ""
+                          } ${lvl.disabled ? styles.fillMiniBarDisabled : ""}`}
+                          style={{ width: `${barPct}%` }}
+                        />
+                      </span>
+                      <span className={styles.fillPct}>{lvl.percentLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
 
           <div className={styles.field}>
             <label htmlFor="stock-ing-qty" className={styles.label}>
@@ -386,7 +454,7 @@ export function StockAddSheet({
                 onClick={() => {
                   const step = getStepDelta(unit);
                   const current = Number(qty.replace(",", "."));
-                  const minFloor = step >= 10 ? 10 : step < 1 ? 0.5 : 1;
+                  const minFloor = getUnitMinStep(unit);
                   const base = Number.isFinite(current) && current > 0 ? current : minFloor;
                   const next = Math.max(minFloor, Number((base - step).toFixed(2)));
                   setQty(String(next));
@@ -396,26 +464,50 @@ export function StockAddSheet({
               >
                 −
               </button>
-              <input
-                ref={qtyInputRef}
-                id="stock-ing-qty"
-                type="number"
-                inputMode="decimal"
-                step="any"
-                min="0.1"
-                className={`${styles.input} ${styles.qtyInput} ${shakeField === "qty" ? styles.inputShake : ""}`}
-                value={qty}
-                aria-invalid={Boolean(qtyError)}
-                aria-describedby={qtyError ? "stock-qty-error" : undefined}
+
+              <div
+                className={`${styles.qtyUnitGroup} ${qtyError ? styles.qtyUnitGroupError : ""} ${
+                  shakeField === "qty" ? styles.inputShake : ""
+                }`}
                 onAnimationEnd={() => {
                   if (shakeField === "qty") setShakeField(null);
                 }}
-                onChange={(e) => {
-                  setQty(e.target.value);
-                  if (qtyError) setQtyError(null);
-                  if (submitError) setSubmitError(null);
-                }}
-              />
+              >
+                <input
+                  ref={qtyInputRef}
+                  id="stock-ing-qty"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  min="0.01"
+                  className={styles.qtyInlineInput}
+                  value={qty}
+                  aria-invalid={Boolean(qtyError)}
+                  aria-describedby={qtyError ? "stock-qty-error" : undefined}
+                  onChange={(e) => {
+                    setQty(e.target.value);
+                    if (qtyError) setQtyError(null);
+                    if (submitError) setSubmitError(null);
+                  }}
+                />
+                <div className={styles.unitSelectWrap}>
+                  <select
+                    id="stock-ing-unit"
+                    aria-label="Unité"
+                    className={styles.unitSelect}
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                  >
+                    {availableUnits.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDownIcon className={styles.unitChevron} />
+                </div>
+              </div>
+
               <button
                 type="button"
                 className={styles.qtyStepBtn}
@@ -441,23 +533,6 @@ export function StockAddSheet({
           </div>
 
           <div className={styles.field}>
-            <span className={styles.label}>Unité</span>
-            <div className={styles.pillRow}>
-              {availableUnits.map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  aria-pressed={unit === u}
-                  className={`${styles.quickPill} ${unit === u ? styles.quickPillActive : ""}`}
-                  onClick={() => setUnit(u)}
-                >
-                  {u}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className={styles.field}>
             <span className={styles.label}>Zone de rangement</span>
             <div className={styles.pillRow}>
               {STOCK_ZONES.map((z) => (
@@ -479,7 +554,7 @@ export function StockAddSheet({
               <span className={styles.label}>Date limite (DLC optionnelle)</span>
               {expiresAt ? (
                 <span className={styles.dlcValue}>
-                  <span>{formatFrenchDate(expiresAt)}</span>
+                  <span>{formattedExp}</span>
                   <button
                     type="button"
                     className={styles.dlcClearBtn}

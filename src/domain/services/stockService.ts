@@ -80,6 +80,93 @@ export function formatStockQty(qty: number, unit: string): string {
   return `${formattedQty} ${label}`;
 }
 
+export interface StockFillLevel {
+  id: "presque_vide" | "moitie" | "entame" | "plein";
+  label: string;
+  percentLabel: string;
+  ariaLabel: string;
+  ratio: number;
+}
+
+export interface ComputedFillLevel extends StockFillLevel {
+  targetQty: number;
+  disabled: boolean;
+}
+
+export const STOCK_FILL_LEVELS: readonly StockFillLevel[] = [
+  { id: "presque_vide", label: "Presque vide", percentLabel: "25 %", ariaLabel: "Presque vide (25 %)", ratio: 0.25 },
+  { id: "moitie", label: "Moitié", percentLabel: "50 %", ariaLabel: "Moitié (50 %)", ratio: 0.5 },
+  { id: "entame", label: "Entamé", percentLabel: "75 %", ariaLabel: "Entamé (75 %)", ratio: 0.75 },
+  { id: "plein", label: "Plein", percentLabel: "100 %", ariaLabel: "Plein (100 %)", ratio: 1 },
+];
+
+const MEASURABLE_UNITS = new Set(["g", "kg", "ml", "cl", "l"]);
+
+export function isMeasurableStockUnit(unit: string): boolean {
+  return MEASURABLE_UNITS.has(unit.trim().toLowerCase());
+}
+
+export function getUnitMinStep(unit: string): number {
+  const norm = unit.trim().toLowerCase();
+  if (norm === "g" || norm === "ml") return 1;
+  if (norm === "cl") return 0.5;
+  if (norm === "kg" || norm === "l") return 0.01;
+  return 1;
+}
+
+export function roundQtyForUnit(value: number, unit: string): number {
+  const norm = unit.trim().toLowerCase();
+  if (norm === "g" || norm === "ml") return Math.round(value);
+  if (norm === "cl") return Math.round(value * 2) / 2;
+  if (norm === "kg" || norm === "l") return Math.round(value * 100) / 100;
+  return Number(value.toFixed(2));
+}
+
+/**
+ * Evaluates levels from 100% down to 25%: disables any level whose rounded quantity
+ * is <= 0 OR equals a higher level's already-kept rounded quantity.
+ * Returns items in display order (25%, 50%, 75%, 100%).
+ */
+export function computeStockFillLevels(
+  initialQty: number,
+  unit: string
+): ComputedFillLevel[] {
+  const seen = new Set<number>();
+  const computedDescending: ComputedFillLevel[] = [];
+
+  for (let i = STOCK_FILL_LEVELS.length - 1; i >= 0; i -= 1) {
+    const level = STOCK_FILL_LEVELS[i];
+    const targetQty = roundQtyForUnit(initialQty * level.ratio, unit);
+    const disabled = !Number.isFinite(targetQty) || targetQty <= 0 || seen.has(targetQty);
+    if (!disabled) {
+      seen.add(targetQty);
+    }
+    computedDescending.push({ ...level, targetQty, disabled });
+  }
+
+  return computedDescending.reverse();
+}
+
+export function getStockFillRatio(qty: number, initialQty?: number | null): number | null {
+  if (initialQty == null || !Number.isFinite(initialQty) || initialQty <= 0) return null;
+  if (!Number.isFinite(qty) || qty < 0) return 0;
+  return Math.max(0, Math.min(1, qty / initialQty));
+}
+
+export function resolveNextInitialQty(
+  current: Pick<StockItem, "qty" | "unit" | "initialQty">,
+  nextQty: number,
+  nextUnit: string
+): number {
+  const roundedNext = Number(nextQty.toFixed(2));
+  if (current.unit.trim().toLowerCase() !== nextUnit.trim().toLowerCase()) {
+    return roundedNext;
+  }
+  const prevBase =
+    current.initialQty != null && current.initialQty > 0 ? current.initialQty : current.qty;
+  return Number(Math.max(prevBase, roundedNext).toFixed(2));
+}
+
 export function sortStockByName(items: StockItem[]): StockItem[] {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
