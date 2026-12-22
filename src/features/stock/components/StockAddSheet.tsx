@@ -15,6 +15,7 @@ import {
 import {
   computeStockFillLevels,
   formatStockQty,
+  getStockFillTier,
   getUnitMinStep,
   isMeasurableStockUnit,
   offsetIsoDate,
@@ -158,6 +159,7 @@ export function StockAddSheet({
       ? computeStockFillLevels(effectiveBase, unit)
       : [];
   const liveRatio = effectiveBase > 0 ? Math.min(1, safeLiveQty / effectiveBase) : 0;
+  const liveTier = getStockFillTier(liveRatio);
 
   const handleSelectSuggestion = (ing: CatalogIngredient) => {
     setSelectedIngredient(ing);
@@ -398,11 +400,7 @@ export function StockAddSheet({
             <div className={styles.field}>
               <div className={styles.fillHead}>
                 <span className={styles.label}>Niveau restant</span>
-                <span
-                  className={`${styles.fillRatioText} ${
-                    liveRatio <= 0.25 ? styles.fillRatioLow : ""
-                  }`}
-                >
+                <span className={`${styles.fillRatioText} ${styles[`fillRatio_${liveTier}`]}`}>
                   {formatStockQty(safeLiveQty, unit)} / {formatStockQty(effectiveBase, unit)}
                 </span>
               </div>
@@ -410,7 +408,7 @@ export function StockAddSheet({
                 {fillLevels.map((lvl) => {
                   const isActive =
                     !lvl.disabled && Math.abs(safeLiveQty - lvl.targetQty) < 1e-6;
-                  const isLow = lvl.ratio <= 0.25;
+                  const levelTier = getStockFillTier(lvl.ratio);
                   return (
                     <button
                       key={lvl.id}
@@ -428,7 +426,7 @@ export function StockAddSheet({
                       <span className={styles.fillMiniTrack} aria-hidden="true">
                         <span
                           className={`${styles.fillMiniBar} ${
-                            isActive ? (isLow ? styles.fillMiniBarLow : styles.fillMiniBarActive) : ""
+                            isActive ? styles[`fillMiniBar_${levelTier}`] : ""
                           }`}
                           style={{ transform: `scaleX(${lvl.ratio})` }}
                         />

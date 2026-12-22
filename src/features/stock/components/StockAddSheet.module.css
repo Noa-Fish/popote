@@ -47,8 +47,17 @@
   font-variant-numeric: tabular-nums;
 }
 
-.fillRatioLow {
+.fillRatio_low {
+  color: var(--expired-text);
+}
+
+.fillRatio_mid,
+.fillRatio_high {
   color: var(--warning-text);
+}
+
+.fillRatio_full {
+  color: var(--success-text);
 }
 
 .fillGrid {
@@ -135,12 +144,20 @@
     background-color var(--dur-micro) var(--ease-out);
 }
 
-.fillMiniBarActive {
-  background: var(--coral);
+.fillMiniBar_low {
+  background: var(--fill-low);
 }
 
-.fillMiniBarLow {
-  background: var(--warning-fill);
+.fillMiniBar_mid {
+  background: var(--fill-mid);
+}
+
+.fillMiniBar_high {
+  background: var(--fill-high);
+}
+
+.fillMiniBar_full {
+  background: var(--fill-full);
 }
 
 .fillPct {

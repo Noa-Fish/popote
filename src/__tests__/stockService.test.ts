@@ -9,6 +9,7 @@ import {
   formatStockQty,
   getExpiryInfo,
   getStockFillRatio,
+  getStockFillTier,
   isMeasurableStockUnit,
   resolveNextInitialQty,
   sortStockByName,
@@ -80,6 +81,12 @@ describe("stockService", () => {
     expect(getStockFillRatio(500, 400)).toBe(1);
     expect(getStockFillRatio(200, null)).toBeNull();
     expect(getStockFillRatio(200, 0)).toBeNull();
+
+    expect(getStockFillTier(0.25)).toBe("low");
+    expect(getStockFillTier(0.5)).toBe("mid");
+    expect(getStockFillTier(0.75)).toBe("high");
+    expect(getStockFillTier(0.9)).toBe("full");
+    expect(getStockFillTier(1)).toBe("full");
   });
 
   it("computes 4 fill levels and disables duplicate or zero rounded targets", () => {

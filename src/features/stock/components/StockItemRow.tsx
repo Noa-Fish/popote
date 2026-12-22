@@ -6,6 +6,7 @@ import {
   formatStockQty,
   getExpiryInfo,
   getStockFillRatio,
+  getStockFillTier,
   isMeasurableStockUnit,
 } from "../../../domain/services/stockService";
 import styles from "./StockItemRow.module.css";
@@ -37,6 +38,7 @@ export function StockItemRow({
     : null;
   const showFillBar = fillRatio !== null && fillRatio < 1;
   const fillPercent = fillRatio !== null ? Math.round(fillRatio * 100) : 100;
+  const fillTier = fillRatio !== null ? getStockFillTier(fillRatio) : "full";
 
   return (
     <button
@@ -67,7 +69,7 @@ export function StockItemRow({
             aria-valuemax={100}
           >
             <span
-              className={`${styles.fillBar} ${fillRatio <= 0.25 ? styles.fillBarLow : ""}`}
+              className={`${styles.fillBar} ${styles[`fillBar_${fillTier}`]}`}
               style={{ transform: `scaleX(${fillRatio})` }}
             />
           </span>

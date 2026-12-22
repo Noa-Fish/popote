@@ -109,8 +109,20 @@
   transition: transform var(--dur-short) var(--ease-out);
 }
 
-.fillBarLow {
-  background: var(--warning-fill);
+.fillBar_low {
+  background: var(--fill-low);
+}
+
+.fillBar_mid {
+  background: var(--fill-mid);
+}
+
+.fillBar_high {
+  background: var(--fill-high);
+}
+
+.fillBar_full {
+  background: var(--fill-full);
 }
 
 @media (prefers-reduced-motion: reduce) {

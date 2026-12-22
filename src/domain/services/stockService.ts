@@ -153,6 +153,15 @@ export function getStockFillRatio(qty: number, initialQty?: number | null): numb
   return Math.max(0, Math.min(1, qty / initialQty));
 }
 
+export type StockFillTier = "low" | "mid" | "high" | "full";
+
+export function getStockFillTier(ratio: number): StockFillTier {
+  if (ratio <= 0.25) return "low";
+  if (ratio <= 0.5) return "mid";
+  if (ratio <= 0.75) return "high";
+  return "full";
+}
+
 export function resolveNextInitialQty(
   current: Pick<StockItem, "qty" | "unit" | "initialQty">,
   nextQty: number,

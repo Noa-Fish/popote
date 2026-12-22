@@ -13,7 +13,10 @@
   --coral-tint-strong: rgba(200, 62, 35, 0.16);
   --coral-soft: #fbece8;
   --track-bg: #efe7de;
-  --warning-fill: #d97706;
+  --fill-low: #dc2626;
+  --fill-mid: #ea580c;
+  --fill-high: #b57f00;
+  --fill-full: #157347;
   --blue: #0064d1;
   --focus-ring: #0064d1;
   --gold: #f5b423;
