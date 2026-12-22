@@ -217,6 +217,12 @@
   height: 19px;
 }
 
+@media (max-width: 767px) {
+  .printActionBtn {
+    display: none;
+  }
+}
+
 .actionToast {
   text-align: center;
   font-size: 0.8rem;
@@ -409,10 +415,11 @@
 .optPill {
   position: absolute;
   left: 50%;
-  bottom: -6px;
+  bottom: -8px;
   transform: translateX(-50%);
   background: var(--kale);
   color: #ffffff;
+  border: 1.5px solid var(--surface);
   font-size: 0.7rem;
   font-weight: 700;
   padding: 2px 9px;

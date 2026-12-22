@@ -80,6 +80,7 @@ export function HouseholdPage() {
   } = useHousehold();
 
   const [members, setMembers] = useState<HouseholdMember[]>([]);
+  const [membersLoading, setMembersLoading] = useState(true);
   const [invites, setInvites] = useState<HouseholdInvite[]>([]);
   const [firstName, setFirstName] = useState("");
   const [savedFirstName, setSavedFirstName] = useState("");
@@ -123,8 +124,10 @@ export function HouseholdPage() {
     if (!client || !user || needsHousehold || activeHousehold.mode !== "cloud") {
       setMembers([]);
       setInvites([]);
+      setMembersLoading(false);
       return;
     }
+    setMembersLoading(true);
     try {
       const m = await listHouseholdMembers(client, targetHouseholdId);
       if (activeHouseholdIdRef.current === targetHouseholdId) {
@@ -140,6 +143,10 @@ export function HouseholdPage() {
       }
     } catch {
       // Offline: keep last known state without blocking the page
+    } finally {
+      if (activeHouseholdIdRef.current === targetHouseholdId) {
+        setMembersLoading(false);
+      }
     }
   }, [client, user, needsHousehold, activeHousehold.id, activeHousehold.mode, isOwner]);
 
@@ -527,7 +534,13 @@ export function HouseholdPage() {
                     })}
                   </ul>
                 ) : (
-                  <p className={styles.meta}>Aucun membre chargé (hors ligne).</p>
+                  <p className={styles.meta}>
+                    {membersLoading && isOnline
+                      ? "Chargement des membres…"
+                      : !isOnline
+                        ? "Membres indisponibles hors ligne."
+                        : "Aucun membre à afficher."}
+                  </p>
                 )}
 
                 {isOwner ? (
@@ -691,13 +704,6 @@ export function HouseholdPage() {
               <h2 className={styles.cardTitle}>Compte &amp; profil</h2>
               <p className={styles.meta}>{user.email}</p>
             </div>
-            <button
-              type="button"
-              className={styles.dangerBtn}
-              onClick={() => void signOut()}
-            >
-              Se déconnecter
-            </button>
           </div>
 
           <form
@@ -740,6 +746,16 @@ export function HouseholdPage() {
               </p>
             ) : null}
           </form>
+
+          <div className={styles.accountFooter}>
+            <button
+              type="button"
+              className={`${styles.ghostBtn} ${styles.ghostDanger}`}
+              onClick={() => void signOut()}
+            >
+              Se déconnecter
+            </button>
+          </div>
         </section>
       ) : null}
 
