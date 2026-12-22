@@ -10,10 +10,9 @@ import { FilterBottomSheet } from "../components/FilterBottomSheet";
 import { RecipeCard } from "../components/RecipeCard";
 import { RecipeSearchBar } from "../components/RecipeSearchBar";
 import { RecipeToolbar } from "../components/RecipeToolbar";
-import { useRecipeFilters } from "../context/RecipeFiltersContext";
+import { CATALOG_PAGE_SIZE, useRecipeFilters } from "../context/RecipeFiltersContext";
 import styles from "./RecipesCatalogPage.module.css";
 
-const PAGE_SIZE = 30;
 const SKELETON_COUNT = 10;
 
 export function RecipesCatalogPage() {
@@ -29,6 +28,12 @@ export function RecipesCatalogPage() {
   } = useHousehold();
   const {
     filters,
+    visibleCount,
+    setVisibleCount,
+    lastViewedRecipeId,
+    rememberViewedRecipe,
+    peekPendingScroll,
+    consumePendingScroll,
     setQuickFilter,
     setSearchQuery,
     addIngredientFilter,
@@ -42,7 +47,6 @@ export function RecipesCatalogPage() {
   } = useRecipeFilters();
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
   const filteredRecipes = useMemo(
@@ -51,10 +55,6 @@ export function RecipesCatalogPage() {
   );
 
   const activeAdvancedCount = useMemo(() => countActiveAdvancedFilters(filters), [filters]);
-
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [filters]);
 
   const hasMore = visibleCount < filteredRecipes.length;
 
@@ -66,19 +66,73 @@ export function RecipesCatalogPage() {
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
-          setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredRecipes.length));
+          setVisibleCount((prev) => Math.min(prev + CATALOG_PAGE_SIZE, filteredRecipes.length));
         }
       },
       { rootMargin: "320px" }
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMore, filteredRecipes.length]);
+  }, [hasMore, filteredRecipes.length, setVisibleCount]);
 
   const visibleRecipes = useMemo(
     () => filteredRecipes.slice(0, visibleCount),
     [filteredRecipes, visibleCount]
   );
+
+  // Restore exact card viewport position when returning from a recipe detail page.
+  // Peek first and consume only after the scroll commits so React StrictMode double-mounts stay safe.
+  useEffect(() => {
+    if (isLoading || visibleRecipes.length === 0) return;
+    const saved = peekPendingScroll();
+    if (!saved) return;
+
+    const scrollToInstant = (top: number) => {
+      try {
+        window.scrollTo({ top, behavior: "instant" as ScrollBehavior });
+      } catch {
+        window.scrollTo(0, top);
+      }
+    };
+
+    let raf1 = 0;
+    let raf2 = 0;
+
+    raf1 = window.requestAnimationFrame(() => {
+      scrollToInstant(saved.scrollY);
+      raf2 = window.requestAnimationFrame(() => {
+        consumePendingScroll();
+        if (!lastViewedRecipeId) return;
+        const cardEl = Array.from(document.querySelectorAll<HTMLElement>("[data-recipe-id]")).find(
+          (el) => el.dataset.recipeId === lastViewedRecipeId
+        );
+        if (!cardEl) return;
+
+        const rect = cardEl.getBoundingClientRect();
+        if (saved.cardOffsetTop !== null) {
+          const delta = rect.top - saved.cardOffsetTop;
+          if (Math.abs(delta) > 1) {
+            scrollToInstant(Math.max(0, window.scrollY + delta));
+          }
+          return;
+        }
+
+        const viewportH = window.innerHeight || document.documentElement.clientHeight;
+        if (rect.bottom < 0 || rect.top > viewportH) {
+          try {
+            cardEl.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
+          } catch {
+            cardEl.scrollIntoView?.({ block: "center" });
+          }
+        }
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [isLoading, visibleRecipes.length, lastViewedRecipeId, peekPendingScroll, consumePendingScroll]);
 
   const isInitialSyncing = recipes.length === 0 && isSyncingCatalog;
 
@@ -163,6 +217,8 @@ export function RecipesCatalogPage() {
                 priority={idx < 4}
                 isFavorite={favoriteIds.has(recipe.id)}
                 favoriteDisabled={!isOnline}
+                isLastViewed={recipe.id === lastViewedRecipeId}
+                onOpenRecipe={rememberViewedRecipe}
                 onToggleFavorite={(id) => void toggleFavorite(id).catch(() => {})}
               />
             ))}
@@ -174,10 +230,10 @@ export function RecipesCatalogPage() {
                 type="button"
                 className={styles.loadMoreBtn}
                 onClick={() =>
-                  setVisibleCount((prev) => Math.min(prev + PAGE_SIZE, filteredRecipes.length))
+                  setVisibleCount((prev) => Math.min(prev + CATALOG_PAGE_SIZE, filteredRecipes.length))
                 }
               >
-                Afficher {Math.min(PAGE_SIZE, remainingCount)} recettes de plus (
+                Afficher {Math.min(CATALOG_PAGE_SIZE, remainingCount)} recettes de plus (
                 {remainingCount.toLocaleString("fr-FR")} restantes)
               </button>
             </div>

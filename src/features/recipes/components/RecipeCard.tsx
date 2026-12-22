@@ -10,7 +10,9 @@ interface RecipeCardProps {
   recipe: Recipe;
   isFavorite: boolean;
   favoriteDisabled?: boolean;
+  isLastViewed?: boolean;
   priority?: boolean;
+  onOpenRecipe?: (recipeId: string) => void;
   onToggleFavorite: (recipeId: string) => void;
 }
 
@@ -18,13 +20,21 @@ export function RecipeCard({
   recipe,
   isFavorite,
   favoriteDisabled = false,
+  isLastViewed = false,
   priority = false,
+  onOpenRecipe,
   onToggleFavorite,
 }: RecipeCardProps) {
   const detailPath = `/recettes/${encodeURIComponent(recipe.slug)}`;
 
   return (
-    <article className={styles.card}>
+    <article
+      data-recipe-id={recipe.id}
+      className={`${styles.card} ${isLastViewed ? styles.cardLastViewed : ""}`}
+    >
+      {isLastViewed ? (
+        <span className={styles.lastViewedBadge}>Vue à l&apos;instant</span>
+      ) : null}
       <div className={styles.imageWrap}>
         <SmartImage
           src={recipe.image}
@@ -63,7 +73,11 @@ export function RecipeCard({
             <HeartIcon filled={isFavorite} />
           </button>
 
-          <Link to={detailPath} className={styles.viewBtn}>
+          <Link
+            to={detailPath}
+            className={styles.viewBtn}
+            onClick={() => onOpenRecipe?.(recipe.id)}
+          >
             Voir la recette
           </Link>
         </div>

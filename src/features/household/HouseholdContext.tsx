@@ -96,6 +96,7 @@ interface HouseholdContextValue {
   ingredients: RawIngredient[];
   ingredientCatalog: Map<string, CatalogIngredient>;
   favoriteIds: Set<string>;
+  removedFavoriteUndo: { id: string; title: string } | null;
   stockItems: StockItem[];
   isLoading: boolean;
   error: string | null;
@@ -107,6 +108,7 @@ interface HouseholdContextValue {
   joinHouseholdByCode: (code: string) => Promise<Household | null>;
   refreshHouseholds: () => Promise<Household[]>;
   toggleFavorite: (recipeId: string) => Promise<void>;
+  undoRemoveFavorite: () => Promise<void>;
   addStockItem: (input: AddStockInput) => Promise<StockItem>;
   updateStockItem: (uid: string, patch: UpdateStockInput) => Promise<void>;
   removeStockItem: (uid: string) => Promise<void>;
@@ -137,6 +139,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [ingredients, setIngredients] = useState<RawIngredient[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
+  const [removedFavoriteUndo, setRemovedFavoriteUndo] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncingCatalog, setIsSyncingCatalog] = useState(false);
@@ -147,6 +153,23 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   isOnlineRef.current = isOnline;
   const activeHouseholdIdRef = useRef(activeHousehold.id);
   activeHouseholdIdRef.current = activeHousehold.id;
+  const favoriteUndoTimerRef = useRef<number | null>(null);
+
+  const clearFavoriteUndo = useCallback(() => {
+    if (favoriteUndoTimerRef.current !== null) {
+      window.clearTimeout(favoriteUndoTimerRef.current);
+      favoriteUndoTimerRef.current = null;
+    }
+    setRemovedFavoriteUndo(null);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (favoriteUndoTimerRef.current !== null) {
+        window.clearTimeout(favoriteUndoTimerRef.current);
+      }
+    };
+  }, []);
 
   const loadHouseholdData = useCallback(
     async (householdId: string) => {
@@ -340,12 +363,13 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     async (householdId: string) => {
       const target = households.find((h) => h.id === householdId);
       if (!target) return;
+      clearFavoriteUndo();
       setActiveHousehold(target);
       writeCachedHouseholdId(target.id);
       await loadHouseholdData(target.id);
       await refreshActiveHousehold(target.id);
     },
-    [households, loadHouseholdData, refreshActiveHousehold]
+    [households, clearFavoriteUndo, loadHouseholdData, refreshActiveHousehold]
   );
 
   const createHousehold = useCallback(
@@ -356,6 +380,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const created = await createCloudHousehold(client, name);
       const nextList = await refreshHouseholds();
       const target = nextList.find((h) => h.id === created.id) ?? created;
+      clearFavoriteUndo();
       setNeedsHousehold(false);
       setActiveHousehold(target);
       writeCachedHouseholdId(target.id);
@@ -363,7 +388,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       await refreshActiveHousehold(target.id);
       return target;
     },
-    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
+    [client, user, refreshHouseholds, clearFavoriteUndo, loadHouseholdData, refreshActiveHousehold]
   );
 
   const renameHousehold = useCallback(
@@ -388,6 +413,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       await deleteCloudHousehold(client, householdId);
       const nextList = await refreshHouseholds();
       const nextActive = nextList[0] ?? null;
+      clearFavoriteUndo();
       if (!nextActive) {
         setNeedsHousehold(true);
         setFavoriteIds(new Set());
@@ -400,7 +426,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       await loadHouseholdData(nextActive.id);
       await refreshActiveHousehold(nextActive.id);
     },
-    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
+    [client, user, refreshHouseholds, clearFavoriteUndo, loadHouseholdData, refreshActiveHousehold]
   );
 
   const leaveHousehold = useCallback(
@@ -409,6 +435,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       await leaveCloudHousehold(client, householdId, user.id);
       const nextList = await refreshHouseholds();
       const nextActive = nextList[0] ?? null;
+      clearFavoriteUndo();
       if (!nextActive) {
         setNeedsHousehold(true);
         setFavoriteIds(new Set());
@@ -421,7 +448,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       await loadHouseholdData(nextActive.id);
       await refreshActiveHousehold(nextActive.id);
     },
-    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
+    [client, user, refreshHouseholds, clearFavoriteUndo, loadHouseholdData, refreshActiveHousehold]
   );
 
   const joinHouseholdByCode = useCallback(
@@ -433,6 +460,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       const nextList = await refreshHouseholds();
       const target = nextList.find((h) => h.id === joinedId) ?? null;
       if (target) {
+        clearFavoriteUndo();
         setNeedsHousehold(false);
         setActiveHousehold(target);
         writeCachedHouseholdId(target.id);
@@ -441,7 +469,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       }
       return target;
     },
-    [client, user, refreshHouseholds, loadHouseholdData, refreshActiveHousehold]
+    [client, user, refreshHouseholds, clearFavoriteUndo, loadHouseholdData, refreshActiveHousehold]
   );
 
   const ingredientCatalog = useMemo(
@@ -459,15 +487,52 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         else next.add(recipeId);
         return next;
       });
+      if (wasFav) {
+        const title = recipes.find((r) => r.id === recipeId)?.title ?? "Recette";
+        if (favoriteUndoTimerRef.current !== null) {
+          window.clearTimeout(favoriteUndoTimerRef.current);
+        }
+        setRemovedFavoriteUndo({ id: recipeId, title });
+        favoriteUndoTimerRef.current = window.setTimeout(() => {
+          favoriteUndoTimerRef.current = null;
+          setRemovedFavoriteUndo(null);
+        }, 6000);
+      } else if (removedFavoriteUndo?.id === recipeId) {
+        clearFavoriteUndo();
+      }
       try {
         await storage.interactions.setFavorite(activeHousehold.id, recipeId, !wasFav);
       } catch (err) {
         setFavoriteIds(previous);
+        if (wasFav) {
+          clearFavoriteUndo();
+        }
         throw err;
       }
     },
-    [storage, activeHousehold.id, favoriteIds]
+    [storage, activeHousehold.id, favoriteIds, recipes, removedFavoriteUndo, clearFavoriteUndo]
   );
+
+  const undoRemoveFavorite = useCallback(async () => {
+    const target = removedFavoriteUndo;
+    if (!target) return;
+    clearFavoriteUndo();
+    setFavoriteIds((prev) => {
+      const next = new Set(prev);
+      next.add(target.id);
+      return next;
+    });
+    try {
+      await storage.interactions.setFavorite(activeHousehold.id, target.id, true);
+    } catch (err) {
+      setFavoriteIds((prev) => {
+        const next = new Set(prev);
+        next.delete(target.id);
+        return next;
+      });
+      throw err;
+    }
+  }, [storage, activeHousehold.id, removedFavoriteUndo, clearFavoriteUndo]);
 
   const reloadStock = useCallback(async () => {
     const next = await storage.stock.listStock(activeHousehold.id);
@@ -574,6 +639,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ingredients,
       ingredientCatalog,
       favoriteIds,
+      removedFavoriteUndo,
       stockItems,
       isLoading,
       error,
@@ -585,6 +651,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       joinHouseholdByCode,
       refreshHouseholds,
       toggleFavorite,
+      undoRemoveFavorite,
       addStockItem,
       updateStockItem,
       removeStockItem,
@@ -602,6 +669,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       ingredients,
       ingredientCatalog,
       favoriteIds,
+      removedFavoriteUndo,
       stockItems,
       isLoading,
       error,
@@ -613,6 +681,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       joinHouseholdByCode,
       refreshHouseholds,
       toggleFavorite,
+      undoRemoveFavorite,
       addStockItem,
       updateStockItem,
       removeStockItem,

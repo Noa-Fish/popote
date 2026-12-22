@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BottomNav } from "../components/ui/BottomNav";
 import { OfflineBanner } from "../components/ui/OfflineBanner";
 import { Topbar } from "../components/ui/Topbar";
+import { UndoToast } from "../components/ui/UndoToast";
 import { useHousehold } from "../features/household/HouseholdContext";
 
 interface AppShellProps {
@@ -9,7 +10,7 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { stockItems, isOnline } = useHousehold();
+  const { stockItems, isOnline, removedFavoriteUndo, undoRemoveFavorite } = useHousehold();
 
   return (
     <>
@@ -20,6 +21,17 @@ export function AppShell({ children }: AppShellProps) {
       <OfflineBanner isOnline={isOnline} />
       {children}
       <BottomNav stockCount={stockItems.length} />
+      {removedFavoriteUndo ? (
+        <UndoToast
+          message={
+            <>
+              <strong>{removedFavoriteUndo.title}</strong> retirée des favoris.
+            </>
+          }
+          disabled={!isOnline}
+          onUndo={() => void undoRemoveFavorite().catch(() => {})}
+        />
+      ) : null}
     </>
   );
 }

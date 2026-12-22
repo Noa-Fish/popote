@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { UndoToast } from "../../../components/ui/UndoToast";
 import { STOCK_ZONES, type StockItem, type StockZone } from "../../../domain/models/stock";
 import { filterStockItems } from "../../../domain/services/stockService";
 import { useHousehold } from "../../household/HouseholdContext";
@@ -171,19 +172,15 @@ export function StockPage() {
       ) : null}
 
       {undoItem ? (
-        <div className={styles.undoBar} role="status" aria-live="polite">
-          <span>
-            <strong>{undoItem.name}</strong> retiré du stock.
-          </span>
-          <button
-            type="button"
-            className={styles.undoBtn}
-            disabled={!isOnline}
-            onClick={() => void handleUndo()}
-          >
-            Annuler
-          </button>
-        </div>
+        <UndoToast
+          message={
+            <>
+              <strong>{undoItem.name}</strong> retiré du stock.
+            </>
+          }
+          disabled={!isOnline}
+          onUndo={() => void handleUndo()}
+        />
       ) : null}
 
       {isLoading ? (
