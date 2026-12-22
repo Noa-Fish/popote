@@ -160,8 +160,22 @@ describe("CloudFirstSupabaseAdapter", () => {
     });
     expect(merged.uid).toBe(added.uid);
     expect(merged.qty).toBe(300);
+    expect(merged.initialQty).toBe(300);
     expect(mock.store.household_stock).toHaveLength(1);
     expect(mock.store.household_stock[0].qty).toBe(300);
+    expect(mock.store.household_stock[0].initial_qty).toBe(300);
+
+    const decreased = await adapter.stock.updateStockItem(DEFAULT_LOCAL_HOUSEHOLD.id, added.uid, {
+      qty: 150,
+    });
+    expect(decreased?.qty).toBe(150);
+    expect(decreased?.initialQty).toBe(300);
+    expect(mock.store.household_stock[0].initial_qty).toBe(300);
+
+    // Pull maps initial_qty back into StockItem.initialQty
+    const pulled = await adapter.refreshHousehold!(DEFAULT_LOCAL_HOUSEHOLD.id);
+    expect(pulled).toBe(true);
+    expect((await adapter.stock.listStock(DEFAULT_LOCAL_HOUSEHOLD.id))[0].initialQty).toBe(300);
 
     await adapter.interactions.setFavorite(DEFAULT_LOCAL_HOUSEHOLD.id, "rec-1", true);
     await adapter.interactions.saveNote(DEFAULT_LOCAL_HOUSEHOLD.id, "rec-1", "Parfait !");
@@ -190,6 +204,7 @@ describe("CloudFirstSupabaseAdapter", () => {
       ingredient_id: "",
       name: "Noix",
       qty: 1,
+      initial_qty: 2,
       unit: "paquet",
       zone: "placard",
       expires_at: "",

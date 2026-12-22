@@ -12,6 +12,8 @@
   align-items: center;
   gap: 12px;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition: background-color var(--dur-micro) var(--ease-out);
@@ -85,6 +87,48 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
+}
+
+.fillTrack {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--track-bg);
+  overflow: hidden;
+}
+
+.fillBar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--coral);
+  transform-origin: left center;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.fillBar_low {
+  background: var(--fill-low);
+}
+
+.fillBar_mid {
+  background: var(--fill-mid);
+}
+
+.fillBar_high {
+  background: var(--fill-high);
+}
+
+.fillBar_full {
+  background: var(--fill-full);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fillBar {
+    transition: none;
+  }
 }
 
 .trailing {

@@ -30,6 +30,7 @@ export interface StockItem {
   ingredientId: string;
   name: string;
   qty: number;
+  initialQty?: number | null;
   unit: string;
   zone: StockZone;
   expiresAt: string; // YYYY-MM-DD or ""

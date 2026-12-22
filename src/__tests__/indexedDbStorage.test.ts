@@ -124,16 +124,39 @@ describe("IndexedDbStorageAdapter & DataPack", () => {
       expiresAt: "2026-12-20",
     });
 
+    expect(first.initialQty).toBe(1);
     expect(merged.uid).toBe(first.uid);
     expect(merged.qty).toBe(2.5);
+    expect(merged.initialQty).toBe(2.5);
+
+    const separateDlc = await storage.stock.addStockItem(household.id, {
+      name: "Lait",
+      qty: 1,
+      unit: "L",
+      zone: "frigo",
+      expiresAt: "2026-12-28",
+    });
+    expect(separateDlc.uid).not.toBe(first.uid);
+    expect(separateDlc.initialQty).toBe(1);
 
     const updated = await storage.stock.updateStockItem(household.id, first.uid, {
       qty: 1,
       zone: "placard",
     });
     expect(updated?.qty).toBe(1);
+    expect(updated?.initialQty).toBe(2.5);
     expect(updated?.zone).toBe("placard");
 
+    const raised = await storage.stock.updateStockItem(household.id, first.uid, { qty: 3 });
+    expect(raised?.initialQty).toBe(3);
+
+    const unitReset = await storage.stock.updateStockItem(household.id, first.uid, {
+      qty: 500,
+      unit: "ml",
+    });
+    expect(unitReset?.initialQty).toBe(500);
+
+    await storage.stock.removeStockItem(household.id, separateDlc.uid);
     await storage.stock.updateStockItem(household.id, first.uid, { qty: 0 });
     expect(await storage.stock.listStock(household.id)).toEqual([]);
   });

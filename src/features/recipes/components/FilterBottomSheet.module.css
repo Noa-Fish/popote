@@ -45,9 +45,9 @@
 }
 
 .chipOptActive {
-  background: var(--coral);
+  background: var(--espresso);
   color: #ffffff;
-  border-color: var(--coral);
+  border-color: var(--espresso);
 }
 
 .selectedChips {

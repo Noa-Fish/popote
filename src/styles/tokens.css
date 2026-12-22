@@ -11,6 +11,15 @@
   --terracotta: #a9321b;
   --coral-tint: rgba(200, 62, 35, 0.1);
   --coral-tint-strong: rgba(200, 62, 35, 0.16);
+  --coral-soft: #fbece8;
+  --espresso: #4a352a;
+  --espresso-tint: rgba(74, 53, 42, 0.08);
+  --espresso-tint-strong: rgba(74, 53, 42, 0.14);
+  --track-bg: #efe7de;
+  --fill-low: #dc2626;
+  --fill-mid: #ea580c;
+  --fill-high: #b57f00;
+  --fill-full: #157347;
   --blue: #0064d1;
   --focus-ring: #0064d1;
   --gold: #f5b423;
