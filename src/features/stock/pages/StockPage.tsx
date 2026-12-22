@@ -120,11 +120,6 @@ export function StockPage() {
     <main id="main-content" className={styles.page}>
       <section className={styles.header}>
         <h1 className={styles.title}>Mon stock</h1>
-        {stockItems.length > 0 ? (
-          <span className={styles.count}>
-            {stockItems.length} article{stockItems.length > 1 ? "s" : ""}
-          </span>
-        ) : null}
       </section>
 
       {stockItems.length > 0 ? (

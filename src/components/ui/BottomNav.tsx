@@ -2,10 +2,10 @@ import { Link, useLocation } from "react-router-dom";
 import styles from "./BottomNav.module.css";
 
 interface BottomNavProps {
-  stockCount: number;
+  urgentStockCount: number;
 }
 
-export function BottomNav({ stockCount }: BottomNavProps) {
+export function BottomNav({ urgentStockCount }: BottomNavProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
   const isStockRoute = pathname === "/stock";
@@ -86,7 +86,14 @@ export function BottomNav({ stockCount }: BottomNavProps) {
               />
             </g>
           </svg>
-          {stockCount > 0 ? <span className={styles.badge}>{stockCount}</span> : null}
+          {urgentStockCount > 0 ? (
+            <span
+              className={styles.badge}
+              aria-label={`${urgentStockCount} aliment${urgentStockCount > 1 ? "s" : ""} à DLC proche`}
+            >
+              {urgentStockCount}
+            </span>
+          ) : null}
         </span>
         <span className={styles.label}>Stock</span>
       </Link>

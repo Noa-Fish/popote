@@ -3,10 +3,10 @@ import { PopoteLogoMark } from "./Icons";
 import styles from "./Topbar.module.css";
 
 interface TopbarProps {
-  stockCount: number;
+  urgentStockCount: number;
 }
 
-export function Topbar({ stockCount }: TopbarProps) {
+export function Topbar({ urgentStockCount }: TopbarProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
   const isStockRoute = pathname === "/stock";
@@ -34,7 +34,14 @@ export function Topbar({ stockCount }: TopbarProps) {
             className={`${styles.navTab} ${isStockRoute ? styles.navTabActive : ""}`}
           >
             <span>Stock</span>
-            {stockCount > 0 ? <span className={styles.navCount}>{stockCount}</span> : null}
+            {urgentStockCount > 0 ? (
+              <span
+                className={styles.navCount}
+                aria-label={`${urgentStockCount} aliment${urgentStockCount > 1 ? "s" : ""} à DLC proche`}
+              >
+                {urgentStockCount}
+              </span>
+            ) : null}
           </Link>
           <Link
             to="/foyer"

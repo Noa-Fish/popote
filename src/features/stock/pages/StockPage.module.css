@@ -32,14 +32,6 @@
   color: var(--text);
 }
 
-.count {
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .addBtn {
   min-height: 44px;
   padding: 0 20px;
