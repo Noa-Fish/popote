@@ -31,7 +31,7 @@ export function RecipesCatalogPage() {
     visibleCount,
     setVisibleCount,
     lastViewedRecipeId,
-    pendingScrollY,
+    pendingScroll,
     rememberViewedRecipe,
     consumePendingScroll,
     setQuickFilter,
@@ -80,24 +80,39 @@ export function RecipesCatalogPage() {
     [filteredRecipes, visibleCount]
   );
 
-  // Restore scroll position when returning from a recipe detail page.
+  // Restore exact card viewport position when returning from a recipe detail page.
   useEffect(() => {
-    if (isLoading || pendingScrollY === null || visibleRecipes.length === 0) return;
-    const targetY = consumePendingScroll();
-    if (targetY === null) return;
+    if (isLoading || pendingScroll === null || visibleRecipes.length === 0) return;
+    const saved = consumePendingScroll();
+    if (!saved) return;
 
     const rafId = window.requestAnimationFrame(() => {
       try {
-        window.scrollTo({ top: targetY, behavior: "instant" as ScrollBehavior });
+        window.scrollTo({ top: saved.scrollY, behavior: "instant" as ScrollBehavior });
       } catch {
-        window.scrollTo(0, targetY);
+        window.scrollTo(0, saved.scrollY);
       }
+
       if (!lastViewedRecipeId) return;
       const cardEl = Array.from(document.querySelectorAll<HTMLElement>("[data-recipe-id]")).find(
         (el) => el.dataset.recipeId === lastViewedRecipeId
       );
       if (!cardEl) return;
+
       const rect = cardEl.getBoundingClientRect();
+      if (saved.cardOffsetTop !== null) {
+        const delta = rect.top - saved.cardOffsetTop;
+        if (Math.abs(delta) > 2) {
+          const nextY = Math.max(0, window.scrollY + delta);
+          try {
+            window.scrollTo({ top: nextY, behavior: "instant" as ScrollBehavior });
+          } catch {
+            window.scrollTo(0, nextY);
+          }
+        }
+        return;
+      }
+
       const viewportH = window.innerHeight || document.documentElement.clientHeight;
       if (rect.bottom < 0 || rect.top > viewportH) {
         try {
@@ -109,7 +124,7 @@ export function RecipesCatalogPage() {
     });
 
     return () => window.cancelAnimationFrame(rafId);
-  }, [isLoading, pendingScrollY, visibleRecipes.length, lastViewedRecipeId, consumePendingScroll]);
+  }, [isLoading, pendingScroll, visibleRecipes.length, lastViewedRecipeId, consumePendingScroll]);
 
   const isInitialSyncing = recipes.length === 0 && isSyncingCatalog;
 

@@ -83,14 +83,19 @@ function serializeFiltersToParams(filters: RecipeFilterState): URLSearchParams {
   return params;
 }
 
+interface PendingScrollState {
+  scrollY: number;
+  cardOffsetTop: number | null;
+}
+
 interface RecipeFiltersContextValue {
   filters: RecipeFilterState;
   visibleCount: number;
   setVisibleCount: Dispatch<SetStateAction<number>>;
   lastViewedRecipeId: string | null;
-  pendingScrollY: number | null;
+  pendingScroll: PendingScrollState | null;
   rememberViewedRecipe: (recipeId: string) => void;
-  consumePendingScroll: () => number | null;
+  consumePendingScroll: () => PendingScrollState | null;
   setQuickFilter: (mode: QuickFilterMode) => void;
   setSearchQuery: (q: string) => void;
   addIngredientFilter: (nameLower: string) => void;
@@ -113,9 +118,9 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   );
   const [visibleCount, setVisibleCount] = useState<number>(CATALOG_PAGE_SIZE);
   const [lastViewedRecipeId, setLastViewedRecipeId] = useState<string | null>(null);
-  const [pendingScrollY, setPendingScrollY] = useState<number | null>(null);
-  const pendingScrollYRef = useRef<number | null>(null);
-  pendingScrollYRef.current = pendingScrollY;
+  const [pendingScroll, setPendingScroll] = useState<PendingScrollState | null>(null);
+  const pendingScrollRef = useRef<PendingScrollState | null>(null);
+  pendingScrollRef.current = pendingScroll;
 
   useEffect(() => {
     if (location.pathname !== "/") return;
@@ -130,23 +135,33 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   const resetScrollContext = useCallback(() => {
     setVisibleCount(CATALOG_PAGE_SIZE);
     setLastViewedRecipeId(null);
-    setPendingScrollY(null);
-    pendingScrollYRef.current = null;
+    setPendingScroll(null);
+    pendingScrollRef.current = null;
   }, []);
 
   const rememberViewedRecipe = useCallback((recipeId: string) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    let cardOffsetTop: number | null = null;
+    if (typeof document !== "undefined") {
+      const cardEl = Array.from(document.querySelectorAll<HTMLElement>("[data-recipe-id]")).find(
+        (el) => el.dataset.recipeId === recipeId
+      );
+      if (cardEl) {
+        cardOffsetTop = cardEl.getBoundingClientRect().top;
+      }
+    }
+    const next: PendingScrollState = { scrollY, cardOffsetTop };
     setLastViewedRecipeId(recipeId);
-    setPendingScrollY(scrollY);
-    pendingScrollYRef.current = scrollY;
+    setPendingScroll(next);
+    pendingScrollRef.current = next;
   }, []);
 
-  const consumePendingScroll = useCallback((): number | null => {
-    const y = pendingScrollYRef.current;
-    if (y === null) return null;
-    pendingScrollYRef.current = null;
-    setPendingScrollY(null);
-    return y;
+  const consumePendingScroll = useCallback((): PendingScrollState | null => {
+    const state = pendingScrollRef.current;
+    if (!state) return null;
+    pendingScrollRef.current = null;
+    setPendingScroll(null);
+    return state;
   }, []);
 
   const setQuickFilter = useCallback(
@@ -262,7 +277,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       visibleCount,
       setVisibleCount,
       lastViewedRecipeId,
-      pendingScrollY,
+      pendingScroll,
       rememberViewedRecipe,
       consumePendingScroll,
       setQuickFilter,
@@ -280,7 +295,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       filters,
       visibleCount,
       lastViewedRecipeId,
-      pendingScrollY,
+      pendingScroll,
       rememberViewedRecipe,
       consumePendingScroll,
       setQuickFilter,
