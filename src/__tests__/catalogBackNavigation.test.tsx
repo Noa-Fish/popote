@@ -100,14 +100,13 @@ describe("RecipeFiltersProvider back-navigation state", () => {
 
     expect(result.current.visibleCount).toBe(60);
     expect(result.current.lastViewedRecipeId).toBe("rec-42");
-    expect(result.current.pendingScroll?.scrollY).toBe(940);
 
     let restored: { scrollY: number; cardOffsetTop: number | null } | null = null;
     act(() => {
       restored = result.current.consumePendingScroll();
     });
     expect(restored).toEqual({ scrollY: 940, cardOffsetTop: null });
-    expect(result.current.pendingScroll).toBeNull();
+    expect(result.current.consumePendingScroll()).toBeNull();
     // Keeps badge highlighted after scroll is restored
     expect(result.current.lastViewedRecipeId).toBe("rec-42");
     expect(result.current.visibleCount).toBe(60);
@@ -118,6 +117,6 @@ describe("RecipeFiltersProvider back-navigation state", () => {
     });
     expect(result.current.visibleCount).toBe(CATALOG_PAGE_SIZE);
     expect(result.current.lastViewedRecipeId).toBeNull();
-    expect(result.current.pendingScroll).toBeNull();
+    expect(result.current.consumePendingScroll()).toBeNull();
   });
 });

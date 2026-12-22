@@ -93,7 +93,6 @@ interface RecipeFiltersContextValue {
   visibleCount: number;
   setVisibleCount: Dispatch<SetStateAction<number>>;
   lastViewedRecipeId: string | null;
-  pendingScroll: PendingScrollState | null;
   rememberViewedRecipe: (recipeId: string) => void;
   consumePendingScroll: () => PendingScrollState | null;
   setQuickFilter: (mode: QuickFilterMode) => void;
@@ -118,9 +117,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   );
   const [visibleCount, setVisibleCount] = useState<number>(CATALOG_PAGE_SIZE);
   const [lastViewedRecipeId, setLastViewedRecipeId] = useState<string | null>(null);
-  const [pendingScroll, setPendingScroll] = useState<PendingScrollState | null>(null);
   const pendingScrollRef = useRef<PendingScrollState | null>(null);
-  pendingScrollRef.current = pendingScroll;
 
   useEffect(() => {
     if (location.pathname !== "/") return;
@@ -135,7 +132,6 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   const resetScrollContext = useCallback(() => {
     setVisibleCount(CATALOG_PAGE_SIZE);
     setLastViewedRecipeId(null);
-    setPendingScroll(null);
     pendingScrollRef.current = null;
   }, []);
 
@@ -150,17 +146,13 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
         cardOffsetTop = cardEl.getBoundingClientRect().top;
       }
     }
-    const next: PendingScrollState = { scrollY, cardOffsetTop };
     setLastViewedRecipeId(recipeId);
-    setPendingScroll(next);
-    pendingScrollRef.current = next;
+    pendingScrollRef.current = { scrollY, cardOffsetTop };
   }, []);
 
   const consumePendingScroll = useCallback((): PendingScrollState | null => {
     const state = pendingScrollRef.current;
-    if (!state) return null;
     pendingScrollRef.current = null;
-    setPendingScroll(null);
     return state;
   }, []);
 
@@ -277,7 +269,6 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       visibleCount,
       setVisibleCount,
       lastViewedRecipeId,
-      pendingScroll,
       rememberViewedRecipe,
       consumePendingScroll,
       setQuickFilter,
@@ -295,7 +286,6 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       filters,
       visibleCount,
       lastViewedRecipeId,
-      pendingScroll,
       rememberViewedRecipe,
       consumePendingScroll,
       setQuickFilter,

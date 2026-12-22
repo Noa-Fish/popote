@@ -31,7 +31,6 @@ export function RecipesCatalogPage() {
     visibleCount,
     setVisibleCount,
     lastViewedRecipeId,
-    pendingScroll,
     rememberViewedRecipe,
     consumePendingScroll,
     setQuickFilter,
@@ -82,49 +81,55 @@ export function RecipesCatalogPage() {
 
   // Restore exact card viewport position when returning from a recipe detail page.
   useEffect(() => {
-    if (isLoading || pendingScroll === null || visibleRecipes.length === 0) return;
+    if (isLoading || visibleRecipes.length === 0) return;
     const saved = consumePendingScroll();
     if (!saved) return;
 
-    const rafId = window.requestAnimationFrame(() => {
+    const scrollToInstant = (top: number) => {
       try {
-        window.scrollTo({ top: saved.scrollY, behavior: "instant" as ScrollBehavior });
+        window.scrollTo({ top, behavior: "instant" as ScrollBehavior });
       } catch {
-        window.scrollTo(0, saved.scrollY);
+        window.scrollTo(0, top);
       }
+    };
 
-      if (!lastViewedRecipeId) return;
-      const cardEl = Array.from(document.querySelectorAll<HTMLElement>("[data-recipe-id]")).find(
-        (el) => el.dataset.recipeId === lastViewedRecipeId
-      );
-      if (!cardEl) return;
+    let raf1 = 0;
+    let raf2 = 0;
 
-      const rect = cardEl.getBoundingClientRect();
-      if (saved.cardOffsetTop !== null) {
-        const delta = rect.top - saved.cardOffsetTop;
-        if (Math.abs(delta) > 2) {
-          const nextY = Math.max(0, window.scrollY + delta);
+    raf1 = window.requestAnimationFrame(() => {
+      scrollToInstant(saved.scrollY);
+      raf2 = window.requestAnimationFrame(() => {
+        if (!lastViewedRecipeId) return;
+        const cardEl = Array.from(document.querySelectorAll<HTMLElement>("[data-recipe-id]")).find(
+          (el) => el.dataset.recipeId === lastViewedRecipeId
+        );
+        if (!cardEl) return;
+
+        const rect = cardEl.getBoundingClientRect();
+        if (saved.cardOffsetTop !== null) {
+          const delta = rect.top - saved.cardOffsetTop;
+          if (Math.abs(delta) > 1) {
+            scrollToInstant(Math.max(0, window.scrollY + delta));
+          }
+          return;
+        }
+
+        const viewportH = window.innerHeight || document.documentElement.clientHeight;
+        if (rect.bottom < 0 || rect.top > viewportH) {
           try {
-            window.scrollTo({ top: nextY, behavior: "instant" as ScrollBehavior });
+            cardEl.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
           } catch {
-            window.scrollTo(0, nextY);
+            cardEl.scrollIntoView?.({ block: "center" });
           }
         }
-        return;
-      }
-
-      const viewportH = window.innerHeight || document.documentElement.clientHeight;
-      if (rect.bottom < 0 || rect.top > viewportH) {
-        try {
-          cardEl.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
-        } catch {
-          cardEl.scrollIntoView?.({ block: "center" });
-        }
-      }
+      });
     });
 
-    return () => window.cancelAnimationFrame(rafId);
-  }, [isLoading, pendingScroll, visibleRecipes.length, lastViewedRecipeId, consumePendingScroll]);
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [isLoading, visibleRecipes.length, lastViewedRecipeId, consumePendingScroll]);
 
   const isInitialSyncing = recipes.length === 0 && isSyncingCatalog;
 
