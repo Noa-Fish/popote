@@ -1,9 +1,10 @@
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { BottomNav } from "../components/ui/BottomNav";
 import { OfflineBanner } from "../components/ui/OfflineBanner";
 import { Topbar } from "../components/ui/Topbar";
 import { UndoToast } from "../components/ui/UndoToast";
 import { isUrgentStockItem } from "../domain/services/stockService";
+import { useAuth } from "../features/auth/AuthContext";
 import { useHousehold } from "../features/household/HouseholdContext";
 import { WhatsNewSheet } from "../features/pwa/components/WhatsNewSheet";
 import { usePwa } from "../features/pwa/PwaContext";
@@ -13,21 +14,9 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const {
-    stockItems,
-    isOnline,
-    isLoading,
-    needsHousehold,
-    removedFavoriteUndo,
-    undoRemoveFavorite,
-  } = useHousehold();
-  const { evaluateAutoWhatsNew, hasUnreadWhatsNew } = usePwa();
-
-  useEffect(() => {
-    if (!isLoading && !needsHousehold) {
-      evaluateAutoWhatsNew();
-    }
-  }, [isLoading, needsHousehold, evaluateAutoWhatsNew]);
+  const { client, user } = useAuth();
+  const { stockItems, isOnline, removedFavoriteUndo, undoRemoveFavorite } = useHousehold();
+  const { hasUnreadWhatsNew } = usePwa();
 
   const urgentStockCount = useMemo(
     () => stockItems.filter((item) => isUrgentStockItem(item)).length,
@@ -54,7 +43,7 @@ export function AppShell({ children }: AppShellProps) {
           onUndo={() => void undoRemoveFavorite().catch(() => {})}
         />
       ) : null}
-      <WhatsNewSheet />
+      <WhatsNewSheet client={client} userId={user?.id ?? null} isOnline={isOnline} />
     </>
   );
 }

@@ -18,3 +18,23 @@ export interface UpcomingItem {
   title: string;
   description: string;
 }
+
+export type RoadmapEmoji = "fire" | "heart" | "thumbs_up";
+export type FeedbackKind = "idea" | "bug";
+export type FeedbackStatus = "open" | "planned" | "done";
+
+export interface RoadmapReaction {
+  itemId: string;
+  userId: string;
+  emoji: RoadmapEmoji;
+}
+
+export interface AppFeedbackItem {
+  id: string;
+  userId: string;
+  authorName: string;
+  kind: FeedbackKind;
+  message: string;
+  status: FeedbackStatus;
+  createdAt: string;
+}

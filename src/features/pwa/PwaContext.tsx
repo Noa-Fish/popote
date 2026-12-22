@@ -4,7 +4,6 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -33,7 +32,6 @@ interface PwaContextValue {
   bannerDismissed: boolean;
   installSheetOpen: boolean;
   whatsNewOpen: boolean;
-  whatsNewAutoOpened: boolean;
   hasUnreadWhatsNew: boolean;
   openInstallSheet: () => void;
   closeInstallSheet: () => void;
@@ -41,7 +39,6 @@ interface PwaContextValue {
   triggerNativeInstall: () => Promise<void>;
   openWhatsNew: () => void;
   closeWhatsNew: () => void;
-  evaluateAutoWhatsNew: () => void;
 }
 
 const PwaContext = createContext<PwaContextValue | null>(null);
@@ -61,13 +58,21 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   );
   const [installSheetOpen, setInstallSheetOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
-  const [whatsNewAutoOpened, setWhatsNewAutoOpened] = useState(false);
   const [hasUnreadWhatsNew, setHasUnreadWhatsNew] = useState<boolean>(() => {
     const latestId = RELEASES[0]?.id ?? null;
     const storedId = readLocalFlag(WHATS_NEW_SEEN_KEY);
-    return Boolean(latestId && storedId && storedId !== latestId);
+    return evaluateWhatsNewState(latestId, storedId).shouldAutoOpen;
   });
-  const autoWhatsNewCheckedRef = useRef(false);
+
+  // Silent init on first visit so new users start without an unread dot (Choix B: no auto popup).
+  useEffect(() => {
+    const latestId = RELEASES[0]?.id ?? null;
+    const storedId = readLocalFlag(WHATS_NEW_SEEN_KEY);
+    if (!storedId && latestId) {
+      writeLocalFlag(WHATS_NEW_SEEN_KEY, latestId);
+      setHasUnreadWhatsNew(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -128,42 +133,15 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     }
   }, [deferredPrompt]);
 
-  const markLatestReleaseSeen = useCallback(() => {
-    const latestId = RELEASES[0]?.id;
-    if (latestId) writeLocalFlag(WHATS_NEW_SEEN_KEY, latestId);
-  }, []);
-
   const openWhatsNew = useCallback(() => {
-    setWhatsNewAutoOpened(false);
     setWhatsNewOpen(true);
   }, []);
 
   const closeWhatsNew = useCallback(() => {
-    markLatestReleaseSeen();
+    const latestId = RELEASES[0]?.id;
+    if (latestId) writeLocalFlag(WHATS_NEW_SEEN_KEY, latestId);
     setHasUnreadWhatsNew(false);
     setWhatsNewOpen(false);
-    setWhatsNewAutoOpened(false);
-  }, [markLatestReleaseSeen]);
-
-  const evaluateAutoWhatsNew = useCallback(() => {
-    if (autoWhatsNewCheckedRef.current) return;
-    autoWhatsNewCheckedRef.current = true;
-
-    const latestId = RELEASES[0]?.id ?? null;
-    const storedId = readLocalFlag(WHATS_NEW_SEEN_KEY);
-    const result = evaluateWhatsNewState(latestId, storedId);
-
-    // Silent init on first visit; for new releases, keep the dot active until closed.
-    if (!storedId && result.nextStoredId) {
-      writeLocalFlag(WHATS_NEW_SEEN_KEY, result.nextStoredId);
-      setHasUnreadWhatsNew(false);
-      return;
-    }
-    if (result.shouldAutoOpen) {
-      setHasUnreadWhatsNew(true);
-      setWhatsNewAutoOpened(true);
-      setWhatsNewOpen(true);
-    }
   }, []);
 
   const value = useMemo<PwaContextValue>(
@@ -174,7 +152,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       bannerDismissed,
       installSheetOpen,
       whatsNewOpen,
-      whatsNewAutoOpened,
       hasUnreadWhatsNew,
       openInstallSheet,
       closeInstallSheet,
@@ -182,7 +159,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       triggerNativeInstall,
       openWhatsNew,
       closeWhatsNew,
-      evaluateAutoWhatsNew,
     }),
     [
       isStandalone,
@@ -191,7 +167,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       bannerDismissed,
       installSheetOpen,
       whatsNewOpen,
-      whatsNewAutoOpened,
       hasUnreadWhatsNew,
       openInstallSheet,
       closeInstallSheet,
@@ -199,7 +174,6 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       triggerNativeInstall,
       openWhatsNew,
       closeWhatsNew,
-      evaluateAutoWhatsNew,
     ]
   );
 

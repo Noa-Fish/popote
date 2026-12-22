@@ -74,7 +74,7 @@ describe("PWA UI components", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("switches tabs inside WhatsNewSheet and clears unread state on close", () => {
+  it("keeps sheet closed on new release (Choix B), renders reactions and proposer button, and clears unread dot on close", () => {
     localStorage.setItem(WHATS_NEW_SEEN_KEY, "old-release-id");
     render(
       <PwaProvider>
@@ -83,7 +83,9 @@ describe("PWA UI components", () => {
       </PwaProvider>
     );
 
+    // Choix B: unread dot/state active without auto-opening the dialog.
     expect(screen.getByRole("button", { name: /Ouvrir nouveautés \(non lu\)/i })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Nouveautés & À venir" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Ouvrir nouveautés/i }));
     expect(screen.getByRole("heading", { name: "Nouveautés & À venir" })).toBeInTheDocument();
@@ -91,6 +93,8 @@ describe("PWA UI components", () => {
 
     fireEvent.click(screen.getByRole("tab", { name: "À venir" }));
     expect(screen.getByText("Goûts & équipements")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "J'ai hâte" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Proposer/i })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(localStorage.getItem(WHATS_NEW_SEEN_KEY)).toBe(RELEASES[0].id);
