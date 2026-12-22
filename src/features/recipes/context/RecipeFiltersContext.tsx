@@ -4,8 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import type { HabitKey } from "../../../domain/models/recipe";
@@ -16,6 +19,8 @@ import {
   type RecipeFilterState,
   type RecipeSortOption,
 } from "../../../domain/services/recipeFilter";
+
+export const CATALOG_PAGE_SIZE = 30;
 
 const VALID_HABITS = Object.keys(HABIT_LABELS) as HabitKey[];
 
@@ -78,8 +83,19 @@ function serializeFiltersToParams(filters: RecipeFilterState): URLSearchParams {
   return params;
 }
 
+interface PendingScrollState {
+  scrollY: number;
+  cardOffsetTop: number | null;
+}
+
 interface RecipeFiltersContextValue {
   filters: RecipeFilterState;
+  visibleCount: number;
+  setVisibleCount: Dispatch<SetStateAction<number>>;
+  lastViewedRecipeId: string | null;
+  rememberViewedRecipe: (recipeId: string) => void;
+  peekPendingScroll: () => PendingScrollState | null;
+  consumePendingScroll: () => PendingScrollState | null;
   setQuickFilter: (mode: QuickFilterMode) => void;
   setSearchQuery: (q: string) => void;
   addIngredientFilter: (nameLower: string) => void;
@@ -100,6 +116,9 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   const [filters, setFilters] = useState<RecipeFilterState>(() =>
     location.pathname === "/" ? parseFiltersFromSearch(location.search) : INITIAL_FILTER_STATE
   );
+  const [visibleCount, setVisibleCount] = useState<number>(CATALOG_PAGE_SIZE);
+  const [lastViewedRecipeId, setLastViewedRecipeId] = useState<string | null>(null);
+  const pendingScrollRef = useRef<PendingScrollState | null>(null);
 
   useEffect(() => {
     if (location.pathname !== "/") return;
@@ -111,69 +130,134 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     }
   }, [filters, location.pathname, location.search, setSearchParams]);
 
-  const setQuickFilter = useCallback((quickFilter: QuickFilterMode) => {
-    setFilters((prev) => ({ ...prev, quickFilter }));
+  const resetScrollContext = useCallback(() => {
+    setVisibleCount(CATALOG_PAGE_SIZE);
+    setLastViewedRecipeId(null);
+    pendingScrollRef.current = null;
   }, []);
 
-  const setSearchQuery = useCallback((searchQuery: string) => {
-    setFilters((prev) => ({ ...prev, searchQuery }));
+  const rememberViewedRecipe = useCallback((recipeId: string) => {
+    const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    let cardOffsetTop: number | null = null;
+    if (typeof document !== "undefined") {
+      const cardEl = Array.from(document.querySelectorAll<HTMLElement>("[data-recipe-id]")).find(
+        (el) => el.dataset.recipeId === recipeId
+      );
+      if (cardEl) {
+        cardOffsetTop = cardEl.getBoundingClientRect().top;
+      }
+    }
+    setLastViewedRecipeId(recipeId);
+    pendingScrollRef.current = { scrollY, cardOffsetTop };
   }, []);
 
-  const addIngredientFilter = useCallback((nameLower: string) => {
-    setFilters((prev) => {
-      if (prev.selectedIngredients.includes(nameLower)) return prev;
-      return {
+  const peekPendingScroll = useCallback((): PendingScrollState | null => {
+    return pendingScrollRef.current;
+  }, []);
+
+  const consumePendingScroll = useCallback((): PendingScrollState | null => {
+    const state = pendingScrollRef.current;
+    pendingScrollRef.current = null;
+    return state;
+  }, []);
+
+  const setQuickFilter = useCallback(
+    (quickFilter: QuickFilterMode) => {
+      resetScrollContext();
+      setFilters((prev) => ({ ...prev, quickFilter }));
+    },
+    [resetScrollContext]
+  );
+
+  const setSearchQuery = useCallback(
+    (searchQuery: string) => {
+      resetScrollContext();
+      setFilters((prev) => ({ ...prev, searchQuery }));
+    },
+    [resetScrollContext]
+  );
+
+  const addIngredientFilter = useCallback(
+    (nameLower: string) => {
+      setFilters((prev) => {
+        if (prev.selectedIngredients.includes(nameLower)) return prev;
+        resetScrollContext();
+        return {
+          ...prev,
+          selectedIngredients: [...prev.selectedIngredients, nameLower],
+        };
+      });
+    },
+    [resetScrollContext]
+  );
+
+  const removeIngredientFilter = useCallback(
+    (nameLower: string) => {
+      resetScrollContext();
+      setFilters((prev) => ({
         ...prev,
-        selectedIngredients: [...prev.selectedIngredients, nameLower],
-      };
-    });
-  }, []);
+        selectedIngredients: prev.selectedIngredients.filter((x) => x !== nameLower),
+      }));
+    },
+    [resetScrollContext]
+  );
 
-  const removeIngredientFilter = useCallback((nameLower: string) => {
-    setFilters((prev) => ({
-      ...prev,
-      selectedIngredients: prev.selectedIngredients.filter((x) => x !== nameLower),
-    }));
-  }, []);
+  const toggleHabitFilter = useCallback(
+    (habit: HabitKey) => {
+      resetScrollContext();
+      setFilters((prev) => {
+        const exists = prev.selectedHabits.includes(habit);
+        return {
+          ...prev,
+          selectedHabits: exists
+            ? prev.selectedHabits.filter((h) => h !== habit)
+            : [...prev.selectedHabits, habit],
+        };
+      });
+    },
+    [resetScrollContext]
+  );
 
-  const toggleHabitFilter = useCallback((habit: HabitKey) => {
-    setFilters((prev) => {
-      const exists = prev.selectedHabits.includes(habit);
-      return {
+  const toggleMaxTimeFilter = useCallback(
+    (minutes: number) => {
+      resetScrollContext();
+      setFilters((prev) => ({
         ...prev,
-        selectedHabits: exists
-          ? prev.selectedHabits.filter((h) => h !== habit)
-          : [...prev.selectedHabits, habit],
-      };
-    });
-  }, []);
+        maxTime: prev.maxTime === minutes ? null : minutes,
+      }));
+    },
+    [resetScrollContext]
+  );
 
-  const toggleMaxTimeFilter = useCallback((minutes: number) => {
-    setFilters((prev) => ({
-      ...prev,
-      maxTime: prev.maxTime === minutes ? null : minutes,
-    }));
-  }, []);
-
-  const togglePriceFilter = useCallback((level: number) => {
-    setFilters((prev) => ({
-      ...prev,
-      priceLevel: prev.priceLevel === level ? null : level,
-    }));
-  }, []);
+  const togglePriceFilter = useCallback(
+    (level: number) => {
+      resetScrollContext();
+      setFilters((prev) => ({
+        ...prev,
+        priceLevel: prev.priceLevel === level ? null : level,
+      }));
+    },
+    [resetScrollContext]
+  );
 
   const toggleVideoOnlyFilter = useCallback(() => {
+    resetScrollContext();
     setFilters((prev) => ({
       ...prev,
       videoOnly: !prev.videoOnly,
     }));
-  }, []);
+  }, [resetScrollContext]);
 
-  const setSortBy = useCallback((sortBy: RecipeSortOption) => {
-    setFilters((prev) => ({ ...prev, sortBy }));
-  }, []);
+  const setSortBy = useCallback(
+    (sortBy: RecipeSortOption) => {
+      resetScrollContext();
+      setFilters((prev) => ({ ...prev, sortBy }));
+    },
+    [resetScrollContext]
+  );
 
   const resetAdvancedFilters = useCallback(() => {
+    resetScrollContext();
     setFilters((prev) => ({
       ...prev,
       selectedIngredients: [],
@@ -182,11 +266,17 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       priceLevel: null,
       videoOnly: false,
     }));
-  }, []);
+  }, [resetScrollContext]);
 
   const value = useMemo(
     () => ({
       filters,
+      visibleCount,
+      setVisibleCount,
+      lastViewedRecipeId,
+      rememberViewedRecipe,
+      peekPendingScroll,
+      consumePendingScroll,
       setQuickFilter,
       setSearchQuery,
       addIngredientFilter,
@@ -200,6 +290,11 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     }),
     [
       filters,
+      visibleCount,
+      lastViewedRecipeId,
+      rememberViewedRecipe,
+      peekPendingScroll,
+      consumePendingScroll,
       setQuickFilter,
       setSearchQuery,
       addIngredientFilter,
