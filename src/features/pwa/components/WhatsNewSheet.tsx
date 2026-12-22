@@ -1,10 +1,18 @@
 import { useState } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { RELEASES, UPCOMING_ITEMS } from "../../../data/whatsNew";
+import type { WhatsNewTone } from "../../../domain/models/whatsNew";
 import { usePwa } from "../PwaContext";
 import styles from "./WhatsNewSheet.module.css";
 
 type WhatsNewTab = "releases" | "upcoming";
+
+const TONE_CLASS: Record<WhatsNewTone, string> = {
+  coral: styles.toneCoral,
+  espresso: styles.toneEspresso,
+  success: styles.toneSuccess,
+  warning: styles.toneWarning,
+};
 
 export function WhatsNewSheet() {
   const { whatsNewOpen, whatsNewAutoOpened, closeWhatsNew } = usePwa();
@@ -20,7 +28,7 @@ export function WhatsNewSheet() {
       open={whatsNewOpen}
       onClose={handleClose}
       title={whatsNewAutoOpened ? "Quoi de neuf sur Popote ?" : "Nouveautés & À venir"}
-      subtitle="Dernières améliorations et suite prévue"
+      subtitle="Les grandes étapes et la suite du projet"
       footer={
         whatsNewAutoOpened ? (
           <button type="button" className={styles.primaryBtn} onClick={handleClose}>
@@ -52,27 +60,52 @@ export function WhatsNewSheet() {
 
       {activeTab === "releases" ? (
         <div className={styles.list} role="tabpanel">
-          {RELEASES.map((release) => (
-            <article key={release.id} className={styles.itemCard}>
-              <div className={styles.itemHead}>
-                <span className={styles.itemDate}>{release.date}</span>
-                {release.badge ? <span className={styles.badge}>{release.badge}</span> : null}
-              </div>
-              <h3 className={styles.itemTitle}>{release.title}</h3>
-              <ul className={styles.bulletList}>
-                {release.items.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </article>
-          ))}
+          {RELEASES.map((release) => {
+            const isNewest = Boolean(release.badge);
+            return (
+              <article
+                key={release.id}
+                className={`${styles.mediaCard} ${isNewest ? styles.mediaCardFeatured : ""}`}
+              >
+                <span
+                  className={`${styles.iconTile} ${TONE_CLASS[release.tone]}`}
+                  aria-hidden="true"
+                >
+                  {release.icon}
+                </span>
+                <div className={styles.cardBody}>
+                  <div className={styles.metaRow}>
+                    <span className={styles.metaDate}>{release.date}</span>
+                    {release.badge ? (
+                      <span className={styles.badgeNew}>{release.badge}</span>
+                    ) : null}
+                  </div>
+                  <h3 className={styles.cardTitle}>{release.title}</h3>
+                  <p className={styles.cardDesc}>{release.summary}</p>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <div className={styles.list} role="tabpanel">
           {UPCOMING_ITEMS.map((item) => (
-            <article key={item.id} className={styles.itemCard}>
-              <h3 className={styles.itemTitle}>{item.title}</h3>
-              <p className={styles.itemDesc}>{item.description}</p>
+            <article key={item.id} className={styles.mediaCard}>
+              <span
+                className={`${styles.iconTile} ${TONE_CLASS[item.tone]}`}
+                aria-hidden="true"
+              >
+                {item.icon}
+              </span>
+              <div className={styles.cardBody}>
+                <div className={styles.metaRow}>
+                  <span className={`${styles.badgeStage} ${TONE_CLASS[item.tone]}`}>
+                    {item.stage}
+                  </span>
+                </div>
+                <h3 className={styles.cardTitle}>{item.title}</h3>
+                <p className={styles.cardDesc}>{item.description}</p>
+              </div>
             </article>
           ))}
         </div>

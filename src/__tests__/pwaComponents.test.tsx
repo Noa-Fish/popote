@@ -22,10 +22,10 @@ function mockMatchMedia(matchesStandalone: boolean) {
 }
 
 function WhatsNewLauncher() {
-  const { openWhatsNew } = usePwa();
+  const { openWhatsNew, hasUnreadWhatsNew } = usePwa();
   return (
     <button type="button" onClick={openWhatsNew}>
-      Ouvrir nouveautés
+      Ouvrir nouveautés {hasUnreadWhatsNew ? "(non lu)" : "(lu)"}
     </button>
   );
 }
@@ -36,7 +36,7 @@ describe("PWA UI components", () => {
     mockMatchMedia(false);
   });
 
-  it("shows PwaInstallBanner in browser mode, opens install sheet, and persists dismiss", () => {
+  it("shows PwaInstallBanner, opens the 3-step desktop Chrome guide, and persists dismiss", () => {
     render(
       <PwaProvider>
         <PwaInstallBanner />
@@ -47,6 +47,9 @@ describe("PWA UI components", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Voir" }));
     expect(screen.getByRole("heading", { name: "Installer Popote" })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Ouvrez l'option d'installation dans Chrome/i)
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "J'ai compris" }));
     expect(screen.queryByRole("heading", { name: "Installer Popote" })).not.toBeInTheDocument();
@@ -71,7 +74,8 @@ describe("PWA UI components", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("switches tabs inside WhatsNewSheet and saves seen release id on close", () => {
+  it("switches tabs inside WhatsNewSheet and clears unread state on close", () => {
+    localStorage.setItem(WHATS_NEW_SEEN_KEY, "old-release-id");
     render(
       <PwaProvider>
         <WhatsNewLauncher />
@@ -79,14 +83,17 @@ describe("PWA UI components", () => {
       </PwaProvider>
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Ouvrir nouveautés" }));
+    expect(screen.getByRole("button", { name: /Ouvrir nouveautés \(non lu\)/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Ouvrir nouveautés/i }));
     expect(screen.getByRole("heading", { name: "Nouveautés & À venir" })).toBeInTheDocument();
     expect(screen.getByText(RELEASES[0].title)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "À venir" }));
-    expect(screen.getByText("Goûts & équipements du foyer")).toBeInTheDocument();
+    expect(screen.getByText("Goûts & équipements")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(localStorage.getItem(WHATS_NEW_SEEN_KEY)).toBe(RELEASES[0].id);
+    expect(screen.getByRole("button", { name: /Ouvrir nouveautés \(lu\)/i })).toBeInTheDocument();
   });
 });

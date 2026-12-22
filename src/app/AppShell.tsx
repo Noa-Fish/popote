@@ -21,7 +21,7 @@ export function AppShell({ children }: AppShellProps) {
     removedFavoriteUndo,
     undoRemoveFavorite,
   } = useHousehold();
-  const { evaluateAutoWhatsNew } = usePwa();
+  const { evaluateAutoWhatsNew, hasUnreadWhatsNew } = usePwa();
 
   useEffect(() => {
     if (!isLoading && !needsHousehold) {
@@ -39,10 +39,10 @@ export function AppShell({ children }: AppShellProps) {
       <a href="#main-content" className="skip-link">
         Aller au contenu
       </a>
-      <Topbar urgentStockCount={urgentStockCount} />
+      <Topbar urgentStockCount={urgentStockCount} hasUnreadWhatsNew={hasUnreadWhatsNew} />
       <OfflineBanner isOnline={isOnline} />
       {children}
-      <BottomNav urgentStockCount={urgentStockCount} />
+      <BottomNav urgentStockCount={urgentStockCount} hasUnreadWhatsNew={hasUnreadWhatsNew} />
       {removedFavoriteUndo ? (
         <UndoToast
           message={

@@ -1,7 +1,9 @@
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import {
   ChevronDownIcon,
+  DownloadIcon,
   MenuBarsIcon,
+  MoreVerticalIcon,
   PlusSquareIcon,
   ShareIcon,
   SmartphoneIcon,
@@ -116,16 +118,63 @@ export function PwaInstallSheet() {
           </p>
         </>
       ) : (
-        <div className={styles.nativeBox}>
-          <span className={styles.nativeIconWrap}>
-            <SmartphoneIcon className={styles.nativeIcon} />
-          </span>
-          <p className={styles.nativeTitle}>Installer depuis votre navigateur</p>
-          <p className={styles.nativeText}>
-            Cliquez sur l&apos;icône d&apos;installation dans la barre d&apos;adresse (ou ouvrez le
-            menu du navigateur puis choisissez « Installer l&apos;application »).
+        <>
+          <ol className={styles.steps}>
+            <li className={styles.step}>
+              <span className={styles.stepNum} aria-hidden="true">
+                1
+              </span>
+              <div className={styles.stepBody}>
+                <p className={styles.stepTitle}>Ouvrez l&apos;option d&apos;installation dans Chrome</p>
+                <p className={styles.stepDesc}>
+                  Cliquez sur l&apos;icône d&apos;installation{" "}
+                  <span className={styles.inlineGlyph} aria-label="installer">
+                    <DownloadIcon className={styles.glyphIcon} />
+                  </span>{" "}
+                  à droite de la barre d&apos;adresse, ou sur le menu{" "}
+                  <span className={styles.inlineGlyph} aria-label="menu Chrome">
+                    <MoreVerticalIcon className={styles.glyphIcon} />
+                  </span>{" "}
+                  en haut à droite.
+                </p>
+              </div>
+            </li>
+
+            <li className={styles.step}>
+              <span className={styles.stepNum} aria-hidden="true">
+                2
+              </span>
+              <div className={styles.stepBody}>
+                <p className={styles.stepTitle}>Choisissez « Installer Popote »</p>
+                <p className={styles.stepDesc}>
+                  Depuis le menu{" "}
+                  <span className={styles.inlineGlyph} aria-label="menu Chrome">
+                    <MoreVerticalIcon className={styles.glyphIcon} />
+                  </span>{" "}
+                  : <strong>Caster, enregistrer et partager</strong> →{" "}
+                  <strong>Installer la page en tant qu&apos;application…</strong>
+                </p>
+              </div>
+            </li>
+
+            <li className={styles.step}>
+              <span className={styles.stepNum} aria-hidden="true">
+                3
+              </span>
+              <div className={styles.stepBody}>
+                <p className={styles.stepTitle}>Confirmez avec « Installer »</p>
+                <p className={styles.stepDesc}>
+                  Popote s&apos;ouvre dans sa propre fenêtre et s&apos;ajoute à vos applications.
+                </p>
+              </div>
+            </li>
+          </ol>
+
+          <p className={styles.tip}>
+            Sur Edge ou Brave, l&apos;icône d&apos;installation se trouve également à droite de la
+            barre d&apos;adresse.
           </p>
-        </div>
+        </>
       )}
     </BottomSheet>
   );

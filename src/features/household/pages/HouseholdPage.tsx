@@ -69,7 +69,7 @@ function formatUsesCount(count: number): string {
 
 export function HouseholdPage() {
   const { client, user, signOut } = useAuth();
-  const { isStandalone, openInstallSheet, openWhatsNew } = usePwa();
+  const { isStandalone, platform, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } = usePwa();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateCheckResult, setUpdateCheckResult] = useState<PwaUpdateCheckResult | null>(null);
   const {
@@ -142,11 +142,16 @@ export function HouseholdPage() {
       ? "Vérification…"
       : updateCheckResult === "updating"
         ? "Mise à jour en cours…"
-        : updateCheckResult === "up-to-date"
-          ? "Application à jour ✓"
-          : updateCheckResult === "unsupported"
-            ? "Non disponible"
-            : "Vérifier";
+        : updateCheckResult === "up-to-date" || updateCheckResult === "unsupported"
+          ? "Aucune mise à jour"
+          : "Vérifier";
+
+  const installHint =
+    platform === "ios"
+      ? "Safari iPhone"
+      : platform === "android"
+        ? "Android"
+        : "Chrome / PC";
 
   const loadDetails = useCallback(async () => {
     const targetHouseholdId = activeHousehold.id;
@@ -765,7 +770,7 @@ export function HouseholdPage() {
                 <SmartphoneIcon className={styles.settingIcon} />
                 <span>Installer l&apos;application</span>
               </span>
-              <span className={styles.settingHint}>iOS &amp; Android</span>
+              <span className={styles.settingHint}>{installHint}</span>
             </button>
           ) : null}
 
@@ -773,8 +778,13 @@ export function HouseholdPage() {
             <span className={styles.settingLabel}>
               <SparklesIcon className={styles.settingIcon} />
               <span>Nouveautés &amp; À venir</span>
+              {hasUnreadWhatsNew ? (
+                <span className={styles.unreadDot} aria-label="Nouveautés non lues" />
+              ) : null}
             </span>
-            <span className={styles.settingHint}>Voir</span>
+            <span className={hasUnreadWhatsNew ? styles.unreadBadge : styles.settingHint}>
+              {hasUnreadWhatsNew ? "Nouveau" : "Voir"}
+            </span>
           </button>
 
           <button

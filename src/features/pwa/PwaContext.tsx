@@ -34,6 +34,7 @@ interface PwaContextValue {
   installSheetOpen: boolean;
   whatsNewOpen: boolean;
   whatsNewAutoOpened: boolean;
+  hasUnreadWhatsNew: boolean;
   openInstallSheet: () => void;
   closeInstallSheet: () => void;
   dismissBanner: () => void;
@@ -61,6 +62,11 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [installSheetOpen, setInstallSheetOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [whatsNewAutoOpened, setWhatsNewAutoOpened] = useState(false);
+  const [hasUnreadWhatsNew, setHasUnreadWhatsNew] = useState<boolean>(() => {
+    const latestId = RELEASES[0]?.id ?? null;
+    const storedId = readLocalFlag(WHATS_NEW_SEEN_KEY);
+    return Boolean(latestId && storedId && storedId !== latestId);
+  });
   const autoWhatsNewCheckedRef = useRef(false);
 
   useEffect(() => {
@@ -134,6 +140,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
 
   const closeWhatsNew = useCallback(() => {
     markLatestReleaseSeen();
+    setHasUnreadWhatsNew(false);
     setWhatsNewOpen(false);
     setWhatsNewAutoOpened(false);
   }, [markLatestReleaseSeen]);
@@ -146,10 +153,14 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     const storedId = readLocalFlag(WHATS_NEW_SEEN_KEY);
     const result = evaluateWhatsNewState(latestId, storedId);
 
-    if (result.nextStoredId && result.nextStoredId !== storedId) {
+    // Silent init on first visit; for new releases, keep the dot active until closed.
+    if (!storedId && result.nextStoredId) {
       writeLocalFlag(WHATS_NEW_SEEN_KEY, result.nextStoredId);
+      setHasUnreadWhatsNew(false);
+      return;
     }
     if (result.shouldAutoOpen) {
+      setHasUnreadWhatsNew(true);
       setWhatsNewAutoOpened(true);
       setWhatsNewOpen(true);
     }
@@ -164,6 +175,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       installSheetOpen,
       whatsNewOpen,
       whatsNewAutoOpened,
+      hasUnreadWhatsNew,
       openInstallSheet,
       closeInstallSheet,
       dismissBanner,
@@ -180,6 +192,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
       installSheetOpen,
       whatsNewOpen,
       whatsNewAutoOpened,
+      hasUnreadWhatsNew,
       openInstallSheet,
       closeInstallSheet,
       dismissBanner,

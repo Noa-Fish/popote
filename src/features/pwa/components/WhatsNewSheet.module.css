@@ -33,31 +33,77 @@
   gap: 10px;
 }
 
-.itemCard {
+.mediaCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
   padding: 13px 14px;
   border-radius: var(--radius-md);
   background: var(--surface-subtle);
   border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
-.itemHead {
+.mediaCardFeatured {
+  background: var(--surface);
+  border-color: var(--danger-border);
+  box-shadow: var(--shadow);
+}
+
+.iconTile {
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.toneCoral {
+  background: var(--coral-soft);
+  color: var(--coral);
+}
+
+.toneEspresso {
+  background: var(--espresso-tint);
+  color: var(--espresso);
+}
+
+.toneSuccess {
+  background: var(--success-bg);
+  color: var(--success-text);
+}
+
+.toneWarning {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.metaRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.itemDate {
-  font-size: 0.78rem;
+.metaDate {
+  font-size: 0.76rem;
   font-weight: 700;
   color: var(--muted);
 }
 
-.badge {
-  font-size: 0.75rem;
+.badgeNew {
+  font-size: 0.72rem;
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
@@ -65,27 +111,24 @@
   color: var(--coral);
 }
 
-.itemTitle {
+.badgeStage {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.cardTitle {
   margin: 0;
-  font-size: 0.96rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: var(--font-display-weight);
   color: var(--text);
-  line-height: 1.3;
+  line-height: 1.25;
 }
 
-.itemDesc {
+.cardDesc {
   margin: 0;
-  font-size: 0.85rem;
-  color: var(--muted);
-  line-height: 1.45;
-}
-
-.bulletList {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   font-size: 0.85rem;
   color: var(--muted);
   line-height: 1.45;

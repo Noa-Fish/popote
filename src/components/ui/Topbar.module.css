@@ -116,4 +116,12 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
+
+  .navDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--coral);
+    flex-shrink: 0;
+  }
 }

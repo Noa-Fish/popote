@@ -4,59 +4,77 @@ export const RELEASES: ReleaseNote[] = [
   {
     id: "2026-12-22-pwa-updates",
     date: "22 déc.",
-    title: "Installation & mises à jour automatiques",
+    icon: "📲",
+    tone: "coral",
+    title: "Application & mises à jour auto",
     badge: "Nouveau",
-    items: [
-      "Guide pas à pas adapté à iPhone (Safari) et Android pour ajouter Popote sur l'écran d'accueil",
-      "Mises à jour automatiques dès que vous revenez sur l'application",
-      "Nouvel espace Nouveautés & À venir accessible dans Foyer",
-    ],
+    summary:
+      "Guide d'installation iPhone, Android et Chrome, mises à jour automatiques au retour sur l'app, et espace Nouveautés.",
   },
   {
-    id: "2026-12-22-stock-fill",
+    id: "2026-12-22-stock",
     date: "22 déc.",
-    title: "Stock « à l'œil » & thème expresso",
-    items: [
-      "Jauge visuelle à 4 niveaux pour suivre ce qu'il reste d'un coup d'œil",
-      "Couleurs d'urgence plus lisibles sur les aliments bientôt périmés",
-      "Fiche d'édition simplifiée et plus rapide sur téléphone",
-    ],
+    icon: "🧊",
+    tone: "success",
+    title: "Onglet Stock anti-gaspi",
+    summary:
+      "Suivez vos aliments par zone avec une jauge visuelle à 4 niveaux et des alertes couleur avant péremption.",
   },
   {
-    id: "2026-12-22-offline-households",
+    id: "2026-12-22-foyer",
     date: "22 déc.",
-    title: "Mode hors ligne & multi-foyers",
-    items: [
-      "Vos recettes restent consultables même sans réseau",
-      "Changement de foyer rapide depuis l'onglet Foyer",
-      "Profils simplifiés avec prénom pour chaque membre",
-    ],
+    icon: "🏠",
+    tone: "espresso",
+    title: "Onglet Foyer & multi-foyers",
+    summary:
+      "Créez ou rejoignez un foyer par code d'invitation, changez de foyer en un geste et ajoutez votre prénom.",
+  },
+  {
+    id: "2026-12-20-recettes",
+    date: "20 déc.",
+    icon: "🍲",
+    tone: "warning",
+    title: "Catalogue, fiches & mode hors ligne",
+    summary:
+      "Recherche par ingrédients, filtres rapides, vidéos, favoris, notes personnelles et consultation sans réseau.",
   },
 ];
 
 export const UPCOMING_ITEMS: UpcomingItem[] = [
   {
     id: "e4-tastes-equipment",
-    title: "Goûts & équipements du foyer",
+    icon: "🌶️",
+    tone: "coral",
+    stage: "Prochainement",
+    title: "Goûts & équipements",
     description:
-      "Filtrer les recettes selon les préférences de chacun et les ustensiles disponibles.",
+      "Filtrez les recettes selon les préférences de chaque personne du foyer et vos ustensiles.",
   },
   {
     id: "e5-home-carousels",
+    icon: "✨",
+    tone: "warning",
+    stage: "Bientôt",
     title: "Accueil par thèmes",
     description:
-      "Découvrir des sélections Rapide, Végé, Protéiné, Dessert et Petit prix dès l'ouverture.",
+      "Des rangées Rapide, Végé, Protéiné, Dessert et Petit prix dès l'ouverture.",
   },
   {
     id: "e6-recipe-lists",
-    title: "Listes de recettes partagées",
+    icon: "📚",
+    tone: "espresso",
+    stage: "Prévu",
+    title: "Listes partagées",
     description:
-      "Créer vos propres listes perso ou foyer et les partager en lecture ou édition.",
+      "Créez vos propres listes perso ou foyer et partagez-les en lecture ou édition.",
   },
   {
     id: "e7-weekly-menu",
+    icon: "📅",
+    tone: "success",
+    stage: "Prévu",
     title: "Menu de la semaine",
     description:
-      "Planifier Midi & Soir à plusieurs, avec des recettes ou des entrées libres.",
+      "Planifiez Midi & Soir à plusieurs, avec des recettes ou des repas libres.",
   },
 ];
