@@ -4,8 +4,13 @@ import {
   CheckIcon,
   ChevronDownIcon,
   PencilIcon,
+  RefreshCwIcon,
   ShareIcon,
+  SmartphoneIcon,
+  SparklesIcon,
 } from "../../../components/ui/Icons";
+import { checkForAppUpdate, type PwaUpdateCheckResult } from "../../../app/pwaUpdate";
+import { usePwa } from "../../pwa/PwaContext";
 import {
   formatMemberDisplayName,
   isValidInviteCode,
@@ -64,6 +69,9 @@ function formatUsesCount(count: number): string {
 
 export function HouseholdPage() {
   const { client, user, signOut } = useAuth();
+  const { isStandalone, platform, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } = usePwa();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateCheckResult, setUpdateCheckResult] = useState<PwaUpdateCheckResult | null>(null);
   const {
     activeHousehold,
     households,
@@ -116,6 +124,34 @@ export function HouseholdPage() {
   const isOwner = activeHousehold.role === "owner";
   const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
   const activeInvite = invites[0] ?? null;
+
+  const handleCheckUpdate = useCallback(async () => {
+    setCheckingUpdate(true);
+    setUpdateCheckResult(null);
+    try {
+      const result = await checkForAppUpdate();
+      setUpdateCheckResult(result);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  }, []);
+
+  const updateHint = !isOnline
+    ? "Hors ligne"
+    : checkingUpdate
+      ? "Vérification…"
+      : updateCheckResult === "updating"
+        ? "Mise à jour en cours…"
+        : updateCheckResult === "up-to-date" || updateCheckResult === "unsupported"
+          ? "Aucune mise à jour"
+          : "Vérifier";
+
+  const installHint =
+    platform === "ios"
+      ? "Safari iPhone"
+      : platform === "android"
+        ? "Android"
+        : "Chrome / PC";
 
   const loadDetails = useCallback(async () => {
     const targetHouseholdId = activeHousehold.id;
@@ -723,6 +759,48 @@ export function HouseholdPage() {
           </div>
         </section>
       ) : null}
+
+      {/* 5. Carte Application (PWA, Nouveautés & Mises à jour) */}
+      <section className={styles.card}>
+        <h2 className={styles.cardTitle}>Application</h2>
+        <div className={styles.settingsList}>
+          {!isStandalone ? (
+            <button type="button" className={styles.settingRow} onClick={openInstallSheet}>
+              <span className={styles.settingLabel}>
+                <SmartphoneIcon className={styles.settingIcon} />
+                <span>Installer l&apos;application</span>
+              </span>
+              <span className={styles.settingHint}>{installHint}</span>
+            </button>
+          ) : null}
+
+          <button type="button" className={styles.settingRow} onClick={openWhatsNew}>
+            <span className={styles.settingLabel}>
+              <SparklesIcon className={styles.settingIcon} />
+              <span>Nouveautés &amp; À venir</span>
+              {hasUnreadWhatsNew ? (
+                <span className={styles.unreadDot} aria-label="Nouveautés non lues" />
+              ) : null}
+            </span>
+            <span className={hasUnreadWhatsNew ? styles.unreadBadge : styles.settingHint}>
+              {hasUnreadWhatsNew ? "Nouveau" : "Voir"}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            className={styles.settingRow}
+            disabled={!isOnline || checkingUpdate}
+            onClick={() => void handleCheckUpdate()}
+          >
+            <span className={styles.settingLabel}>
+              <RefreshCwIcon className={styles.settingIcon} />
+              <span>Vérifier les mises à jour</span>
+            </span>
+            <span className={styles.settingHint}>{updateHint}</span>
+          </button>
+        </div>
+      </section>
 
       {/* BottomSheet : Switcher de foyers / Créer / Rejoindre */}
       <BottomSheet

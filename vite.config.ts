@@ -49,6 +49,7 @@ export default defineConfig({
     popoteLocalOverrides(),
     VitePWA({
       registerType: "autoUpdate",
+      injectRegister: false,
       includeAssets: [
         "brand/popote-favicon.svg",
         "brand/popote-apple-touch-icon-180.png",

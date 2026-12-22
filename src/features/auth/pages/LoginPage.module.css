@@ -8,9 +8,17 @@
   background: var(--bg);
 }
 
-.card {
+.stack {
   width: 100%;
   max-width: 400px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.card {
+  width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
@@ -167,4 +175,40 @@
   background: var(--danger-bg);
   border-radius: 12px;
   padding: 10px 12px;
+}
+
+.installLink {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .installLink:hover {
+    color: var(--text);
+    background: var(--espresso-tint);
+  }
+}
+
+.installLink:active {
+  transform: scale(0.97);
+}
+
+.installIcon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }

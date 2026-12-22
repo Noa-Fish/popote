@@ -4,9 +4,10 @@ import styles from "./Topbar.module.css";
 
 interface TopbarProps {
   urgentStockCount: number;
+  hasUnreadWhatsNew?: boolean;
 }
 
-export function Topbar({ urgentStockCount }: TopbarProps) {
+export function Topbar({ urgentStockCount, hasUnreadWhatsNew = false }: TopbarProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
   const isStockRoute = pathname === "/stock";
@@ -48,7 +49,10 @@ export function Topbar({ urgentStockCount }: TopbarProps) {
             aria-current={isHouseholdRoute ? "page" : undefined}
             className={`${styles.navTab} ${isHouseholdRoute ? styles.navTabActive : ""}`}
           >
-            Foyer
+            <span>Foyer</span>
+            {hasUnreadWhatsNew ? (
+              <span className={styles.navDot} aria-label="Nouveautés non lues" />
+            ) : null}
           </Link>
         </nav>
       </div>
