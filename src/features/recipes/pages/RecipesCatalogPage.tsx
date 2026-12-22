@@ -32,6 +32,7 @@ export function RecipesCatalogPage() {
     setVisibleCount,
     lastViewedRecipeId,
     rememberViewedRecipe,
+    peekPendingScroll,
     consumePendingScroll,
     setQuickFilter,
     setSearchQuery,
@@ -80,9 +81,10 @@ export function RecipesCatalogPage() {
   );
 
   // Restore exact card viewport position when returning from a recipe detail page.
+  // Peek first and consume only after the scroll commits so React StrictMode double-mounts stay safe.
   useEffect(() => {
     if (isLoading || visibleRecipes.length === 0) return;
-    const saved = consumePendingScroll();
+    const saved = peekPendingScroll();
     if (!saved) return;
 
     const scrollToInstant = (top: number) => {
@@ -99,6 +101,7 @@ export function RecipesCatalogPage() {
     raf1 = window.requestAnimationFrame(() => {
       scrollToInstant(saved.scrollY);
       raf2 = window.requestAnimationFrame(() => {
+        consumePendingScroll();
         if (!lastViewedRecipeId) return;
         const cardEl = Array.from(document.querySelectorAll<HTMLElement>("[data-recipe-id]")).find(
           (el) => el.dataset.recipeId === lastViewedRecipeId
@@ -129,7 +132,7 @@ export function RecipesCatalogPage() {
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
     };
-  }, [isLoading, visibleRecipes.length, lastViewedRecipeId, consumePendingScroll]);
+  }, [isLoading, visibleRecipes.length, lastViewedRecipeId, peekPendingScroll, consumePendingScroll]);
 
   const isInitialSyncing = recipes.length === 0 && isSyncingCatalog;
 

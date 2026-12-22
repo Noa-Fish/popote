@@ -94,6 +94,7 @@ interface RecipeFiltersContextValue {
   setVisibleCount: Dispatch<SetStateAction<number>>;
   lastViewedRecipeId: string | null;
   rememberViewedRecipe: (recipeId: string) => void;
+  peekPendingScroll: () => PendingScrollState | null;
   consumePendingScroll: () => PendingScrollState | null;
   setQuickFilter: (mode: QuickFilterMode) => void;
   setSearchQuery: (q: string) => void;
@@ -148,6 +149,10 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     }
     setLastViewedRecipeId(recipeId);
     pendingScrollRef.current = { scrollY, cardOffsetTop };
+  }, []);
+
+  const peekPendingScroll = useCallback((): PendingScrollState | null => {
+    return pendingScrollRef.current;
   }, []);
 
   const consumePendingScroll = useCallback((): PendingScrollState | null => {
@@ -270,6 +275,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       setVisibleCount,
       lastViewedRecipeId,
       rememberViewedRecipe,
+      peekPendingScroll,
       consumePendingScroll,
       setQuickFilter,
       setSearchQuery,
@@ -287,6 +293,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       visibleCount,
       lastViewedRecipeId,
       rememberViewedRecipe,
+      peekPendingScroll,
       consumePendingScroll,
       setQuickFilter,
       setSearchQuery,
