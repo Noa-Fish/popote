@@ -3,8 +3,6 @@
   display: flex;
   flex-direction: column;
   padding-top: 44px;
-  content-visibility: auto;
-  contain-intrinsic-size: 260px 300px;
 }
 
 .cardLastViewed .body {
