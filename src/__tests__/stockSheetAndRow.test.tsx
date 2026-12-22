@@ -37,7 +37,7 @@ describe("StockItemRow (tap-to-edit)", () => {
 });
 
 describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
-  it("supports 1-tap unit, Autres subview, 1-tap +7 j toggle, and Calendrier subview", async () => {
+  it("supports direct 1-tap units, 1-tap +7 j toggle, and Calendrier subview", async () => {
     const onAdd = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
 
@@ -53,16 +53,12 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
     fireEvent.change(screen.getByLabelText(/ingrédient/i), { target: { value: "Crème" } });
     fireEvent.change(screen.getByLabelText("Quantité"), { target: { value: "2" } });
 
-    // 1-tap quick unit
+    // All 7 units are directly visible with no "Autres" subview
+    expect(screen.queryByRole("button", { name: /autres/i })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "g" }));
     expect(screen.getByRole("button", { name: "g" })).toHaveAttribute("aria-pressed", "true");
-
-    // Autres subview shows all units, picks a secondary unit and returns to form
-    fireEvent.click(screen.getByRole("button", { name: /autres/i }));
-    expect(screen.getByRole("heading", { name: "Toutes les unités" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "kg" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "boîte" }));
-    expect(screen.getByRole("button", { name: /boîte/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "tranche" }));
+    expect(screen.getByRole("button", { name: "tranche" })).toHaveAttribute("aria-pressed", "true");
 
     // 1-tap +7 j preset toggles on then off
     const plus7 = screen.getByRole("button", { name: "+7 j" });
@@ -83,7 +79,7 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
         ingredientId: "",
         name: "Crème",
         qty: 2,
-        unit: "boîte",
+        unit: "tranche",
         zone: "frigo",
         expiresAt: offsetIsoDate(0),
         imageUrl: "",

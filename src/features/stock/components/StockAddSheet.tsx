@@ -27,9 +27,7 @@ interface StockAddSheetProps {
   onRemove?: (uid: string) => Promise<void>;
 }
 
-type SheetView = "form" | "unit" | "date";
-
-const QUICK_UNITS = ["pièce", "g", "kg", "L", "paquet"] as const;
+type SheetView = "form" | "date";
 
 const DLC_PRESETS = [
   { label: "+3 j", days: 3 },
@@ -126,7 +124,9 @@ export function StockAddSheet({
     return list.slice(0, 6);
   }, [isEditing, name, ingredientCatalog, selectedIngredient]);
 
-  const isOtherUnitSelected = !(QUICK_UNITS as readonly string[]).includes(unit);
+  const availableUnits: string[] = (STOCK_UNITS as readonly string[]).includes(unit)
+    ? [...STOCK_UNITS]
+    : [...STOCK_UNITS, unit];
   const presetTargets = DLC_PRESETS.map((p) => offsetIsoDate(p.days));
   const isCustomDateSelected = Boolean(expiresAt) && !presetTargets.includes(expiresAt);
 
@@ -225,13 +225,11 @@ export function StockAddSheet({
   };
 
   const title =
-    sheetView === "unit"
-      ? "Toutes les unités"
-      : sheetView === "date"
-        ? "Calendrier DLC"
-        : isEditing
-          ? "Modifier l'article"
-          : "Ajouter au stock";
+    sheetView === "date"
+      ? "Calendrier DLC"
+      : isEditing
+        ? "Modifier l'article"
+        : "Ajouter au stock";
 
   const footer =
     sheetView !== "form" ? (
@@ -291,26 +289,7 @@ export function StockAddSheet({
       title={title}
       footer={footer}
     >
-      {sheetView === "unit" ? (
-        <div className={styles.subview}>
-          <p className={styles.subviewHint}>Choisissez une unité pour revenir au formulaire.</p>
-          <div className={styles.unitGrid}>
-            {STOCK_UNITS.map((u) => (
-              <button
-                key={u}
-                type="button"
-                className={`${styles.unitTile} ${unit === u ? styles.unitTileActive : ""}`}
-                onClick={() => {
-                  setUnit(u);
-                  setSheetView("form");
-                }}
-              >
-                {u}
-              </button>
-            ))}
-          </div>
-        </div>
-      ) : sheetView === "date" ? (
+      {sheetView === "date" ? (
         <div className={styles.subview}>
           <CalendarGrid
             value={expiresAt}
@@ -464,7 +443,7 @@ export function StockAddSheet({
           <div className={styles.field}>
             <span className={styles.label}>Unité</span>
             <div className={styles.pillRow}>
-              {QUICK_UNITS.map((u) => (
+              {availableUnits.map((u) => (
                 <button
                   key={u}
                   type="button"
@@ -475,15 +454,6 @@ export function StockAddSheet({
                   {u}
                 </button>
               ))}
-              <button
-                type="button"
-                className={`${styles.quickPill} ${
-                  isOtherUnitSelected ? styles.quickPillActive : styles.morePill
-                }`}
-                onClick={() => setSheetView("unit")}
-              >
-                {isOtherUnitSelected ? `${unit} ⌄` : "Autres ⌄"}
-              </button>
             </div>
           </div>
 

@@ -59,6 +59,7 @@ describe("stockService", () => {
     expect(formatStockQty(1.5, "pièce")).toBe("1,5 pièce");
     expect(formatStockQty(2, "pièce")).toBe("2 pièces");
     expect(formatStockQty(4, "paquet")).toBe("4 paquets");
+    expect(formatStockQty(3, "tranche")).toBe("3 tranches");
     expect(formatStockQty(250, "g")).toBe("250 g");
   });
 
