@@ -274,36 +274,6 @@
   gap: 6px;
 }
 
-.profileGrid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
-
-@media (min-width: 520px) {
-  .profileGrid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-.profileActions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.profileSaveBtn {
-  min-width: 184px;
-}
-
-.profileSaveBtnSaved:disabled {
-  opacity: 1;
-  background: var(--success-bg);
-  border-color: transparent;
-  color: var(--success-text);
-}
-
 .formRow {
   display: flex;
   gap: 8px;

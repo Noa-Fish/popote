@@ -14,20 +14,18 @@ export interface HouseholdMember {
   joinedAt: string;
   email?: string;
   firstName?: string;
-  lastName?: string;
 }
 
 export interface UserProfile {
   userId: string;
   firstName: string;
-  lastName: string;
 }
 
 export function formatMemberDisplayName(
-  member: Pick<HouseholdMember, "firstName" | "lastName" | "email">
+  member: Pick<HouseholdMember, "firstName" | "email">
 ): string {
-  const fullName = [member.firstName?.trim(), member.lastName?.trim()].filter(Boolean).join(" ");
-  if (fullName) return fullName;
+  const firstName = member.firstName?.trim();
+  if (firstName) return firstName;
   const email = member.email?.trim();
   if (email) return email;
   return "Membre";

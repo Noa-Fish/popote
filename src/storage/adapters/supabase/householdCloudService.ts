@@ -27,13 +27,11 @@ interface RawMemberRow {
   joined_at: string;
   email?: string | null;
   first_name?: string | null;
-  last_name?: string | null;
 }
 
 interface RawUserProfileRow {
   user_id: string;
   first_name: string | null;
-  last_name: string | null;
 }
 
 interface RawInviteRow {
@@ -172,7 +170,6 @@ export async function listHouseholdMembers(
     joinedAt: r.joined_at,
     email: r.email ?? "",
     firstName: r.first_name ?? "",
-    lastName: r.last_name ?? "",
   }));
 }
 
@@ -182,7 +179,7 @@ export async function getUserProfile(
 ): Promise<UserProfile> {
   const { data, error } = await client
     .from("user_profiles")
-    .select("user_id, first_name, last_name")
+    .select("user_id, first_name")
     .eq("user_id", userId)
     .maybeSingle();
   if (error) throw new Error(translateHouseholdError(error.message));
@@ -190,7 +187,6 @@ export async function getUserProfile(
   return {
     userId,
     firstName: row?.first_name ?? "",
-    lastName: row?.last_name ?? "",
   };
 }
 
@@ -199,26 +195,23 @@ export async function upsertUserProfile(
   profile: UserProfile
 ): Promise<UserProfile> {
   const firstName = profile.firstName.trim();
-  const lastName = profile.lastName.trim();
   const { data, error } = await client
     .from("user_profiles")
     .upsert(
       {
         user_id: profile.userId,
         first_name: firstName,
-        last_name: lastName,
         updated_at: new Date().toISOString(),
       },
       { onConflict: "user_id" }
     )
-    .select("user_id, first_name, last_name")
+    .select("user_id, first_name")
     .single();
   if (error) throw new Error(translateHouseholdError(error.message));
   const row = data as RawUserProfileRow;
   return {
     userId: row.user_id,
     firstName: row.first_name ?? "",
-    lastName: row.last_name ?? "",
   };
 }
 
