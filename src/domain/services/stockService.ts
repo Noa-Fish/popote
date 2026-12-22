@@ -69,6 +69,26 @@ export function sortStockByName(items: StockItem[]): StockItem[] {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }
 
+export function isUrgentStockItem(
+  item: StockItem,
+  referenceDate: Date = new Date()
+): boolean {
+  const { level } = getExpiryInfo(item.expiresAt, referenceDate);
+  return level === "expired" || level === "soon";
+}
+
+export function sortStockByUrgency(
+  items: StockItem[],
+  referenceDate: Date = new Date()
+): StockItem[] {
+  return [...items].sort((a, b) => {
+    const da = getExpiryInfo(a.expiresAt, referenceDate).days;
+    const db = getExpiryInfo(b.expiresAt, referenceDate).days;
+    if (da !== db) return da - db;
+    return a.name.localeCompare(b.name, "fr");
+  });
+}
+
 export function filterStockItems(
   items: StockItem[],
   options: { zone?: StockZone | "all"; query?: string }

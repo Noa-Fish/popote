@@ -48,6 +48,7 @@ const SAMPLE_RECIPE: Recipe = {
 describe("RecipeCard last-viewed state", () => {
   it("calls onOpenRecipe on click and displays 'Vue à l'instant' badge only when isLastViewed", () => {
     const onOpenRecipe = vi.fn();
+    const onToggleFavorite = vi.fn();
     const { rerender } = render(
       <MemoryRouter>
         <RecipeCard
@@ -55,13 +56,18 @@ describe("RecipeCard last-viewed state", () => {
           isFavorite={false}
           isLastViewed={false}
           onOpenRecipe={onOpenRecipe}
-          onToggleFavorite={vi.fn()}
+          onToggleFavorite={onToggleFavorite}
         />
       </MemoryRouter>
     );
 
     expect(screen.queryByText("Vue à l'instant")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: /voir la recette/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /ajouter aux favoris/i }));
+    expect(onToggleFavorite).toHaveBeenCalledWith("rec-42");
+    expect(onOpenRecipe).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("link", { name: /pâtes au pesto/i }));
     expect(onOpenRecipe).toHaveBeenCalledWith("rec-42");
 
     rerender(
@@ -71,7 +77,7 @@ describe("RecipeCard last-viewed state", () => {
           isFavorite={false}
           isLastViewed
           onOpenRecipe={onOpenRecipe}
-          onToggleFavorite={vi.fn()}
+          onToggleFavorite={onToggleFavorite}
         />
       </MemoryRouter>
     );

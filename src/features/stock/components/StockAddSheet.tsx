@@ -41,6 +41,14 @@ const DLC_PRESETS = [
   { label: "+1 mois", days: 30 },
 ] as const;
 
+function getStepDelta(unit: string): number {
+  const norm = unit.toLowerCase();
+  if (norm === "g" || norm === "ml") return 50;
+  if (norm === "cl") return 10;
+  if (norm === "kg" || norm === "l") return 0.5;
+  return 1;
+}
+
 export function StockAddSheet({
   open,
   onClose,
@@ -394,26 +402,61 @@ export function StockAddSheet({
             <label htmlFor="stock-ing-qty" className={styles.label}>
               Quantité
             </label>
-            <input
-              ref={qtyInputRef}
-              id="stock-ing-qty"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min="0.1"
-              className={`${styles.input} ${shakeField === "qty" ? styles.inputShake : ""}`}
-              value={qty}
-              aria-invalid={Boolean(qtyError)}
-              aria-describedby={qtyError ? "stock-qty-error" : undefined}
-              onAnimationEnd={() => {
-                if (shakeField === "qty") setShakeField(null);
-              }}
-              onChange={(e) => {
-                setQty(e.target.value);
-                if (qtyError) setQtyError(null);
-                if (submitError) setSubmitError(null);
-              }}
-            />
+            <div className={styles.qtyStepper}>
+              <button
+                type="button"
+                className={styles.qtyStepBtn}
+                aria-label="Diminuer la quantité"
+                onClick={() => {
+                  const step = getStepDelta(unit);
+                  const current = Number(qty.replace(",", "."));
+                  const minFloor = step >= 10 ? 10 : step < 1 ? 0.5 : 1;
+                  const base = Number.isFinite(current) && current > 0 ? current : minFloor;
+                  const next = Math.max(minFloor, Number((base - step).toFixed(2)));
+                  setQty(String(next));
+                  if (qtyError) setQtyError(null);
+                  if (submitError) setSubmitError(null);
+                }}
+              >
+                −
+              </button>
+              <input
+                ref={qtyInputRef}
+                id="stock-ing-qty"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0.1"
+                className={`${styles.input} ${styles.qtyInput} ${shakeField === "qty" ? styles.inputShake : ""}`}
+                value={qty}
+                aria-invalid={Boolean(qtyError)}
+                aria-describedby={qtyError ? "stock-qty-error" : undefined}
+                onAnimationEnd={() => {
+                  if (shakeField === "qty") setShakeField(null);
+                }}
+                onChange={(e) => {
+                  setQty(e.target.value);
+                  if (qtyError) setQtyError(null);
+                  if (submitError) setSubmitError(null);
+                }}
+              />
+              <button
+                type="button"
+                className={styles.qtyStepBtn}
+                aria-label="Augmenter la quantité"
+                onClick={() => {
+                  const step = getStepDelta(unit);
+                  const current = Number(qty.replace(",", "."));
+                  const base = Number.isFinite(current) && current >= 0 ? current : 0;
+                  const next = Number((base + step).toFixed(2));
+                  setQty(String(next));
+                  if (qtyError) setQtyError(null);
+                  if (submitError) setSubmitError(null);
+                }}
+              >
+                +
+              </button>
+            </div>
             {qtyError ? (
               <p id="stock-qty-error" className={styles.errorText} role="alert">
                 {qtyError}
