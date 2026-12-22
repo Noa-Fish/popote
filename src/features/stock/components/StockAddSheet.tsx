@@ -158,8 +158,6 @@ export function StockAddSheet({
     isEditing && isMeasurableStockUnit(unit) && effectiveBase > 0
       ? computeStockFillLevels(effectiveBase, unit)
       : [];
-  const liveRatio = effectiveBase > 0 ? Math.min(1, safeLiveQty / effectiveBase) : 0;
-  const liveTier = getStockFillTier(liveRatio);
 
   const handleSelectSuggestion = (ing: CatalogIngredient) => {
     setSelectedIngredient(ing);
@@ -400,7 +398,7 @@ export function StockAddSheet({
             <div className={styles.field}>
               <div className={styles.fillHead}>
                 <span className={styles.label}>Niveau restant</span>
-                <span className={`${styles.fillRatioText} ${styles[`fillRatio_${liveTier}`]}`}>
+                <span className={styles.fillRatioText}>
                   {formatStockQty(safeLiveQty, unit)} / {formatStockQty(effectiveBase, unit)}
                 </span>
               </div>
@@ -548,7 +546,7 @@ export function StockAddSheet({
 
           <div className={styles.field}>
             <div className={styles.dlcHead}>
-              <span className={styles.label}>Date limite (DLC optionnelle)</span>
+              <span className={styles.label}>Date limite</span>
               {expiresAt ? (
                 <span className={styles.dlcValue}>
                   <span>{formattedExp}</span>

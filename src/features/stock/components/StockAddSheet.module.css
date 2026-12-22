@@ -43,21 +43,8 @@
 .fillRatioText {
   font-size: 0.8rem;
   font-weight: 700;
-  color: var(--coral);
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-
-.fillRatio_low {
-  color: var(--expired-text);
-}
-
-.fillRatio_mid,
-.fillRatio_high {
-  color: var(--warning-text);
-}
-
-.fillRatio_full {
-  color: var(--success-text);
 }
 
 .fillGrid {
@@ -119,9 +106,9 @@
 }
 
 .fillBtnActive {
-  background: var(--coral-soft);
-  border-color: var(--coral);
-  color: var(--terracotta);
+  background: var(--surface-hover);
+  border-color: var(--text);
+  color: var(--text);
 }
 
 .fillMiniTrack {
@@ -417,9 +404,9 @@
 
 .choicePillActive,
 .quickPillActive {
-  background: var(--coral-soft);
-  color: var(--terracotta);
-  border-color: var(--coral);
+  background: var(--text);
+  color: #ffffff;
+  border-color: var(--text);
 }
 
 .morePill {
@@ -451,7 +438,7 @@
   gap: 4px;
   font-size: 0.82rem;
   font-weight: 700;
-  color: var(--coral);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 
