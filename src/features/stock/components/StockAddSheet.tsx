@@ -410,7 +410,6 @@ export function StockAddSheet({
                 {fillLevels.map((lvl) => {
                   const isActive =
                     !lvl.disabled && Math.abs(safeLiveQty - lvl.targetQty) < 1e-6;
-                  const barPct = Math.round(lvl.ratio * 100);
                   const isLow = lvl.ratio <= 0.25;
                   return (
                     <button
@@ -429,9 +428,9 @@ export function StockAddSheet({
                       <span className={styles.fillMiniTrack} aria-hidden="true">
                         <span
                           className={`${styles.fillMiniBar} ${
-                            isLow ? styles.fillMiniBarLow : ""
-                          } ${lvl.disabled ? styles.fillMiniBarDisabled : ""}`}
-                          style={{ width: `${barPct}%` }}
+                            isActive ? (isLow ? styles.fillMiniBarLow : styles.fillMiniBarActive) : ""
+                          }`}
+                          style={{ transform: `scaleX(${lvl.ratio})` }}
                         />
                       </span>
                       <span className={styles.fillPct}>{lvl.percentLabel}</span>

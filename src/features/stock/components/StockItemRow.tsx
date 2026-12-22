@@ -68,7 +68,7 @@ export function StockItemRow({
           >
             <span
               className={`${styles.fillBar} ${fillRatio <= 0.25 ? styles.fillBarLow : ""}`}
-              style={{ width: `${fillPercent}%` }}
+              style={{ transform: `scaleX(${fillRatio})` }}
             />
           </span>
         ) : null}

@@ -12,6 +12,8 @@
   align-items: center;
   gap: 12px;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
   transition: background-color var(--dur-micro) var(--ease-out);
@@ -99,10 +101,12 @@
 
 .fillBar {
   display: block;
+  width: 100%;
   height: 100%;
   border-radius: 999px;
   background: var(--coral);
-  transition: width var(--dur-short) var(--ease-out);
+  transform-origin: left center;
+  transition: transform var(--dur-short) var(--ease-out);
 }
 
 .fillBarLow {
