@@ -1,0 +1,92 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { RELEASES } from "../data/whatsNew";
+import {
+  PWA_BANNER_DISMISSED_KEY,
+  WHATS_NEW_SEEN_KEY,
+} from "../domain/services/pwaService";
+import { PwaInstallBanner } from "../features/pwa/components/PwaInstallBanner";
+import { WhatsNewSheet } from "../features/pwa/components/WhatsNewSheet";
+import { PwaProvider, usePwa } from "../features/pwa/PwaContext";
+
+function mockMatchMedia(matchesStandalone: boolean) {
+  Object.defineProperty(window, "matchMedia", {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(display-mode: standalone)" ? matchesStandalone : false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
+  });
+}
+
+function WhatsNewLauncher() {
+  const { openWhatsNew } = usePwa();
+  return (
+    <button type="button" onClick={openWhatsNew}>
+      Ouvrir nouveautés
+    </button>
+  );
+}
+
+describe("PWA UI components", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    mockMatchMedia(false);
+  });
+
+  it("shows PwaInstallBanner in browser mode, opens install sheet, and persists dismiss", () => {
+    render(
+      <PwaProvider>
+        <PwaInstallBanner />
+      </PwaProvider>
+    );
+
+    expect(screen.getByText(/Installer Popote sur votre écran d'accueil/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Voir" }));
+    expect(screen.getByRole("heading", { name: "Installer Popote" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "J'ai compris" }));
+    expect(screen.queryByRole("heading", { name: "Installer Popote" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Masquer la suggestion d'installation" }));
+    expect(
+      screen.queryByText(/Installer Popote sur votre écran d'accueil/i)
+    ).not.toBeInTheDocument();
+    expect(localStorage.getItem(PWA_BANNER_DISMISSED_KEY)).toBe("1");
+  });
+
+  it("hides PwaInstallBanner when running in standalone mode", () => {
+    mockMatchMedia(true);
+    render(
+      <PwaProvider>
+        <PwaInstallBanner />
+      </PwaProvider>
+    );
+
+    expect(
+      screen.queryByText(/Installer Popote sur votre écran d'accueil/i)
+    ).not.toBeInTheDocument();
+  });
+
+  it("switches tabs inside WhatsNewSheet and saves seen release id on close", () => {
+    render(
+      <PwaProvider>
+        <WhatsNewLauncher />
+        <WhatsNewSheet />
+      </PwaProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Ouvrir nouveautés" }));
+    expect(screen.getByRole("heading", { name: "Nouveautés & À venir" })).toBeInTheDocument();
+    expect(screen.getByText(RELEASES[0].title)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "À venir" }));
+    expect(screen.getByText("Goûts & équipements du foyer")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
+    expect(localStorage.getItem(WHATS_NEW_SEEN_KEY)).toBe(RELEASES[0].id);
+  });
+});

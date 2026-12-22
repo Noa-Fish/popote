@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useOnlineStatus } from "../../../app/useOnlineStatus";
-import { PopoteLogoMark } from "../../../components/ui/Icons";
+import { PopoteLogoMark, SmartphoneIcon } from "../../../components/ui/Icons";
+import { usePwa } from "../../pwa/PwaContext";
 import { useAuth } from "../AuthContext";
 import styles from "./LoginPage.module.css";
 
 export function LoginPage() {
   const { sendOtpCode, verifyOtpCode } = useAuth();
+  const { isStandalone, openInstallSheet } = usePwa();
   const isOnline = useOnlineStatus();
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
@@ -72,7 +74,8 @@ export function LoginPage() {
 
   return (
     <main id="main-content" className={styles.page}>
-      <section className={styles.card} aria-labelledby="login-title">
+      <div className={styles.stack}>
+        <section className={styles.card} aria-labelledby="login-title">
         <PopoteLogoMark className={styles.logo} width={64} height={64} />
         <h1 id="login-title" className={styles.title}>
           popote
@@ -182,7 +185,15 @@ export function LoginPage() {
             {error}
           </p>
         ) : null}
-      </section>
+        </section>
+
+        {!isStandalone ? (
+          <button type="button" className={styles.installLink} onClick={openInstallSheet}>
+            <SmartphoneIcon className={styles.installIcon} />
+            <span>Installer l&apos;app avant de vous connecter ?</span>
+          </button>
+        ) : null}
+      </div>
     </main>
   );
 }
