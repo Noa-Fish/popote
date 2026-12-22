@@ -610,25 +610,24 @@ export function RecipeDetailPage() {
             </div>
           </div>
 
-          <div className={styles.wakeRow}>
+          <label
+            className={styles.wakeRow}
+            title={
+              wakeLockSupported
+                ? "Empêcher l'écran de s'éteindre pendant la préparation"
+                : "Wake Lock non supporté par ce navigateur"
+            }
+          >
             <span>Désactiver la veille</span>
-            <label
-              className={styles.switch}
-              aria-label="Désactiver la veille"
-              title={
-                wakeLockSupported
-                  ? "Empêcher l'écran de s'éteindre pendant la préparation"
-                  : "Wake Lock non supporté par ce navigateur"
-              }
-            >
+            <span className={styles.switch}>
               <input
                 type="checkbox"
                 checked={wakeEnabled}
                 onChange={(e) => void setWakeLockEnabled(e.target.checked)}
               />
               <span className={styles.slider} />
-            </label>
-          </div>
+            </span>
+          </label>
 
           {(recipe.nutritionalFacts || []).length > 0 ? (
             <details className={`${styles.accordion} ${styles.accordionCream}`}>

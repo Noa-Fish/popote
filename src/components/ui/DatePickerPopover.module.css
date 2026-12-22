@@ -117,8 +117,8 @@
 
 .navBtn {
   position: relative;
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -129,12 +129,6 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.navBtn::before {
-  content: "";
-  position: absolute;
-  inset: -4px;
 }
 
 @media (hover: hover) {
@@ -164,11 +158,11 @@
 }
 
 .emptyCell {
-  height: 36px;
+  height: 44px;
 }
 
 .dayBtn {
-  height: 36px;
+  height: 44px;
   border: none;
   border-radius: 999px;
   background: transparent;
@@ -243,7 +237,7 @@
 }
 
 .footerBtn {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 10px;
   border: none;
   background: transparent;
