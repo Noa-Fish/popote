@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { SearchIcon } from "../../../components/ui/Icons";
+import { SearchIcon, SlidersHorizontalIcon } from "../../../components/ui/Icons";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import { normalizeText } from "../../../domain/services/textNormalizer";
@@ -10,6 +10,8 @@ interface RecipeSearchBarProps {
   onQueryChange: (q: string) => void;
   ingredientCatalog: Map<string, CatalogIngredient>;
   onSelectIngredient: (nameLower: string) => void;
+  activeFiltersCount?: number;
+  onOpenFilters?: () => void;
 }
 
 export function RecipeSearchBar({
@@ -17,6 +19,8 @@ export function RecipeSearchBar({
   onQueryChange,
   ingredientCatalog,
   onSelectIngredient,
+  activeFiltersCount = 0,
+  onOpenFilters,
 }: RecipeSearchBarProps) {
   const [focused, setFocused] = useState(false);
 
@@ -37,19 +41,41 @@ export function RecipeSearchBar({
 
   return (
     <div className={styles.wrap}>
-      <div className={styles.inputBox}>
-        <SearchIcon className={styles.icon} />
-        <input
-          type="search"
-          className={styles.input}
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setTimeout(() => setFocused(false), 150)}
-          placeholder="Recette ou ingrédient…"
-          aria-label="Rechercher une recette ou un ingrédient"
-          autoComplete="off"
-        />
+      <div className={styles.searchRow}>
+        <div className={styles.inputBox}>
+          <SearchIcon className={styles.icon} />
+          <input
+            type="search"
+            className={styles.input}
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setTimeout(() => setFocused(false), 150)}
+            placeholder="Recette ou ingrédient…"
+            aria-label="Rechercher une recette ou un ingrédient"
+            autoComplete="off"
+          />
+        </div>
+
+        {onOpenFilters ? (
+          <button
+            type="button"
+            className={`${styles.filterBtn} ${activeFiltersCount > 0 ? styles.filterBtnActive : ""}`}
+            aria-label={
+              activeFiltersCount > 0
+                ? `Filtres (${activeFiltersCount} actif${activeFiltersCount > 1 ? "s" : ""})`
+                : "Filtres"
+            }
+            onClick={onOpenFilters}
+          >
+            <SlidersHorizontalIcon className={styles.filterIcon} />
+            {activeFiltersCount > 0 ? (
+              <span className={styles.filterBadge} aria-hidden="true">
+                {activeFiltersCount}
+              </span>
+            ) : null}
+          </button>
+        ) : null}
       </div>
 
       {showSuggestions ? (

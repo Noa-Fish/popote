@@ -1,52 +1,156 @@
 .toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
-  padding: 0 4px;
+  min-height: 44px;
+  margin-bottom: 12px;
 }
 
-.count {
-  margin: 0;
-  font-size: 0.92rem;
-  font-weight: 600;
+.favToggle {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
   color: var(--text);
-  font-variant-numeric: tabular-nums;
-}
-
-.right {
-  display: flex;
-  flex-wrap: wrap;
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
 }
 
-@media (max-width: 767px) {
-  .right {
-    width: 100%;
-    justify-content: space-between;
+@media (hover: hover) {
+  .favToggle:hover:not(.favToggleActive) {
+    border-color: var(--border-hover);
   }
 }
 
-.filterPills {
-  display: flex;
-  gap: 6px;
+.favToggle:active {
+  transform: scale(0.96);
 }
 
-.controls {
+.favToggleActive {
+  background: var(--danger-bg);
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
+.favIcon {
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.favIcon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.sortBtn {
+  min-height: 44px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .sortBtn:hover {
+    background: var(--placeholder-bg);
+  }
+}
+
+.sortBtn:active {
+  transform: scale(0.96);
+}
+
+.sortIcon {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.sortList {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sortOption {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.96rem;
+  font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
 }
 
-.badgeCount {
-  background: var(--coral-tint);
+@media (hover: hover) {
+  .sortOption:hover:not(.sortOptionActive) {
+    background: var(--surface-subtle);
+  }
+}
+
+.sortOption:active {
+  transform: scale(0.985);
+}
+
+.sortOptionActive {
+  background: var(--danger-bg);
   color: var(--coral);
-  border-radius: 999px;
-  padding: 1px 6px;
-  font-size: 0.72rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+}
+
+.checkIcon {
+  width: 18px;
+  height: 18px;
+  color: var(--coral);
+  flex-shrink: 0;
 }

@@ -185,14 +185,13 @@ export function RecipesCatalogPage() {
         onQueryChange={setSearchQuery}
         ingredientCatalog={ingredientCatalog}
         onSelectIngredient={addIngredientFilter}
+        activeFiltersCount={activeAdvancedCount}
+        onOpenFilters={() => setFilterSheetOpen(true)}
       />
 
       <RecipeToolbar
-        recipeCount={filteredRecipes.length}
         quickFilter={filters.quickFilter}
         onQuickFilterChange={setQuickFilter}
-        activeFiltersCount={activeAdvancedCount}
-        onOpenFilters={() => setFilterSheetOpen(true)}
         sortBy={filters.sortBy}
         onSortChange={setSortBy}
       />
