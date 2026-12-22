@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { ClockIcon, HeartIcon } from "../../../components/ui/Icons";
+import { FavoriteHeart } from "../../../components/ui/FavoriteHeart";
+import { ClockIcon } from "../../../components/ui/Icons";
 import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { Recipe } from "../../../domain/models/recipe";
@@ -47,7 +48,7 @@ export function RecipeCard({
           onToggleFavorite(recipe.id);
         }}
       >
-        <HeartIcon filled={isFavorite} />
+        <FavoriteHeart filled={isFavorite} />
       </button>
 
       <Link

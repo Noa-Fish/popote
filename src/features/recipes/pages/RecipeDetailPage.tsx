@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { DifficultyBars } from "../../../components/ui/DifficultyBars";
+import { FavoriteHeart } from "../../../components/ui/FavoriteHeart";
 import {
   FlameIcon,
-  HeartIcon,
   KnifeIcon,
   PotIcon,
   PrintIcon,
@@ -321,7 +321,7 @@ export function RecipeDetailPage() {
                 disabled={!isOnline}
                 onClick={() => void toggleFavorite(recipe.id).catch(() => {})}
               >
-                <HeartIcon filled={isFav} />
+                <FavoriteHeart filled={isFav} />
                 <span>{formatLikes(recipe.likes)}</span>
               </button>
             </div>
