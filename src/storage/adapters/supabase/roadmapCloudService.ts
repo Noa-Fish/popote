@@ -115,7 +115,11 @@ export async function createAppFeedback(
     .single();
   if (error) throw new Error(translateHouseholdError(error.message));
 
-  return mapFeedbackRow(data as RawFeedbackRow);
+  const created = mapFeedbackRow(data as RawFeedbackRow);
+  void client.functions
+    .invoke("notify-feedback", { body: { feedbackId: created.id } })
+    .catch(() => {});
+  return created;
 }
 
 export async function deleteAppFeedback(

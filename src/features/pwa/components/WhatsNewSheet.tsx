@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { PlusIcon, TrashIcon } from "../../../components/ui/Icons";
@@ -82,6 +82,7 @@ export function WhatsNewSheet({
   const [formError, setFormError] = useState<string | null>(null);
   const [formInfo, setFormInfo] = useState<string | null>(null);
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   const canInteract = Boolean(client && userId && isOnline);
 
   useEffect(() => {
@@ -110,6 +111,25 @@ export function WhatsNewSheet({
       cancelled = true;
     };
   }, [whatsNewOpen, client, userId, isOnline]);
+
+  const handleSwitchTab = (tab: WhatsNewTab) => {
+    setActiveTab(tab);
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = 0;
+    }
+  };
+
+  const handleOpenProposeForm = () => {
+    setActiveTab("upcoming");
+    setFormOpen(true);
+    setFormError(null);
+    setFormInfo(null);
+    if (typeof window !== "undefined") {
+      window.requestAnimationFrame(() => {
+        if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      });
+    }
+  };
 
   const handleClose = () => {
     setActiveTab("releases");
@@ -235,6 +255,19 @@ export function WhatsNewSheet({
       onClose={handleClose}
       title="Nouveautés & À venir"
       subtitle="Les grandes étapes et la suite du projet"
+      footer={
+        !formOpen ? (
+          <button
+            type="button"
+            className={styles.footerProposeBtn}
+            disabled={!canInteract}
+            onClick={handleOpenProposeForm}
+          >
+            <PlusIcon className={styles.proposeIcon} />
+            <span>Proposer une idée ou un bug</span>
+          </button>
+        ) : undefined
+      }
     >
       <div className={styles.tabSwitch} role="tablist" aria-label="Nouveautés et suite prévue">
         <button
@@ -242,7 +275,7 @@ export function WhatsNewSheet({
           role="tab"
           aria-selected={activeTab === "releases"}
           className={`${styles.tabBtn} ${activeTab === "releases" ? styles.tabActive : ""}`}
-          onClick={() => setActiveTab("releases")}
+          onClick={() => handleSwitchTab("releases")}
         >
           Nouveautés
         </button>
@@ -251,92 +284,52 @@ export function WhatsNewSheet({
           role="tab"
           aria-selected={activeTab === "upcoming"}
           className={`${styles.tabBtn} ${activeTab === "upcoming" ? styles.tabActive : ""}`}
-          onClick={() => setActiveTab("upcoming")}
+          onClick={() => handleSwitchTab("upcoming")}
         >
           À venir
         </button>
       </div>
 
-      {activeTab === "releases" ? (
-        <div className={styles.list} role="tabpanel">
-          {RELEASES.map((release) => {
-            const isNewest = Boolean(release.badge);
-            return (
-              <article
-                key={release.id}
-                className={`${styles.mediaCard} ${isNewest ? styles.mediaCardFeatured : ""}`}
-              >
-                <span
-                  className={`${styles.iconTile} ${TONE_CLASS[release.tone]}`}
-                  aria-hidden="true"
-                >
-                  {release.icon}
-                </span>
-                <div className={styles.cardBody}>
-                  <div className={styles.metaRow}>
-                    <span className={styles.metaDate}>{release.date}</span>
-                    {release.badge ? (
-                      <span className={styles.badgeNew}>{release.badge}</span>
-                    ) : null}
-                  </div>
-                  <h3 className={styles.cardTitle}>{release.title}</h3>
-                  <p className={styles.cardDesc}>{release.summary}</p>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      ) : (
-        <div className={styles.upcomingWrap} role="tabpanel">
-          {communityError ? (
-            <p className={styles.errorMsg} role="alert">
-              {communityError}
-            </p>
-          ) : null}
+      {/* Fixed height so both tabs keep the exact same sheet footprint and scroll internally. */}
+      <div ref={scrollRef} className={styles.tabScroll}>
+        {communityError ? (
+          <p className={styles.errorMsg} role="alert">
+            {communityError}
+          </p>
+        ) : null}
 
-          <div className={styles.list}>
-            {UPCOMING_ITEMS.map((item) => (
-              <article key={item.id} className={styles.mediaCard}>
-                <span
-                  className={`${styles.iconTile} ${TONE_CLASS[item.tone]}`}
-                  aria-hidden="true"
+        {activeTab === "releases" ? (
+          <div className={styles.list} role="tabpanel">
+            {RELEASES.map((release) => {
+              const isNewest = Boolean(release.badge);
+              return (
+                <article
+                  key={release.id}
+                  className={`${styles.mediaCard} ${isNewest ? styles.mediaCardFeatured : ""}`}
                 >
-                  {item.icon}
-                </span>
-                <div className={styles.cardBody}>
-                  <div className={styles.metaRow}>
-                    <span className={`${styles.badgeStage} ${TONE_CLASS[item.tone]}`}>
-                      {item.stage}
-                    </span>
+                  <span
+                    className={`${styles.iconTile} ${TONE_CLASS[release.tone]}`}
+                    aria-hidden="true"
+                  >
+                    {release.icon}
+                  </span>
+                  <div className={styles.cardBody}>
+                    <div className={styles.metaRow}>
+                      <span className={styles.metaDate}>{release.date}</span>
+                      {release.badge ? (
+                        <span className={styles.badgeNew}>{release.badge}</span>
+                      ) : null}
+                    </div>
+                    <h3 className={styles.cardTitle}>{release.title}</h3>
+                    <p className={styles.cardDesc}>{release.summary}</p>
+                    {renderReactionBar(release.id)}
                   </div>
-                  <h3 className={styles.cardTitle}>{item.title}</h3>
-                  <p className={styles.cardDesc}>{item.description}</p>
-                  {renderReactionBar(item.id)}
-                </div>
-              </article>
-            ))}
+                </article>
+              );
+            })}
           </div>
-
-          <section className={styles.communitySection} aria-labelledby="feedback-section-title">
-            <div className={styles.sectionHead}>
-              <h3 id="feedback-section-title" className={styles.sectionTitle}>
-                Vos idées &amp; bugs
-              </h3>
-              <button
-                type="button"
-                className={styles.proposeBtn}
-                disabled={!canInteract}
-                onClick={() => {
-                  setFormOpen((prev) => !prev);
-                  setFormError(null);
-                  setFormInfo(null);
-                }}
-              >
-                <PlusIcon className={styles.proposeIcon} />
-                <span>Proposer</span>
-              </button>
-            </div>
-
+        ) : (
+          <div className={styles.upcomingWrap} role="tabpanel">
             {formInfo ? (
               <p className={styles.infoMsg} role="status" aria-live="polite">
                 {formInfo}
@@ -344,7 +337,11 @@ export function WhatsNewSheet({
             ) : null}
 
             {formOpen ? (
-              <form className={styles.feedbackForm} onSubmit={(e) => void handleSubmitFeedback(e)} noValidate>
+              <form
+                className={styles.feedbackForm}
+                onSubmit={(e) => void handleSubmitFeedback(e)}
+                noValidate
+              >
                 <div className={styles.kindSwitch} role="radiogroup" aria-label="Type de proposition">
                   <button
                     type="button"
@@ -418,75 +415,106 @@ export function WhatsNewSheet({
               </form>
             ) : null}
 
-            {!isOnline && feedbackItems.length === 0 ? (
-              <p className={styles.mutedNote}>
-                Reconnectez-vous pour voir les propositions et voter.
-              </p>
-            ) : loadingCommunity && feedbackItems.length === 0 ? (
-              <p className={styles.mutedNote}>Chargement des propositions…</p>
-            ) : feedbackItems.length === 0 && canInteract ? (
-              <p className={styles.mutedNote}>
-                Aucune proposition pour le moment — soyez le premier !
-              </p>
-            ) : feedbackItems.length > 0 ? (
-              <div className={styles.list}>
-                {feedbackItems.map((item) => {
-                  const statusLabel = FEEDBACK_STATUS_LABEL[item.status];
-                  const isMine = Boolean(userId && item.userId === userId);
-                  const authorLabel = item.authorName || "Membre";
-                  const dateLabel = formatFeedbackDate(item.createdAt);
-                  return (
-                    <article key={item.id} className={styles.mediaCard}>
-                      <span
-                        className={`${styles.iconTile} ${
-                          item.kind === "idea" ? styles.toneWarning : styles.toneCoral
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {item.kind === "idea" ? "💡" : "🐛"}
+            <div className={styles.list}>
+              {UPCOMING_ITEMS.map((item) => (
+                <article key={item.id} className={styles.mediaCard}>
+                  <span
+                    className={`${styles.iconTile} ${TONE_CLASS[item.tone]}`}
+                    aria-hidden="true"
+                  >
+                    {item.icon}
+                  </span>
+                  <div className={styles.cardBody}>
+                    <div className={styles.metaRow}>
+                      <span className={`${styles.badgeStage} ${TONE_CLASS[item.tone]}`}>
+                        {item.stage}
                       </span>
-                      <div className={styles.cardBody}>
-                        <div className={styles.metaRow}>
-                          <div className={styles.metaGroup}>
-                            <span
-                              className={`${styles.badgeStage} ${
-                                item.kind === "idea" ? styles.toneWarning : styles.toneCoral
-                              }`}
-                            >
-                              {item.kind === "idea" ? "Idée" : "Bug"}
-                            </span>
-                            {statusLabel ? (
-                              <span className={`${styles.badgeStage} ${styles.toneSuccess}`}>
-                                {statusLabel}
-                              </span>
-                            ) : null}
-                            <span className={styles.metaDate}>
-                              {dateLabel ? `${authorLabel} · ${dateLabel}` : authorLabel}
-                            </span>
-                          </div>
-                          {isMine ? (
-                            <button
-                              type="button"
-                              className={styles.deleteBtn}
-                              disabled={!canInteract}
-                              aria-label="Supprimer ma proposition"
-                              onClick={() => void handleDeleteFeedback(item.id)}
-                            >
-                              <TrashIcon className={styles.deleteIcon} />
-                            </button>
-                          ) : null}
-                        </div>
-                        <p className={styles.feedbackText}>{item.message}</p>
-                        {renderReactionBar(feedbackReactionItemId(item.id))}
-                      </div>
-                    </article>
-                  );
-                })}
+                    </div>
+                    <h3 className={styles.cardTitle}>{item.title}</h3>
+                    <p className={styles.cardDesc}>{item.description}</p>
+                    {renderReactionBar(item.id)}
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            <section className={styles.communitySection} aria-labelledby="feedback-section-title">
+              <div className={styles.sectionHead}>
+                <h3 id="feedback-section-title" className={styles.sectionTitle}>
+                  Vos idées &amp; bugs
+                </h3>
               </div>
-            ) : null}
-          </section>
-        </div>
-      )}
+
+              {!isOnline && feedbackItems.length === 0 ? (
+                <p className={styles.mutedNote}>
+                  Reconnectez-vous pour voir les propositions et voter.
+                </p>
+              ) : loadingCommunity && feedbackItems.length === 0 ? (
+                <p className={styles.mutedNote}>Chargement des propositions…</p>
+              ) : feedbackItems.length === 0 && canInteract ? (
+                <p className={styles.mutedNote}>
+                  Aucune proposition pour le moment — soyez le premier !
+                </p>
+              ) : feedbackItems.length > 0 ? (
+                <div className={styles.list}>
+                  {feedbackItems.map((item) => {
+                    const statusLabel = FEEDBACK_STATUS_LABEL[item.status];
+                    const isMine = Boolean(userId && item.userId === userId);
+                    const authorLabel = item.authorName || "Membre";
+                    const dateLabel = formatFeedbackDate(item.createdAt);
+                    return (
+                      <article key={item.id} className={styles.mediaCard}>
+                        <span
+                          className={`${styles.iconTile} ${
+                            item.kind === "idea" ? styles.toneWarning : styles.toneCoral
+                          }`}
+                          aria-hidden="true"
+                        >
+                          {item.kind === "idea" ? "💡" : "🐛"}
+                        </span>
+                        <div className={styles.cardBody}>
+                          <div className={styles.metaRow}>
+                            <div className={styles.metaGroup}>
+                              <span
+                                className={`${styles.badgeStage} ${
+                                  item.kind === "idea" ? styles.toneWarning : styles.toneCoral
+                                }`}
+                              >
+                                {item.kind === "idea" ? "Idée" : "Bug"}
+                              </span>
+                              {statusLabel ? (
+                                <span className={`${styles.badgeStage} ${styles.toneSuccess}`}>
+                                  {statusLabel}
+                                </span>
+                              ) : null}
+                              <span className={styles.metaDate}>
+                                {dateLabel ? `${authorLabel} · ${dateLabel}` : authorLabel}
+                              </span>
+                            </div>
+                            {isMine ? (
+                              <button
+                                type="button"
+                                className={styles.deleteBtn}
+                                disabled={!canInteract}
+                                aria-label="Supprimer ma proposition"
+                                onClick={() => void handleDeleteFeedback(item.id)}
+                              >
+                                <TrashIcon className={styles.deleteIcon} />
+                              </button>
+                            ) : null}
+                          </div>
+                          <p className={styles.feedbackText}>{item.message}</p>
+                          {renderReactionBar(feedbackReactionItemId(item.id))}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </section>
+          </div>
+        )}
+      </div>
     </BottomSheet>
   );
 }

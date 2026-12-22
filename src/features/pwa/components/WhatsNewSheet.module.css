@@ -5,6 +5,17 @@
   padding: 4px;
   border-radius: 999px;
   background: var(--track-bg);
+  flex-shrink: 0;
+}
+
+.tabScroll {
+  height: min(56dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .tabBtn {
@@ -234,37 +245,38 @@
   color: var(--text);
 }
 
-.proposeBtn {
-  min-height: 44px;
-  padding: 0 14px;
+.footerProposeBtn {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 16px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--surface-subtle);
   color: var(--text);
-  font-size: 0.84rem;
+  font-size: 0.9rem;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  gap: 7px;
   cursor: pointer;
-  white-space: nowrap;
   transition: transform var(--dur-micro) var(--ease-out),
     border-color var(--dur-micro) var(--ease-out),
     background-color var(--dur-micro) var(--ease-out);
 }
 
 @media (hover: hover) {
-  .proposeBtn:hover:not(:disabled) {
+  .footerProposeBtn:hover:not(:disabled) {
     border-color: var(--border-hover);
     background: var(--surface-hover);
   }
 }
 
-.proposeBtn:active:not(:disabled) {
-  transform: scale(0.96);
+.footerProposeBtn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
-.proposeBtn:disabled {
+.footerProposeBtn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
@@ -447,7 +459,7 @@
 @media (prefers-reduced-motion: reduce) {
   .tabBtn,
   .reactionPill,
-  .proposeBtn,
+  .footerProposeBtn,
   .kindPill,
   .submitBtn {
     transition: none;

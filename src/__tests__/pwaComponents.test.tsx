@@ -90,11 +90,18 @@ describe("PWA UI components", () => {
     fireEvent.click(screen.getByRole("button", { name: /Ouvrir nouveautés/i }));
     expect(screen.getByRole("heading", { name: "Nouveautés & À venir" })).toBeInTheDocument();
     expect(screen.getByText(RELEASES[0].title)).toBeInTheDocument();
+    // Reactions are visible on Nouveautés cards and propose CTA sits in the sheet footer.
+    expect(screen.getAllByRole("button", { name: "J'ai hâte" }).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: /Proposer une idée ou un bug/i })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "À venir" }));
     expect(screen.getByText("Goûts & équipements")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "J'ai hâte" }).length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: /Proposer/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Proposer une idée ou un bug/i })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Fermer" }));
     expect(localStorage.getItem(WHATS_NEW_SEEN_KEY)).toBe(RELEASES[0].id);
