@@ -65,6 +65,21 @@ export function getExpiryInfo(
   return { level: "ok", days, label: `J-${days}` };
 }
 
+const UNIT_PLURALS: Record<string, string> = {
+  pièce: "pièces",
+  pot: "pots",
+  boîte: "boîtes",
+  paquet: "paquets",
+  tranche: "tranches",
+};
+
+export function formatStockQty(qty: number, unit: string): string {
+  const rounded = Number(qty.toFixed(2));
+  const formattedQty = rounded.toLocaleString("fr-FR");
+  const label = rounded >= 2 ? (UNIT_PLURALS[unit] ?? unit) : unit;
+  return `${formattedQty} ${label}`;
+}
+
 export function sortStockByName(items: StockItem[]): StockItem[] {
   return [...items].sort((a, b) => a.name.localeCompare(b.name, "fr"));
 }

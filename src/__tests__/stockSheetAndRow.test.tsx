@@ -29,7 +29,7 @@ describe("StockItemRow (tap-to-edit)", () => {
     expect(screen.queryByRole("button", { name: /supprimer tomate/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /augmenter tomate/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /diminuer tomate/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/2 pièce · Placard ·/)).toBeInTheDocument();
+    expect(screen.getByText(/2 pièces · Placard ·/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /modifier tomate/i }));
     expect(onEdit).toHaveBeenCalledWith(SAMPLE_ITEM);
@@ -57,9 +57,10 @@ describe("StockAddSheet (Possibilité 3 + Edit mode)", () => {
     fireEvent.click(screen.getByRole("button", { name: "g" }));
     expect(screen.getByRole("button", { name: "g" })).toHaveAttribute("aria-pressed", "true");
 
-    // Autres subview picks a secondary unit and returns to form
+    // Autres subview shows all units, picks a secondary unit and returns to form
     fireEvent.click(screen.getByRole("button", { name: /autres/i }));
-    expect(screen.getByRole("heading", { name: "Autres unités" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Toutes les unités" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "kg" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "boîte" }));
     expect(screen.getByRole("button", { name: /boîte/i })).toBeInTheDocument();
 

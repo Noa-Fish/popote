@@ -30,9 +30,6 @@ interface StockAddSheetProps {
 type SheetView = "form" | "unit" | "date";
 
 const QUICK_UNITS = ["pièce", "g", "kg", "L", "paquet"] as const;
-const OTHER_UNITS = STOCK_UNITS.filter(
-  (u) => !(QUICK_UNITS as readonly string[]).includes(u)
-);
 
 const DLC_PRESETS = [
   { label: "+3 j", days: 3 },
@@ -229,7 +226,7 @@ export function StockAddSheet({
 
   const title =
     sheetView === "unit"
-      ? "Autres unités"
+      ? "Toutes les unités"
       : sheetView === "date"
         ? "Calendrier DLC"
         : isEditing
@@ -298,7 +295,7 @@ export function StockAddSheet({
         <div className={styles.subview}>
           <p className={styles.subviewHint}>Choisissez une unité pour revenir au formulaire.</p>
           <div className={styles.unitGrid}>
-            {OTHER_UNITS.map((u) => (
+            {STOCK_UNITS.map((u) => (
               <button
                 key={u}
                 type="button"

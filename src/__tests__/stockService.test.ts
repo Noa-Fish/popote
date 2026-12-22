@@ -5,6 +5,7 @@ import {
   computeRecipeDeduction,
   filterStockItems,
   findMatchingStockItem,
+  formatStockQty,
   getExpiryInfo,
   sortStockByName,
 } from "../domain/services/stockService";
@@ -51,6 +52,14 @@ describe("stockService", () => {
       days: 8,
       label: "J-8",
     });
+  });
+
+  it("formats stock quantities with French pluralization from 2 upwards", () => {
+    expect(formatStockQty(1, "pièce")).toBe("1 pièce");
+    expect(formatStockQty(1.5, "pièce")).toBe("1,5 pièce");
+    expect(formatStockQty(2, "pièce")).toBe("2 pièces");
+    expect(formatStockQty(4, "paquet")).toBe("4 paquets");
+    expect(formatStockQty(250, "g")).toBe("250 g");
   });
 
   it("sorts stock items alphabetically and filters by zone/query", () => {

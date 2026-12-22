@@ -2,7 +2,7 @@ import { formatFrenchDate } from "../../../components/ui/DatePickerPopover";
 import { ChevronRightIcon } from "../../../components/ui/Icons";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import { STOCK_ZONES, type StockItem } from "../../../domain/models/stock";
-import { getExpiryInfo } from "../../../domain/services/stockService";
+import { formatStockQty, getExpiryInfo } from "../../../domain/services/stockService";
 import styles from "./StockItemRow.module.css";
 
 interface StockItemRowProps {
@@ -21,7 +21,7 @@ export function StockItemRow({
   const expiry = getExpiryInfo(item.expiresAt);
   const zoneLabel = STOCK_ZONES.find((z) => z.value === item.zone)?.label ?? item.zone;
   const formattedDate = formatFrenchDate(item.expiresAt);
-  const formattedQty = `${Number(item.qty.toFixed(2)).toLocaleString("fr-FR")} ${item.unit}`;
+  const formattedQty = formatStockQty(item.qty, item.unit);
 
   const metaParts = [formattedQty];
   if (showZone) metaParts.push(zoneLabel);
