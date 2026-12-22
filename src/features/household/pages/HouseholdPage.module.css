@@ -448,8 +448,8 @@
 }
 
 .householdOptionActive {
-  border-color: var(--coral);
-  background: var(--coral-tint);
+  border-color: var(--espresso);
+  background: var(--espresso-tint);
 }
 
 .householdOptionInfo {
@@ -468,7 +468,7 @@
 .activeCheck {
   width: 18px;
   height: 18px;
-  color: var(--coral);
+  color: var(--espresso);
   flex-shrink: 0;
 }
 

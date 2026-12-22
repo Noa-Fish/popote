@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import { CalendarGrid, formatFrenchDate } from "../../../components/ui/DatePickerPopover";
-import { CalendarIcon, ChevronDownIcon, TrashIcon } from "../../../components/ui/Icons";
+import { CalendarIcon, TrashIcon } from "../../../components/ui/Icons";
+import { SelectDropdown } from "../../../components/ui/SelectDropdown";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import {
@@ -134,6 +135,10 @@ export function StockAddSheet({
   const availableUnits: string[] = (STOCK_UNITS as readonly string[]).includes(unit)
     ? [...STOCK_UNITS]
     : [...STOCK_UNITS, unit];
+  const unitOptions = useMemo(
+    () => availableUnits.map((u) => ({ value: u, label: u })),
+    [availableUnits]
+  );
 
   const presetTargets = DLC_PRESETS.map((p) => offsetIsoDate(p.days));
   const isCustomDateSelected = Boolean(expiresAt) && !presetTargets.includes(expiresAt);
@@ -485,22 +490,15 @@ export function StockAddSheet({
                     if (submitError) setSubmitError(null);
                   }}
                 />
-                <div className={styles.unitSelectWrap}>
-                  <select
-                    id="stock-ing-unit"
-                    aria-label="Unité"
-                    className={styles.unitSelect}
-                    value={unit}
-                    onChange={(e) => setUnit(e.target.value)}
-                  >
-                    {availableUnits.map((u) => (
-                      <option key={u} value={u}>
-                        {u}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDownIcon className={styles.unitChevron} />
-                </div>
+                <SelectDropdown
+                  id="stock-ing-unit"
+                  variant="inline"
+                  ariaLabel="Unité"
+                  value={unit}
+                  options={unitOptions}
+                  onChange={setUnit}
+                  align="right"
+                />
               </div>
 
               <button

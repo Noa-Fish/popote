@@ -89,7 +89,8 @@ describe("StockAddSheet (Streamlined Edit + 4 fill levels)", () => {
 
     fireEvent.change(screen.getByLabelText(/ingrédient/i), { target: { value: "Crème" } });
     fireEvent.change(screen.getByLabelText("Quantité"), { target: { value: "2" } });
-    fireEvent.change(screen.getByLabelText("Unité"), { target: { value: "tranche" } });
+    fireEvent.click(screen.getByRole("button", { name: "Unité" }));
+    fireEvent.click(screen.getByRole("option", { name: "tranche" }));
 
     const plus7 = screen.getByRole("button", { name: "+7 j" });
     fireEvent.click(plus7);

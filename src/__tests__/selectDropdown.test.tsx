@@ -36,4 +36,26 @@ describe("SelectDropdown", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
+
+  it("portals inline menu inside an enclosing dialog", () => {
+    const onChange = vi.fn();
+    render(
+      <dialog open>
+        <SelectDropdown
+          variant="inline"
+          value="frigo"
+          options={OPTIONS}
+          onChange={onChange}
+          ariaLabel="Unité"
+        />
+      </dialog>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Unité" }));
+    const listbox = screen.getByRole("listbox", { name: "Unité" });
+    expect(screen.getByRole("dialog").contains(listbox)).toBe(true);
+
+    fireEvent.click(screen.getByRole("option", { name: "Congélateur" }));
+    expect(onChange).toHaveBeenCalledWith("congelateur");
+  });
 });
