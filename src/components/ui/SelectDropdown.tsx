@@ -50,7 +50,8 @@ export function SelectDropdown<T extends string>({
     if (!open || !triggerRef.current) return;
     const trigger = triggerRef.current;
     // Portal into enclosing <dialog> so top-layer stacking works inside showModal().
-    setPortalTarget(trigger.closest("dialog") ?? document.body);
+    const dialog = trigger.closest("dialog");
+    setPortalTarget(dialog ?? document.body);
 
     const rect = trigger.getBoundingClientRect();
     const minMenuWidth = fullWidth ? rect.width : variant === "inline" ? 136 : 196;
@@ -61,8 +62,21 @@ export function SelectDropdown<T extends string>({
     const openUpward = spaceBelow < estHeight && spaceAbove > spaceBelow;
     const maxHeight = Math.max(120, Math.min(240, openUpward ? spaceAbove : spaceBelow));
     const rawLeft = align === "left" ? rect.left : rect.right - width;
-    const left = Math.max(8, Math.min(rawLeft, window.innerWidth - width - 8));
-    const top = openUpward ? Math.max(8, rect.top - Math.min(estHeight, maxHeight) - 8) : rect.bottom + 8;
+    const vpLeft = Math.max(8, Math.min(rawLeft, window.innerWidth - width - 8));
+    const vpTop = openUpward
+      ? Math.max(8, rect.top - Math.min(estHeight, maxHeight) - 8)
+      : rect.bottom + 8;
+
+    // A transformed <dialog> creates a containing block for position: fixed children.
+    const hasContainingTransform = Boolean(
+      dialog &&
+        typeof window.getComputedStyle === "function" &&
+        window.getComputedStyle(dialog).transform !== "none"
+    );
+    const containerRect =
+      hasContainingTransform && dialog ? dialog.getBoundingClientRect() : null;
+    const top = vpTop - (containerRect?.top ?? 0);
+    const left = vpLeft - (containerRect?.left ?? 0);
 
     setMenuStyle({
       top,
