@@ -720,7 +720,7 @@ export function HouseholdPage() {
                   name="firstName"
                   type="text"
                   autoComplete="given-name"
-                  placeholder="Ex. Noa…"
+                  placeholder="Ex. Camille…"
                   value={firstName}
                   onChange={(e) => {
                     setFirstName(e.target.value);
@@ -741,7 +741,7 @@ export function HouseholdPage() {
                   name="lastName"
                   type="text"
                   autoComplete="family-name"
-                  placeholder="Ex. Watel…"
+                  placeholder="Ex. Dupont…"
                   value={lastName}
                   onChange={(e) => {
                     setLastName(e.target.value);

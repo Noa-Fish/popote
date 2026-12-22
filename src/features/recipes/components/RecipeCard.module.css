@@ -7,6 +7,29 @@
   contain-intrinsic-size: 260px 300px;
 }
 
+.cardLastViewed .body {
+  border-color: var(--coral);
+  box-shadow: 0 0 0 2px var(--coral-tint), var(--shadow);
+}
+
+.lastViewedBadge {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  background: var(--coral);
+  color: #ffffff;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2;
+  padding: 3px 10px;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(200, 62, 35, 0.28);
+  pointer-events: none;
+}
+
 .imageWrap {
   position: relative;
   z-index: 2;
