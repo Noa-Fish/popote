@@ -19,8 +19,6 @@ import {
   getUserProfile,
   listHouseholdInvites,
   listHouseholdMembers,
-  renewHouseholdInvite,
-  revokeHouseholdInvite,
   upsertUserProfile,
 } from "../../../storage/adapters/supabase/householdCloudService";
 import { useAuth } from "../../auth/AuthContext";
@@ -333,39 +331,6 @@ export function HouseholdPage() {
       }
     } catch (err) {
       setInviteError(err instanceof Error ? err.message : "Impossible de générer un code.");
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function handleRenewInvite(previousCode: string) {
-    if (!client || !user) return;
-    const targetHouseholdId = activeHousehold.id;
-    setBusyAction("invite");
-    setInviteError(null);
-    try {
-      const inv = await renewHouseholdInvite(client, targetHouseholdId, user.id, previousCode);
-      if (activeHouseholdIdRef.current === targetHouseholdId) {
-        setInvites([inv]);
-        setCopiedState(null);
-      }
-    } catch (err) {
-      setInviteError(err instanceof Error ? err.message : "Impossible de renouveler le code.");
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function handleRevoke(code: string) {
-    if (!client) return;
-    setBusyAction("invite");
-    setInviteError(null);
-    try {
-      await revokeHouseholdInvite(client, code);
-      setInvites((prev) => prev.filter((i) => i.code !== code));
-      setCopiedState(null);
-    } catch (err) {
-      setInviteError(err instanceof Error ? err.message : "Impossible de révoquer ce code.");
     } finally {
       setBusyAction(null);
     }
@@ -922,7 +887,7 @@ export function HouseholdPage() {
             </div>
 
             <p className={styles.meta}>
-              Valable jusqu&apos;à renouvellement ou révocation (utilisations illimitées).
+              Partagez ce code avec vos proches pour rejoindre ce foyer.
             </p>
 
             <div className={styles.invitePrimaryActions}>
@@ -940,25 +905,6 @@ export function HouseholdPage() {
               >
                 <ShareIcon className={styles.shareIcon} />
                 <span>{copiedState === "share" ? "Lien copié ✓" : "Partager"}</span>
-              </button>
-            </div>
-
-            <div className={styles.inviteManageRow}>
-              <button
-                type="button"
-                className={styles.ghostBtn}
-                disabled={mutationsDisabled}
-                onClick={() => void handleRenewInvite(activeInvite.code)}
-              >
-                Renouveler le code
-              </button>
-              <button
-                type="button"
-                className={`${styles.ghostBtn} ${styles.ghostDanger}`}
-                disabled={mutationsDisabled}
-                onClick={() => void handleRevoke(activeInvite.code)}
-              >
-                Révoquer
               </button>
             </div>
           </div>

@@ -143,8 +143,8 @@
 }
 
 .sortOptionActive {
-  background: var(--espresso-tint);
-  color: var(--espresso);
+  background: var(--coral-soft);
+  color: var(--terracotta);
   font-weight: 700;
 }
 
