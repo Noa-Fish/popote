@@ -30,18 +30,15 @@ describe("Offline read-only mode", () => {
     );
   });
 
-  it("disables edit and stepper buttons on StockItemRow when readOnly is true", () => {
+  it("disables edit row on StockItemRow when readOnly is true", () => {
     render(
       <StockItemRow
         item={SAMPLE_ITEM}
         readOnly
-        onUpdate={vi.fn()}
         onEdit={vi.fn()}
       />
     );
 
     expect(screen.getByRole("button", { name: /modifier pommes/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /diminuer pommes/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: /augmenter pommes/i })).toBeDisabled();
   });
 });

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { ClockIcon, HeartIcon } from "../../../components/ui/Icons";
+import { FavoriteHeart } from "../../../components/ui/FavoriteHeart";
+import { ClockIcon } from "../../../components/ui/Icons";
 import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { Recipe } from "../../../domain/models/recipe";
@@ -35,19 +36,39 @@ export function RecipeCard({
       {isLastViewed ? (
         <span className={styles.lastViewedBadge}>Vue à l&apos;instant</span>
       ) : null}
-      <div className={styles.imageWrap}>
-        <SmartImage
-          src={recipe.image}
-          fallbackSrc={recipe.remoteImageUrl}
-          alt={recipe.title}
-          className={styles.image}
-          loading={priority ? "eager" : "lazy"}
-          fetchPriority={priority ? "high" : undefined}
-        />
-      </div>
 
-      <div className={styles.body}>
+      <button
+        type="button"
+        className={`${styles.favBtn} ${isFavorite ? styles.favBtnActive : ""}`}
+        aria-label={isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+        disabled={favoriteDisabled}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          onToggleFavorite(recipe.id);
+        }}
+      >
+        <FavoriteHeart filled={isFavorite} />
+      </button>
+
+      <Link
+        to={detailPath}
+        className={styles.cardLink}
+        onClick={() => onOpenRecipe?.(recipe.id)}
+      >
+        <div className={styles.imageWrap}>
+          <SmartImage
+            src={recipe.image}
+            fallbackSrc={recipe.remoteImageUrl}
+            alt={recipe.title}
+            className={styles.image}
+            loading={priority ? "eager" : "lazy"}
+            fetchPriority={priority ? "high" : undefined}
+          />
+        </div>
+
         <h2 className={styles.title}>{recipe.title}</h2>
+
         <div className={styles.meta}>
           <span className={styles.metaItem}>
             <span className={styles.starIcon} aria-hidden="true">
@@ -61,27 +82,7 @@ export function RecipeCard({
         </div>
 
         <PriceBadge level={recipe.priceLevel} className={styles.priceWrap} />
-
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={`${styles.favBtn} ${isFavorite ? styles.favBtnActive : ""}`}
-            aria-label={isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
-            disabled={favoriteDisabled}
-            onClick={() => onToggleFavorite(recipe.id)}
-          >
-            <HeartIcon filled={isFavorite} />
-          </button>
-
-          <Link
-            to={detailPath}
-            className={styles.viewBtn}
-            onClick={() => onOpenRecipe?.(recipe.id)}
-          >
-            Voir la recette
-          </Link>
-        </div>
-      </div>
+      </Link>
     </article>
   );
 }

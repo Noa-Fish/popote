@@ -187,9 +187,21 @@
 }
 
 .videoBox {
+  position: relative;
   width: 100%;
   overflow: hidden;
   background: #111111;
+}
+
+.videoBox::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 52px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.55));
+  pointer-events: none;
 }
 
 .videoBox video {
@@ -312,10 +324,11 @@
 .stageOptPill {
   position: absolute;
   left: 50%;
-  bottom: -5px;
+  bottom: -7px;
   transform: translateX(-50%);
   background: #0b5d2a;
   color: #ffffff;
+  border: 1.5px solid var(--pattern-color, #14532d);
   font-size: 0.6rem;
   font-weight: 700;
   padding: 1px 6px;
