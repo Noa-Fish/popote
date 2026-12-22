@@ -42,16 +42,16 @@ describe("household invite codes", () => {
   it("formats member display names with graceful fallbacks", () => {
     expect(
       formatMemberDisplayName({
-        firstName: "Noa",
-        lastName: "Watel",
-        email: "noa@example.com",
+        firstName: "Camille",
+        lastName: "Dupont",
+        email: "camille@example.com",
       })
-    ).toBe("Noa Watel");
-    expect(formatMemberDisplayName({ firstName: "Noa", lastName: " ", email: "n@e.com" })).toBe(
-      "Noa"
+    ).toBe("Camille Dupont");
+    expect(formatMemberDisplayName({ firstName: "Camille", lastName: " ", email: "c@e.com" })).toBe(
+      "Camille"
     );
-    expect(formatMemberDisplayName({ firstName: "", lastName: "", email: "n@e.com" })).toBe(
-      "n@e.com"
+    expect(formatMemberDisplayName({ firstName: "", lastName: "", email: "c@e.com" })).toBe(
+      "c@e.com"
     );
     expect(formatMemberDisplayName({ firstName: "", lastName: "", email: "" })).toBe("Membre");
   });
