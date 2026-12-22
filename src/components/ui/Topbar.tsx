@@ -39,7 +39,7 @@ export function Topbar({ urgentStockCount }: TopbarProps) {
                 className={styles.navCount}
                 aria-label={`${urgentStockCount} aliment${urgentStockCount > 1 ? "s" : ""} à DLC proche`}
               >
-                {urgentStockCount}
+                {urgentStockCount > 9 ? "9+" : urgentStockCount}
               </span>
             ) : null}
           </Link>

@@ -91,7 +91,7 @@ export function BottomNav({ urgentStockCount }: BottomNavProps) {
               className={styles.badge}
               aria-label={`${urgentStockCount} aliment${urgentStockCount > 1 ? "s" : ""} à DLC proche`}
             >
-              {urgentStockCount}
+              {urgentStockCount > 9 ? "9+" : urgentStockCount}
             </span>
           ) : null}
         </span>
