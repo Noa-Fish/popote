@@ -13,6 +13,7 @@ import type {
 } from "../../../domain/models/stock";
 import {
   isSameStockMergeKey,
+  resolveNextInitialQty,
   toIsoDate,
 } from "../../../domain/services/stockService";
 import type {
@@ -65,6 +66,7 @@ interface RemoteStockRow {
   ingredient_id: string;
   name: string;
   qty: number;
+  initial_qty?: number | null;
   unit: string;
   zone: StockZone;
   expires_at: string;
@@ -115,6 +117,7 @@ function toRemoteStockRow(item: StockItem) {
     ingredient_id: item.ingredientId,
     name: item.name,
     qty: item.qty,
+    initial_qty: item.initialQty != null && item.initialQty > 0 ? item.initialQty : null,
     unit: item.unit,
     zone: item.zone,
     expires_at: item.expiresAt,
@@ -282,7 +285,7 @@ export function createCloudFirstSupabaseAdapter(
         client
           .from("household_stock")
           .select(
-            "household_id,uid,ingredient_id,name,qty,unit,zone,expires_at,image_url,added_at,updated_at"
+            "household_id,uid,ingredient_id,name,qty,initial_qty,unit,zone,expires_at,image_url,added_at,updated_at"
           )
           .eq("household_id", householdId),
       ]);
@@ -339,6 +342,7 @@ export function createCloudFirstSupabaseAdapter(
           ingredientId: row.ingredient_id,
           name: row.name,
           qty: Number(row.qty),
+          initialQty: row.initial_qty != null ? Number(row.initial_qty) : null,
           unit: row.unit,
           zone: row.zone,
           expiresAt: row.expires_at,
@@ -454,6 +458,13 @@ export function createCloudFirstSupabaseAdapter(
         ? {
             ...mergeCandidate,
             qty: Number((mergeCandidate.qty + qtyToAdd).toFixed(2)),
+            initialQty: Number(
+              (
+                (mergeCandidate.initialQty != null && mergeCandidate.initialQty > 0
+                  ? mergeCandidate.initialQty
+                  : mergeCandidate.qty) + qtyToAdd
+              ).toFixed(2)
+            ),
             imageUrl: mergeCandidate.imageUrl || input.imageUrl || "",
             ingredientId: mergeCandidate.ingredientId || input.ingredientId || "",
             updatedAt: nowIso,
@@ -464,6 +475,7 @@ export function createCloudFirstSupabaseAdapter(
             ingredientId: input.ingredientId || "",
             name: trimmedName,
             qty: Number(qtyToAdd.toFixed(2)),
+            initialQty: Number(qtyToAdd.toFixed(2)),
             unit: normalizedUnit,
             zone: input.zone,
             expiresAt: normalizedExp,
@@ -500,10 +512,12 @@ export function createCloudFirstSupabaseAdapter(
         return null;
       }
 
+      const nextUnit = patch.unit !== undefined ? patch.unit.trim() || current.unit : current.unit;
       const updated: StockItem = {
         ...current,
         qty: nextQty,
-        unit: patch.unit !== undefined ? patch.unit.trim() || current.unit : current.unit,
+        initialQty: resolveNextInitialQty(current, nextQty, nextUnit),
+        unit: nextUnit,
         zone: patch.zone ?? current.zone,
         expiresAt: patch.expiresAt !== undefined ? patch.expiresAt.trim() : current.expiresAt,
         updatedAt: new Date().toISOString(),

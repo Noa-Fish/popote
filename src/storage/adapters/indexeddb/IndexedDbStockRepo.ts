@@ -5,6 +5,7 @@ import type {
 } from "../../../domain/models/stock";
 import {
   isSameStockMergeKey,
+  resolveNextInitialQty,
   sortStockByName,
   toIsoDate,
 } from "../../../domain/services/stockService";
@@ -46,9 +47,14 @@ export class IndexedDbStockRepo implements StockRepository {
     );
 
     if (mergeCandidate) {
+      const prevBase =
+        mergeCandidate.initialQty != null && mergeCandidate.initialQty > 0
+          ? mergeCandidate.initialQty
+          : mergeCandidate.qty;
       const updated: StockItem = {
         ...mergeCandidate,
         qty: Number((mergeCandidate.qty + qtyToAdd).toFixed(2)),
+        initialQty: Number((prevBase + qtyToAdd).toFixed(2)),
         imageUrl: mergeCandidate.imageUrl || input.imageUrl || "",
         ingredientId: mergeCandidate.ingredientId || input.ingredientId || "",
         updatedAt: nowIso,
@@ -63,6 +69,7 @@ export class IndexedDbStockRepo implements StockRepository {
       ingredientId: input.ingredientId || "",
       name: trimmedName,
       qty: Number(qtyToAdd.toFixed(2)),
+      initialQty: Number(qtyToAdd.toFixed(2)),
       unit: normalizedUnit,
       zone: input.zone,
       expiresAt: normalizedExp,
@@ -90,10 +97,12 @@ export class IndexedDbStockRepo implements StockRepository {
       return null;
     }
 
+    const nextUnit = patch.unit !== undefined ? patch.unit.trim() || current.unit : current.unit;
     const updated: StockItem = {
       ...current,
       qty: nextQty,
-      unit: patch.unit !== undefined ? patch.unit.trim() || current.unit : current.unit,
+      initialQty: resolveNextInitialQty(current, nextQty, nextUnit),
+      unit: nextUnit,
       zone: patch.zone ?? current.zone,
       expiresAt: patch.expiresAt !== undefined ? patch.expiresAt.trim() : current.expiresAt,
       updatedAt: new Date().toISOString(),

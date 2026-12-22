@@ -5,11 +5,19 @@ interface BottomSheetProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  subtitle?: string;
   footer?: ReactNode;
   children: ReactNode;
 }
 
-export function BottomSheet({ open, onClose, title, footer, children }: BottomSheetProps) {
+export function BottomSheet({
+  open,
+  onClose,
+  title,
+  subtitle,
+  footer,
+  children,
+}: BottomSheetProps) {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -67,9 +75,12 @@ export function BottomSheet({ open, onClose, title, footer, children }: BottomSh
     >
       <div className={styles.sheet}>
         <div className={styles.head}>
-          <h2 id={titleId} className={styles.title}>
-            {title}
-          </h2>
+          <div className={styles.titleGroup}>
+            <h2 id={titleId} className={styles.title}>
+              {title}
+            </h2>
+            {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+          </div>
           <button
             className={styles.closeBtn}
             type="button"

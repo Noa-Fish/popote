@@ -56,6 +56,7 @@ create table if not exists public.household_stock (
   ingredient_id text not null default '',
   name text not null,
   qty numeric not null,
+  initial_qty numeric,
   unit text not null default 'pièce',
   zone text not null check (zone in ('frigo', 'placard', 'congelateur')),
   expires_at text not null default '',

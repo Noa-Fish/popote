@@ -3,10 +3,15 @@ import type { RecipeConstituent } from "../domain/models/recipe";
 import type { StockItem } from "../domain/models/stock";
 import {
   computeRecipeDeduction,
+  computeStockFillLevels,
   filterStockItems,
   findMatchingStockItem,
   formatStockQty,
   getExpiryInfo,
+  getStockFillRatio,
+  getStockFillTier,
+  isMeasurableStockUnit,
+  resolveNextInitialQty,
   sortStockByName,
 } from "../domain/services/stockService";
 
@@ -61,6 +66,88 @@ describe("stockService", () => {
     expect(formatStockQty(4, "paquet")).toBe("4 paquets");
     expect(formatStockQty(3, "tranche")).toBe("3 tranches");
     expect(formatStockQty(250, "g")).toBe("250 g");
+  });
+
+  it("identifies measurable stock units and computes fill ratios safely", () => {
+    expect(isMeasurableStockUnit("g")).toBe(true);
+    expect(isMeasurableStockUnit("kg")).toBe(true);
+    expect(isMeasurableStockUnit("ml")).toBe(true);
+    expect(isMeasurableStockUnit("cl")).toBe(true);
+    expect(isMeasurableStockUnit("L")).toBe(true);
+    expect(isMeasurableStockUnit("pièce")).toBe(false);
+    expect(isMeasurableStockUnit("tranche")).toBe(false);
+
+    expect(getStockFillRatio(300, 400)).toBe(0.75);
+    expect(getStockFillRatio(500, 400)).toBe(1);
+    expect(getStockFillRatio(200, null)).toBeNull();
+    expect(getStockFillRatio(200, 0)).toBeNull();
+
+    expect(getStockFillTier(0.25)).toBe("low");
+    expect(getStockFillTier(0.5)).toBe("mid");
+    expect(getStockFillTier(0.75)).toBe("high");
+    expect(getStockFillTier(0.9)).toBe("full");
+    expect(getStockFillTier(1)).toBe("full");
+  });
+
+  it("computes 4 fill levels and disables duplicate or zero rounded targets", () => {
+    const standard = computeStockFillLevels(400, "g");
+    expect(standard.map((l) => [l.percentLabel, l.targetQty, l.disabled])).toEqual([
+      ["25 %", 100, false],
+      ["50 %", 200, false],
+      ["75 %", 300, false],
+      ["100 %", 400, false],
+    ]);
+
+    const oneGram = computeStockFillLevels(1, "g");
+    expect(oneGram.map((l) => [l.percentLabel, l.targetQty, l.disabled])).toEqual([
+      ["25 %", 0, true],
+      ["50 %", 1, true],
+      ["75 %", 1, true],
+      ["100 %", 1, false],
+    ]);
+
+    const twoGrams = computeStockFillLevels(2, "g");
+    expect(twoGrams.map((l) => [l.percentLabel, l.targetQty, l.disabled])).toEqual([
+      ["25 %", 1, true],
+      ["50 %", 1, false],
+      ["75 %", 2, true],
+      ["100 %", 2, false],
+    ]);
+
+    const threeGrams = computeStockFillLevels(3, "g");
+    expect(threeGrams.map((l) => [l.percentLabel, l.targetQty, l.disabled])).toEqual([
+      ["25 %", 1, false],
+      ["50 %", 2, true],
+      ["75 %", 2, false],
+      ["100 %", 3, false],
+    ]);
+
+    const halfCl = computeStockFillLevels(0.5, "cl");
+    expect(halfCl.map((l) => [l.percentLabel, l.disabled])).toEqual([
+      ["25 %", true],
+      ["50 %", true],
+      ["75 %", true],
+      ["100 %", false],
+    ]);
+
+    const tinyLiter = computeStockFillLevels(0.01, "L");
+    expect(tinyLiter.map((l) => [l.percentLabel, l.disabled])).toEqual([
+      ["25 %", true],
+      ["50 %", true],
+      ["75 %", true],
+      ["100 %", false],
+    ]);
+  });
+
+  it("resolves next initialQty on decrease, increase, unit change, and legacy rows", () => {
+    const base = makeStockItem({ qty: 400, initialQty: 400, unit: "g" });
+    expect(resolveNextInitialQty(base, 200, "g")).toBe(400);
+    expect(resolveNextInitialQty(base, 500, "g")).toBe(500);
+    expect(resolveNextInitialQty(base, 1, "kg")).toBe(1);
+
+    const legacy = makeStockItem({ qty: 300, initialQty: null, unit: "g" });
+    expect(resolveNextInitialQty(legacy, 150, "g")).toBe(300);
+    expect(resolveNextInitialQty(legacy, 450, "g")).toBe(450);
   });
 
   it("sorts stock items alphabetically and filters by zone/query", () => {
