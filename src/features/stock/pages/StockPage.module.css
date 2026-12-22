@@ -18,10 +18,14 @@
 
 .header {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.header > div:first-child {
+  min-width: 0;
 }
 
 .title {
@@ -31,6 +35,12 @@
   font-weight: var(--font-display-weight);
   letter-spacing: -0.02em;
   color: var(--text);
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: 1.45rem;
+  }
 }
 
 .subtitle {
@@ -45,6 +55,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .addBtn {
@@ -119,13 +130,20 @@
 
 .zonePills {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.zonePills::-webkit-scrollbar {
+  display: none;
 }
 
 .zonePill {
   min-height: 44px;
-  padding: 8px 14px;
+  padding: 8px 12px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -133,6 +151,8 @@
   font-size: 0.84rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: transform var(--dur-micro) var(--ease-out),
     border-color var(--dur-micro) var(--ease-out),

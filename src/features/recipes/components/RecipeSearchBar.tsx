@@ -46,7 +46,7 @@ export function RecipeSearchBar({
           onChange={(e) => onQueryChange(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setTimeout(() => setFocused(false), 150)}
-          placeholder="Rechercher une recette ou un ingrédient…"
+          placeholder="Recette ou ingrédient…"
           aria-label="Rechercher une recette ou un ingrédient"
           autoComplete="off"
         />

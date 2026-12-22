@@ -5,7 +5,7 @@ import type { QuickFilterMode, RecipeSortOption } from "../../../domain/services
 import styles from "./RecipeToolbar.module.css";
 
 const SORT_OPTIONS: readonly SelectOption<RecipeSortOption>[] = [
-  { value: "default", label: "Tri : Par défaut" },
+  { value: "default", label: "Par défaut" },
   { value: "rating", label: "Mieux notées" },
   { value: "time", label: "Plus rapides" },
   { value: "likes", label: "Plus populaires" },

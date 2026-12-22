@@ -118,52 +118,56 @@ export function StockPage() {
           </p>
         </div>
 
-        <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.addBtn}
-            disabled={!isOnline}
-            onClick={() => setAddSheetOpen(true)}
-          >
-            + Ajouter
-          </button>
-        </div>
+        {!isLoading && stockItems.length > 0 ? (
+          <div className={styles.headerActions}>
+            <button
+              type="button"
+              className={styles.addBtn}
+              disabled={!isOnline}
+              onClick={() => setAddSheetOpen(true)}
+            >
+              + Ajouter
+            </button>
+          </div>
+        ) : null}
       </section>
 
-      <section className={styles.controls} aria-label="Filtres du stock">
-        <input
-          type="search"
-          className={styles.searchInput}
-          placeholder="Rechercher dans mon stock…"
-          aria-label="Rechercher dans mon stock"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+      {stockItems.length > 0 ? (
+        <section className={styles.controls} aria-label="Filtres du stock">
+          <input
+            type="search"
+            className={styles.searchInput}
+            placeholder="Rechercher dans mon stock…"
+            aria-label="Rechercher dans mon stock"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
 
-        <div className={styles.zonePills} role="tablist" aria-label="Zones de rangement">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={zoneFilter === "all"}
-            className={`${styles.zonePill} ${zoneFilter === "all" ? styles.zonePillActive : ""}`}
-            onClick={() => setZoneFilter("all")}
-          >
-            Toutes ({stats.total})
-          </button>
-          {STOCK_ZONES.map((z) => (
+          <div className={styles.zonePills} role="tablist" aria-label="Zones de rangement">
             <button
-              key={z.value}
               type="button"
               role="tab"
-              aria-selected={zoneFilter === z.value}
-              className={`${styles.zonePill} ${zoneFilter === z.value ? styles.zonePillActive : ""}`}
-              onClick={() => setZoneFilter(z.value)}
+              aria-selected={zoneFilter === "all"}
+              className={`${styles.zonePill} ${zoneFilter === "all" ? styles.zonePillActive : ""}`}
+              onClick={() => setZoneFilter("all")}
             >
-              {z.label} ({stats.byZone[z.value]})
+              Toutes ({stats.total})
             </button>
-          ))}
-        </div>
-      </section>
+            {STOCK_ZONES.map((z) => (
+              <button
+                key={z.value}
+                type="button"
+                role="tab"
+                aria-selected={zoneFilter === z.value}
+                className={`${styles.zonePill} ${zoneFilter === z.value ? styles.zonePillActive : ""}`}
+                onClick={() => setZoneFilter(z.value)}
+              >
+                {z.label} ({stats.byZone[z.value]})
+              </button>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {actionError ? (
         <p className={styles.errorBanner} role="alert">

@@ -3,8 +3,8 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 10px;
   padding: 0 4px;
 }
 
@@ -20,24 +20,25 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+}
+
+@media (max-width: 767px) {
+  .right {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
 .filterPills {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.filterPills::-webkit-scrollbar {
-  display: none;
+  gap: 6px;
 }
 
 .controls {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .badgeCount {
