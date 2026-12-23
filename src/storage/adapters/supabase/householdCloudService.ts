@@ -43,12 +43,22 @@ interface RawInviteRow {
   revoked: boolean;
 }
 
+export function isExpiredSessionError(message: string): boolean {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("not authenticated") ||
+    lower.includes("unauthorized") ||
+    lower.includes("jwt") ||
+    lower.includes("permission denied for function")
+  );
+}
+
 export function translateHouseholdError(message: string): string {
   const lower = message.toLowerCase();
   if (lower.includes("invalid or expired invite code")) {
     return "Ce code d'invitation est invalide ou a été révoqué.";
   }
-  if (lower.includes("not authenticated") || lower.includes("jwt")) {
+  if (isExpiredSessionError(message)) {
     return "Votre session a expiré. Veuillez vous reconnecter.";
   }
   if (
@@ -65,6 +75,14 @@ export function translateHouseholdError(message: string): string {
     return "Connexion réseau indisponible. Réessayez dès que possible.";
   }
   return message;
+}
+
+async function ensureActiveSession(client: SupabaseClient): Promise<void> {
+  const { data } = await client.auth.getSession();
+  if (!data.session) {
+    await client.auth.signOut({ scope: "local" }).catch(() => {});
+    throw new Error("Votre session a expiré. Veuillez vous reconnecter.");
+  }
 }
 
 export async function listUserHouseholds(
@@ -99,8 +117,14 @@ export async function createCloudHousehold(
   client: SupabaseClient,
   name: string
 ): Promise<Household> {
+  await ensureActiveSession(client);
   const { data, error } = await client.rpc("create_household", { household_name: name.trim() });
-  if (error) throw new Error(translateHouseholdError(error.message));
+  if (error) {
+    if (isExpiredSessionError(error.message)) {
+      void client.auth.signOut({ scope: "local" }).catch(() => {});
+    }
+    throw new Error(translateHouseholdError(error.message));
+  }
   const row = data as RawHouseholdRow;
   return {
     id: row.id,
@@ -149,9 +173,15 @@ export async function joinCloudHouseholdByCode(
   client: SupabaseClient,
   rawCode: string
 ): Promise<string> {
+  await ensureActiveSession(client);
   const code = normalizeInviteCode(rawCode);
   const { data, error } = await client.rpc("join_household_by_code", { invite_code: code });
-  if (error) throw new Error(translateHouseholdError(error.message));
+  if (error) {
+    if (isExpiredSessionError(error.message)) {
+      void client.auth.signOut({ scope: "local" }).catch(() => {});
+    }
+    throw new Error(translateHouseholdError(error.message));
+  }
   return String(data);
 }
 

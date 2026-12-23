@@ -1,11 +1,15 @@
-import { describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { describe, expect, it, vi } from "vitest";
 import {
   formatMemberDisplayName,
   generateInviteCode,
   isValidInviteCode,
   normalizeInviteCode,
 } from "../domain/models/household";
-import { translateHouseholdError } from "../storage/adapters/supabase/householdCloudService";
+import {
+  createCloudHousehold,
+  translateHouseholdError,
+} from "../storage/adapters/supabase/householdCloudService";
 
 describe("household invite codes", () => {
   it("generates valid POP-XXXX codes", () => {
@@ -36,7 +40,37 @@ describe("household invite codes", () => {
     expect(translateHouseholdError("User is not authenticated")).toBe(
       "Votre session a expiré. Veuillez vous reconnecter."
     );
+    expect(translateHouseholdError("permission denied for function create_household")).toBe(
+      "Votre session a expiré. Veuillez vous reconnecter."
+    );
+    expect(translateHouseholdError("permission denied for function join_household_by_code")).toBe(
+      "Votre session a expiré. Veuillez vous reconnecter."
+    );
+    expect(translateHouseholdError("Unauthorized")).toBe(
+      "Votre session a expiré. Veuillez vous reconnecter."
+    );
+    expect(translateHouseholdError("new row violates row-level security policy")).toBe(
+      "Vous n'avez pas l'autorisation d'effectuer cette action."
+    );
     expect(translateHouseholdError("Custom error")).toBe("Custom error");
+  });
+
+  it("signs out locally and rejects before calling rpc when session is missing", async () => {
+    const signOut = vi.fn().mockResolvedValue({ error: null });
+    const rpc = vi.fn();
+    const mockClient = {
+      auth: {
+        getSession: vi.fn().mockResolvedValue({ data: { session: null } }),
+        signOut,
+      },
+      rpc,
+    } as unknown as SupabaseClient;
+
+    await expect(createCloudHousehold(mockClient, "Maison")).rejects.toThrow(
+      "Votre session a expiré. Veuillez vous reconnecter."
+    );
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("formats member display names with graceful fallbacks", () => {
