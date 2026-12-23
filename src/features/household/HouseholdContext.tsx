@@ -479,6 +479,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const toggleFavorite = useCallback(
     async (recipeId: string) => {
+      if (needsHousehold) return;
       const previous = new Set(favoriteIds);
       const wasFav = previous.has(recipeId);
       setFavoriteIds((prev) => {
@@ -510,7 +511,15 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     },
-    [storage, activeHousehold.id, favoriteIds, recipes, removedFavoriteUndo, clearFavoriteUndo]
+    [
+      needsHousehold,
+      storage,
+      activeHousehold.id,
+      favoriteIds,
+      recipes,
+      removedFavoriteUndo,
+      clearFavoriteUndo,
+    ]
   );
 
   const undoRemoveFavorite = useCallback(async () => {

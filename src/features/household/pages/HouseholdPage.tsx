@@ -3,13 +3,13 @@ import { BottomSheet } from "../../../components/ui/BottomSheet";
 import {
   CheckIcon,
   ChevronDownIcon,
+  MonitorIcon,
   PencilIcon,
-  RefreshCwIcon,
   ShareIcon,
   SmartphoneIcon,
   SparklesIcon,
+  TabletIcon,
 } from "../../../components/ui/Icons";
-import { checkForAppUpdate, type PwaUpdateCheckResult } from "../../../app/pwaUpdate";
 import { usePwa } from "../../pwa/PwaContext";
 import {
   formatMemberDisplayName,
@@ -69,9 +69,8 @@ function formatUsesCount(count: number): string {
 
 export function HouseholdPage() {
   const { client, user, signOut } = useAuth();
-  const { isStandalone, platform, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } = usePwa();
-  const [checkingUpdate, setCheckingUpdate] = useState(false);
-  const [updateCheckResult, setUpdateCheckResult] = useState<PwaUpdateCheckResult | null>(null);
+  const { isStandalone, platform, deviceKind, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } =
+    usePwa();
   const {
     activeHousehold,
     households,
@@ -125,26 +124,12 @@ export function HouseholdPage() {
   const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
   const activeInvite = invites[0] ?? null;
 
-  const handleCheckUpdate = useCallback(async () => {
-    setCheckingUpdate(true);
-    setUpdateCheckResult(null);
-    try {
-      const result = await checkForAppUpdate();
-      setUpdateCheckResult(result);
-    } finally {
-      setCheckingUpdate(false);
-    }
-  }, []);
-
-  const updateHint = !isOnline
-    ? "Hors ligne"
-    : checkingUpdate
-      ? "Vérification…"
-      : updateCheckResult === "updating"
-        ? "Mise à jour en cours…"
-        : updateCheckResult === "up-to-date" || updateCheckResult === "unsupported"
-          ? "Aucune mise à jour"
-          : "Vérifier";
+  const DeviceIcon =
+    deviceKind === "desktop"
+      ? MonitorIcon
+      : deviceKind === "tablet"
+        ? TabletIcon
+        : SmartphoneIcon;
 
   const installHint =
     platform === "ios"
@@ -760,14 +745,14 @@ export function HouseholdPage() {
         </section>
       ) : null}
 
-      {/* 5. Carte Application (PWA, Nouveautés & Mises à jour) */}
+      {/* 5. Carte Application (PWA & Nouveautés) */}
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Application</h2>
         <div className={styles.settingsList}>
           {!isStandalone ? (
             <button type="button" className={styles.settingRow} onClick={openInstallSheet}>
               <span className={styles.settingLabel}>
-                <SmartphoneIcon className={styles.settingIcon} />
+                <DeviceIcon className={styles.settingIcon} />
                 <span>Installer l&apos;application</span>
               </span>
               <span className={styles.settingHint}>{installHint}</span>
@@ -785,19 +770,6 @@ export function HouseholdPage() {
             <span className={hasUnreadWhatsNew ? styles.unreadBadge : styles.settingHint}>
               {hasUnreadWhatsNew ? "Nouveau" : "Voir"}
             </span>
-          </button>
-
-          <button
-            type="button"
-            className={styles.settingRow}
-            disabled={!isOnline || checkingUpdate}
-            onClick={() => void handleCheckUpdate()}
-          >
-            <span className={styles.settingLabel}>
-              <RefreshCwIcon className={styles.settingIcon} />
-              <span>Vérifier les mises à jour</span>
-            </span>
-            <span className={styles.settingHint}>{updateHint}</span>
           </button>
         </div>
       </section>

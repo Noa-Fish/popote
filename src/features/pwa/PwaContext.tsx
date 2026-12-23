@@ -9,6 +9,7 @@ import {
 } from "react";
 import { RELEASES } from "../../data/whatsNew";
 import {
+  detectDeviceKind,
   detectInstallPlatform,
   evaluateWhatsNewState,
   isRunningStandalone,
@@ -16,6 +17,7 @@ import {
   readLocalFlag,
   WHATS_NEW_SEEN_KEY,
   writeLocalFlag,
+  type DeviceKind,
   type InstallPlatform,
 } from "../../domain/services/pwaService";
 import { PwaInstallSheet } from "./components/PwaInstallSheet";
@@ -28,6 +30,7 @@ interface BeforeInstallPromptEvent extends Event {
 interface PwaContextValue {
   isStandalone: boolean;
   platform: InstallPlatform;
+  deviceKind: DeviceKind;
   canNativePrompt: boolean;
   bannerDismissed: boolean;
   installSheetOpen: boolean;
@@ -50,6 +53,11 @@ export function PwaProvider({ children }: { children: ReactNode }) {
   const [platform] = useState<InstallPlatform>(() =>
     typeof navigator !== "undefined"
       ? detectInstallPlatform(navigator.userAgent, navigator.maxTouchPoints ?? 0)
+      : "desktop"
+  );
+  const [deviceKind] = useState<DeviceKind>(() =>
+    typeof navigator !== "undefined"
+      ? detectDeviceKind(navigator.userAgent, navigator.maxTouchPoints ?? 0)
       : "desktop"
   );
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -148,6 +156,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     () => ({
       isStandalone,
       platform,
+      deviceKind,
       canNativePrompt: deferredPrompt !== null,
       bannerDismissed,
       installSheetOpen,
@@ -163,6 +172,7 @@ export function PwaProvider({ children }: { children: ReactNode }) {
     [
       isStandalone,
       platform,
+      deviceKind,
       deferredPrompt,
       bannerDismissed,
       installSheetOpen,

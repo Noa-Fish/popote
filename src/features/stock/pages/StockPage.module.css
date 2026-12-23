@@ -258,6 +258,33 @@
   cursor: not-allowed;
 }
 
+.emptyCta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 20px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .emptyCta:hover {
+    background: var(--terracotta);
+  }
+}
+
+.emptyCta:active {
+  transform: scale(0.97);
+}
+
 .fabIcon {
   width: 24px;
   height: 24px;

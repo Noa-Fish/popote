@@ -1,29 +1,45 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { useHousehold } from "../features/household/HouseholdContext";
-import { HouseholdPage } from "../features/household/pages/HouseholdPage";
-import { RecipeDetailPage } from "../features/recipes/pages/RecipeDetailPage";
 import { RecipesCatalogPage } from "../features/recipes/pages/RecipesCatalogPage";
-import { StockPage } from "../features/stock/pages/StockPage";
+
+const RecipeDetailPage = lazy(() =>
+  import("../features/recipes/pages/RecipeDetailPage").then((m) => ({
+    default: m.RecipeDetailPage,
+  }))
+);
+const StockPage = lazy(() =>
+  import("../features/stock/pages/StockPage").then((m) => ({
+    default: m.StockPage,
+  }))
+);
+const HouseholdPage = lazy(() =>
+  import("../features/household/pages/HouseholdPage").then((m) => ({
+    default: m.HouseholdPage,
+  }))
+);
+
+function RouteFallback() {
+  return (
+    <main
+      id="main-content"
+      className="container"
+      style={{ padding: "48px 16px", textAlign: "center", color: "var(--muted)" }}
+    >
+      Chargement…
+    </main>
+  );
+}
 
 export function AppRouter() {
-  const { needsHousehold, isLoading } = useHousehold();
-
-  if (!isLoading && needsHousehold) {
-    return (
-      <Routes>
-        <Route path="/foyer" element={<HouseholdPage />} />
-        <Route path="*" element={<Navigate to="/foyer" replace />} />
-      </Routes>
-    );
-  }
-
   return (
-    <Routes>
-      <Route path="/" element={<RecipesCatalogPage />} />
-      <Route path="/recettes/:slug" element={<RecipeDetailPage />} />
-      <Route path="/stock" element={<StockPage />} />
-      <Route path="/foyer" element={<HouseholdPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<RouteFallback />}>
+      <Routes>
+        <Route path="/" element={<RecipesCatalogPage />} />
+        <Route path="/recettes/:slug" element={<RecipeDetailPage />} />
+        <Route path="/stock" element={<StockPage />} />
+        <Route path="/foyer" element={<HouseholdPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 }

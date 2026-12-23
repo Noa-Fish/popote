@@ -3,10 +3,12 @@ import {
   ChevronDownIcon,
   DownloadIcon,
   MenuBarsIcon,
+  MonitorIcon,
   MoreVerticalIcon,
   PlusSquareIcon,
   ShareIcon,
   SmartphoneIcon,
+  TabletIcon,
 } from "../../../components/ui/Icons";
 import { usePwa } from "../PwaContext";
 import styles from "./PwaInstallSheet.module.css";
@@ -16,9 +18,17 @@ export function PwaInstallSheet() {
     installSheetOpen,
     closeInstallSheet,
     platform,
+    deviceKind,
     canNativePrompt,
     triggerNativeInstall,
   } = usePwa();
+
+  const DeviceIcon =
+    deviceKind === "desktop"
+      ? MonitorIcon
+      : deviceKind === "tablet"
+        ? TabletIcon
+        : SmartphoneIcon;
 
   const footer = canNativePrompt ? (
     <button
@@ -26,7 +36,7 @@ export function PwaInstallSheet() {
       className={styles.primaryBtn}
       onClick={() => void triggerNativeInstall()}
     >
-      <SmartphoneIcon className={styles.btnIcon} />
+      <DeviceIcon className={styles.btnIcon} />
       <span>Installer Popote</span>
     </button>
   ) : (
@@ -46,7 +56,7 @@ export function PwaInstallSheet() {
       {canNativePrompt ? (
         <div className={styles.nativeBox}>
           <span className={styles.nativeIconWrap}>
-            <SmartphoneIcon className={styles.nativeIcon} />
+            <DeviceIcon className={styles.nativeIcon} />
           </span>
           <p className={styles.nativeTitle}>Installation en 1 clic</p>
           <p className={styles.nativeText}>
