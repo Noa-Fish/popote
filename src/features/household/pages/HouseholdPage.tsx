@@ -16,17 +16,16 @@ import {
   isValidInviteCode,
   SHARED_CATALOG_HOUSEHOLD_ID,
   type HouseholdInvite,
-  type HouseholdMember,
 } from "../../../domain/models/household";
 import { isUrgentStockItem } from "../../../domain/services/stockService";
 import {
   createHouseholdInvite,
   listHouseholdInvites,
-  listHouseholdMembers,
 } from "../../../storage/adapters/supabase/householdCloudService";
 import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../profile/ProfileContext";
 import { useRecipeFilters } from "../../recipes/context/RecipeFiltersContext";
+import { HouseholdEquipmentCard } from "../components/HouseholdEquipmentCard";
 import { useHousehold } from "../HouseholdContext";
 import styles from "./HouseholdPage.module.css";
 
@@ -56,8 +55,10 @@ export function HouseholdPage() {
   const {
     activeHousehold,
     households,
+    members,
     needsHousehold,
     isOnline,
+    recipes,
     stockItems,
     favoriteIds,
     switchHousehold,
@@ -66,9 +67,10 @@ export function HouseholdPage() {
     deleteHousehold,
     leaveHousehold,
     joinHouseholdByCode,
+    refreshMembers,
+    updateHouseholdEquipment,
   } = useHousehold();
 
-  const [members, setMembers] = useState<HouseholdMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [invites, setInvites] = useState<HouseholdInvite[]>([]);
 
@@ -111,17 +113,13 @@ export function HouseholdPage() {
   const loadDetails = useCallback(async () => {
     const targetHouseholdId = activeHousehold.id;
     if (!client || !user || needsHousehold || activeHousehold.mode !== "cloud") {
-      setMembers([]);
       setInvites([]);
       setMembersLoading(false);
       return;
     }
     setMembersLoading(true);
     try {
-      const m = await listHouseholdMembers(client, targetHouseholdId);
-      if (activeHouseholdIdRef.current === targetHouseholdId) {
-        setMembers(m);
-      }
+      await refreshMembers();
       if (isOwner) {
         const inv = await listHouseholdInvites(client, targetHouseholdId);
         if (activeHouseholdIdRef.current === targetHouseholdId) {
@@ -137,7 +135,7 @@ export function HouseholdPage() {
         setMembersLoading(false);
       }
     }
-  }, [client, user, needsHousehold, activeHousehold.id, activeHousehold.mode, isOwner]);
+  }, [client, user, needsHousehold, activeHousehold.id, activeHousehold.mode, isOwner, refreshMembers]);
 
   useEffect(() => {
     setEditingName(false);
@@ -456,7 +454,14 @@ export function HouseholdPage() {
             </div>
           </section>
 
-          {/* Slot E4-S1: <HouseholdEquipmentCard /> */}
+          <HouseholdEquipmentCard
+            recipes={recipes}
+            excludedUtensils={activeHousehold.excludedUtensils ?? []}
+            disabled={!isOnline || needsHousehold}
+            onSave={async (next) => {
+              await updateHouseholdEquipment(next);
+            }}
+          />
 
           {client && user ? (
             <>

@@ -1,9 +1,14 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_LOCAL_HOUSEHOLD } from "../domain/models/household";
+import type { HabitKey, Recipe } from "../domain/models/recipe";
+import { WHATS_NEW_SEEN_KEY } from "../domain/services/pwaService";
 import { ProfilePage } from "../features/profile/pages/ProfilePage";
 import { PwaProvider } from "../features/pwa/PwaContext";
-import { WHATS_NEW_SEEN_KEY } from "../domain/services/pwaService";
+import { RecipeFiltersProvider } from "../features/recipes/context/RecipeFiltersContext";
+import { RecipesCatalogPage } from "../features/recipes/pages/RecipesCatalogPage";
 
 const mockAuthState = {
   client: {} as SupabaseClient | null,
@@ -16,8 +21,8 @@ const mockProfileState = {
     userId: "user-1",
     firstName: "Camille",
     avatarUrl: "https://cdn.example/user-1/avatar.webp",
-    dietHabits: [],
-    excludedIngredients: [],
+    dietHabits: [] as HabitKey[],
+    excludedIngredients: [] as string[],
   },
   isProfileLoading: false,
   updateFirstName: vi.fn(),
@@ -29,6 +34,79 @@ const mockProfileState = {
 
 let mockOnline = true;
 
+const SAMPLE_RECIPES: Recipe[] = [
+  {
+    id: "rec-veg",
+    slug: "curry-legumes",
+    title: "Curry de légumes",
+    description: "",
+    author: null,
+    backgroundColor: "",
+    backgroundPatternUrl: "",
+    difficulty: 1,
+    likes: 10,
+    votesCount: 5,
+    calories: 400,
+    nutritionalFacts: [],
+    utensils: [],
+    scores: [],
+    rating: 4.5,
+    preparationTime: 10,
+    cookingTime: 15,
+    totalTime: 25,
+    covers: 2,
+    priceLevel: 1,
+    priceLabel: "",
+    eatingHabits: { vegetarian: true },
+    image: "",
+    video: null,
+    constituents: [],
+    directions: [],
+  },
+  {
+    id: "rec-meat",
+    slug: "poulet-roti",
+    title: "Poulet rôti",
+    description: "",
+    author: null,
+    backgroundColor: "",
+    backgroundPatternUrl: "",
+    difficulty: 1,
+    likes: 12,
+    votesCount: 6,
+    calories: 500,
+    nutritionalFacts: [],
+    utensils: [],
+    scores: [],
+    rating: 4.7,
+    preparationTime: 10,
+    cookingTime: 35,
+    totalTime: 45,
+    covers: 2,
+    priceLevel: 2,
+    priceLabel: "",
+    eatingHabits: { vegetarian: false },
+    image: "",
+    video: null,
+    constituents: [],
+    directions: [],
+  },
+];
+
+const mockHouseholdState = {
+  activeHousehold: DEFAULT_LOCAL_HOUSEHOLD,
+  members: [],
+  needsHousehold: true,
+  recipes: SAMPLE_RECIPES,
+  ingredientCatalog: new Map(),
+  favoriteIds: new Set<string>(),
+  isOnline: true,
+  isSyncingCatalog: false,
+  isLoading: false,
+  error: null,
+  toggleFavorite: vi.fn(),
+};
+
 vi.mock("../app/useOnlineStatus", () => ({
   useOnlineStatus: () => mockOnline,
 }));
@@ -39,6 +117,11 @@ vi.mock("../features/auth/AuthContext", () => ({
 
 vi.mock("../features/profile/ProfileContext", () => ({
   useProfile: () => mockProfileState,
+  useOptionalProfile: () => mockProfileState,
+}));
+
+vi.mock("../features/household/HouseholdContext", () => ({
+  useHousehold: () => mockHouseholdState,
 }));
 
 function mockMatchMedia(matchesStandalone: boolean) {
@@ -74,6 +157,7 @@ describe("ProfilePage", () => {
     }));
     mockProfileState.updateAvatar = vi.fn().mockResolvedValue("https://cdn.example/new.webp");
     mockProfileState.removeAvatar = vi.fn().mockResolvedValue(undefined);
+    mockProfileState.updateTastes = vi.fn().mockResolvedValue(undefined);
   });
 
   it("renders identity, Application card, and sign-out without requiring a household", async () => {
@@ -100,6 +184,14 @@ describe("ProfilePage", () => {
 
     expect(screen.getByRole("button", { name: /Changer la photo/i })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Retirer" })).toBeEnabled();
+    expect(screen.getByRole("heading", { name: /Mes goûts & allergies/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Végétarien" }));
+    await waitFor(() => {
+      expect(mockProfileState.updateTastes).toHaveBeenCalledWith({
+        dietHabits: ["vegetarian"],
+        excludedIngredients: [],
+      });
+    });
     expect(screen.getByRole("button", { name: /Installer l'application/i })).toBeInTheDocument();
     expect(screen.getByText("Nouveau")).toBeInTheDocument();
 
@@ -134,6 +226,7 @@ describe("ProfilePage", () => {
     expect(screen.getByLabelText("Prénom")).toBeDisabled();
     expect(screen.getByRole("button", { name: /Changer la photo/i })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Retirer" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Végétarien" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /Nouveautés & À venir/i })).toBeEnabled();
   });
 
@@ -150,5 +243,46 @@ describe("ProfilePage", () => {
     expect(screen.getByText(/Mode local actif/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Se déconnecter" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Nouveautés & À venir/i })).toBeInTheDocument();
+  });
+
+  it("wires RecipesCatalogPage to ProfileContext tastes immediately even when needsHousehold is true", () => {
+    mockProfileState.profile = {
+      ...mockProfileState.profile,
+      dietHabits: ["vegetarian"],
+      excludedIngredients: [],
+    };
+
+    const { rerender } = render(
+      <PwaProvider>
+        <MemoryRouter initialEntries={["/"]}>
+          <RecipeFiltersProvider>
+            <RecipesCatalogPage />
+          </RecipeFiltersProvider>
+        </MemoryRouter>
+      </PwaProvider>
+    );
+
+    expect(screen.getByText("Curry de légumes")).toBeInTheDocument();
+    expect(screen.queryByText("Poulet rôti")).not.toBeInTheDocument();
+    expect(screen.getByText("Mes goûts")).toBeInTheDocument();
+
+    mockProfileState.profile = {
+      ...mockProfileState.profile,
+      dietHabits: [],
+      excludedIngredients: [],
+    };
+
+    rerender(
+      <PwaProvider>
+        <MemoryRouter initialEntries={["/"]}>
+          <RecipeFiltersProvider>
+            <RecipesCatalogPage />
+          </RecipeFiltersProvider>
+        </MemoryRouter>
+      </PwaProvider>
+    );
+
+    expect(screen.getByText("Curry de légumes")).toBeInTheDocument();
+    expect(screen.getByText("Poulet rôti")).toBeInTheDocument();
   });
 });

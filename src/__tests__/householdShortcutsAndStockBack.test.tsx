@@ -8,7 +8,6 @@ import { HouseholdPage } from "../features/household/pages/HouseholdPage";
 import { StockPage } from "../features/stock/pages/StockPage";
 
 const mockSetQuickFilter = vi.fn();
-const mockListHouseholdMembers = vi.fn();
 const mockListHouseholdInvites = vi.fn();
 
 const mockAuthState = {
@@ -40,6 +39,7 @@ const mockHouseholdState = {
     name: "Maison",
     mode: "cloud" as const,
     role: "owner" as const,
+    excludedUtensils: [] as string[],
   },
   households: [
     {
@@ -48,6 +48,48 @@ const mockHouseholdState = {
       name: "Maison",
       mode: "cloud" as const,
       role: "owner" as const,
+      excludedUtensils: [] as string[],
+    },
+  ],
+  members: [
+    {
+      householdId: "hh-1",
+      userId: "user-1",
+      role: "owner" as const,
+      joinedAt: "2026-12-01T00:00:00Z",
+      email: "camille@example.com",
+      firstName: "Camille",
+      avatarUrl: "",
+    },
+  ],
+  recipes: [
+    {
+      id: "r-1",
+      slug: "gratin-dauphinois",
+      title: "Gratin dauphinois",
+      description: "",
+      author: null,
+      backgroundColor: "",
+      backgroundPatternUrl: "",
+      difficulty: 1,
+      likes: 0,
+      votesCount: 0,
+      calories: 400,
+      nutritionalFacts: [],
+      utensils: ["Four", "Casserole"],
+      scores: [],
+      rating: 4.5,
+      preparationTime: 15,
+      cookingTime: 45,
+      totalTime: 60,
+      covers: 4,
+      priceLevel: 1,
+      priceLabel: "",
+      eatingHabits: {},
+      image: "",
+      video: null,
+      constituents: [],
+      directions: [],
     },
   ],
   needsHousehold: false,
@@ -89,6 +131,8 @@ const mockHouseholdState = {
   deleteHousehold: vi.fn(),
   leaveHousehold: vi.fn(),
   joinHouseholdByCode: vi.fn(),
+  refreshMembers: vi.fn(),
+  updateHouseholdEquipment: vi.fn(),
   addStockItem: vi.fn(),
   updateStockItem: vi.fn(),
   removeStockItem: vi.fn(),
@@ -118,7 +162,6 @@ vi.mock("../storage/adapters/supabase/householdCloudService", async (importOrigi
     await importOriginal<typeof import("../storage/adapters/supabase/householdCloudService")>();
   return {
     ...actual,
-    listHouseholdMembers: (...args: unknown[]) => mockListHouseholdMembers(...args),
     listHouseholdInvites: (...args: unknown[]) => mockListHouseholdInvites(...args),
   };
 });
@@ -131,17 +174,10 @@ function LocationEcho() {
 describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
   beforeEach(() => {
     mockSetQuickFilter.mockReset();
-    mockListHouseholdMembers.mockResolvedValue([
-      {
-        householdId: "hh-1",
-        userId: "user-1",
-        role: "owner",
-        joinedAt: "2026-12-01T00:00:00Z",
-        email: "camille@example.com",
-        firstName: "Camille",
-        avatarUrl: "",
-      },
-    ]);
+    mockHouseholdState.refreshMembers = vi.fn().mockResolvedValue(mockHouseholdState.members);
+    mockHouseholdState.updateHouseholdEquipment = vi
+      .fn()
+      .mockImplementation(async (next: string[]) => next);
     mockListHouseholdInvites.mockResolvedValue([]);
   });
 
@@ -168,6 +204,12 @@ describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
 
     await waitFor(() => {
       expect(screen.getByText("Camille")).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole("heading", { name: "Équipements de cuisine" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Four" }));
+    await waitFor(() => {
+      expect(mockHouseholdState.updateHouseholdEquipment).toHaveBeenCalledWith(["four"]);
     });
 
     const favsBtn = screen.getByRole("button", { name: /Favoris du foyer/i });

@@ -9,7 +9,9 @@ import {
 } from "../../../components/ui/Icons";
 import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import { useAuth } from "../../auth/AuthContext";
+import { useHousehold } from "../../household/HouseholdContext";
 import { usePwa } from "../../pwa/PwaContext";
+import { ProfileTastesCard } from "../components/ProfileTastesCard";
 import { useProfile } from "../ProfileContext";
 import styles from "./ProfilePage.module.css";
 
@@ -17,7 +19,8 @@ const MAX_FIRST_NAME_LENGTH = 60;
 
 export function ProfilePage() {
   const { client, user, signOut } = useAuth();
-  const { profile, updateFirstName, updateAvatar, removeAvatar } = useProfile();
+  const { profile, updateFirstName, updateAvatar, removeAvatar, updateTastes } = useProfile();
+  const { ingredientCatalog } = useHousehold();
   const isOnline = useOnlineStatus();
   const { isStandalone, platform, deviceKind, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } =
     usePwa();
@@ -218,7 +221,15 @@ export function ProfilePage() {
             </form>
           </section>
 
-          {/* Slot E4-S1: <ProfileTastesCard /> */}
+          <ProfileTastesCard
+            dietHabits={profile?.dietHabits ?? []}
+            excludedIngredients={profile?.excludedIngredients ?? []}
+            ingredientCatalog={ingredientCatalog}
+            disabled={!isOnline || !user}
+            onSave={async (next) => {
+              await updateTastes(next);
+            }}
+          />
         </>
       ) : (
         <section className={styles.card}>

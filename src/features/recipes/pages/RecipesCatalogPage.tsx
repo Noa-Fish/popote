@@ -1,16 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { UserProfile } from "../../../domain/models/household";
 import type { UserTastes } from "../../../domain/models/preferences";
-import type { HabitKey } from "../../../domain/models/recipe";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
   resolveEffectivePreferences,
 } from "../../../domain/services/recipeFilter";
-import { getUserProfile } from "../../../storage/adapters/supabase/householdCloudService";
 import { useAuth } from "../../auth/AuthContext";
 import { useHousehold } from "../../household/HouseholdContext";
+import { useOptionalProfile } from "../../profile/ProfileContext";
 import { PwaInstallBanner } from "../../pwa/components/PwaInstallBanner";
 import { ActiveFilterChips } from "../components/ActiveFilterChips";
 import { EmptyCatalogState } from "../components/EmptyCatalogState";
@@ -23,24 +21,10 @@ import styles from "./RecipesCatalogPage.module.css";
 
 const SKELETON_COUNT = 10;
 
-function readCachedUserTastes(userId: string): UserTastes | null {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(`popote_user_profile_${userId}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<UserProfile>;
-    const dietHabits = Array.isArray(parsed.dietHabits) ? (parsed.dietHabits as HabitKey[]) : [];
-    const excludedIngredients = Array.isArray(parsed.excludedIngredients)
-      ? parsed.excludedIngredients.filter((x): x is string => typeof x === "string")
-      : [];
-    return { dietHabits, excludedIngredients };
-  } catch {
-    return null;
-  }
-}
-
 export function RecipesCatalogPage() {
-  const { client, user } = useAuth();
+  const { user } = useAuth();
+  const profileContext = useOptionalProfile();
+  const profile = profileContext?.profile ?? null;
   const {
     activeHousehold,
     members,
@@ -79,39 +63,16 @@ export function RecipesCatalogPage() {
   } = useRecipeFilters();
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-  const [fallbackTastes, setFallbackTastes] = useState<UserTastes | null>(() =>
-    user ? readCachedUserTastes(user.id) : null
-  );
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
-
-  // Keep fallback tastes synced from local cache and (when without household) from Supabase profile.
-  useEffect(() => {
-    if (!user) {
-      setFallbackTastes(null);
-      return;
-    }
-    setFallbackTastes(readCachedUserTastes(user.id));
-
-    if (!client || !isOnline || !needsHousehold) return;
-    let cancelled = false;
-    void getUserProfile(client, user.id)
-      .then((profile) => {
-        if (cancelled) return;
-        setFallbackTastes({
-          dietHabits: profile.dietHabits ?? [],
-          excludedIngredients: profile.excludedIngredients ?? [],
-        });
-      })
-      .catch(() => {
-        // Offline / transient error: keep cached fallback
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, user, isOnline, needsHousehold]);
 
   const myTastes = useMemo<UserTastes | null>(() => {
     if (!user) return null;
+    if (profile) {
+      return {
+        dietHabits: profile.dietHabits ?? [],
+        excludedIngredients: profile.excludedIngredients ?? [],
+      };
+    }
     const selfMember = members.find((m) => m.userId === user.id);
     if (
       selfMember &&
@@ -122,8 +83,8 @@ export function RecipesCatalogPage() {
         excludedIngredients: selfMember.excludedIngredients ?? [],
       };
     }
-    return fallbackTastes;
-  }, [user, members, fallbackTastes]);
+    return null;
+  }, [user, profile, members]);
 
   const effectivePrefs = useMemo(
     () =>

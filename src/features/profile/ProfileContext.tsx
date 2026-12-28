@@ -15,10 +15,10 @@ import { processAvatarImage } from "../../domain/services/avatarService";
 import {
   getUserProfile,
   removeUserAvatar,
-  translateHouseholdError,
   uploadUserAvatar,
   upsertUserProfile,
 } from "../../storage/adapters/supabase/householdCloudService";
+import { upsertUserTastes } from "../../storage/adapters/supabase/preferencesCloudService";
 import { useAuth } from "../auth/AuthContext";
 
 export interface UserTastesInput {
@@ -264,37 +264,14 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       writeCachedUserProfile(optimistic);
 
       try {
-        const { data, error } = await client
-          .from("user_profiles")
-          .upsert(
-            {
-              user_id: userId,
-              diet_habits: dietHabits,
-              excluded_ingredients: excludedIngredients,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "user_id" }
-          )
-          .select("user_id, first_name, avatar_url, diet_habits, excluded_ingredients")
-          .single();
-
-        if (error) {
-          throw new Error(translateHouseholdError(error.message));
-        }
-
-        const row = data as {
-          user_id: string;
-          first_name: string | null;
-          avatar_url?: string | null;
-          diet_habits?: string[] | null;
-          excluded_ingredients?: string[] | null;
-        };
+        const savedTastes = await upsertUserTastes(client, userId, {
+          dietHabits,
+          excludedIngredients,
+        });
         const saved: UserProfile = {
-          userId: row.user_id,
-          firstName: row.first_name ?? previous.firstName,
-          avatarUrl: row.avatar_url ?? previous.avatarUrl ?? "",
-          dietHabits: (row.diet_habits ?? dietHabits) as HabitKey[],
-          excludedIngredients: row.excluded_ingredients ?? excludedIngredients,
+          ...(profileRef.current ?? previous),
+          dietHabits: savedTastes.dietHabits,
+          excludedIngredients: savedTastes.excludedIngredients,
         };
         setProfile(saved);
         writeCachedUserProfile(saved);
@@ -329,6 +306,10 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   );
 
   return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
+}
+
+export function useOptionalProfile(): ProfileContextValue | null {
+  return useContext(ProfileContext);
 }
 
 export function useProfile(): ProfileContextValue {
