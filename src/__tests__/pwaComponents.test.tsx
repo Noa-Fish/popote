@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { RELEASES } from "../data/whatsNew";
+import { RELEASES, UPCOMING_ITEMS } from "../data/whatsNew";
 import {
   PWA_BANNER_DISMISSED_KEY,
   WHATS_NEW_SEEN_KEY,
@@ -97,7 +97,7 @@ describe("PWA UI components", () => {
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "À venir" }));
-    expect(screen.getByText("Goûts & équipements")).toBeInTheDocument();
+    expect(screen.getByText(UPCOMING_ITEMS[0].title)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "J'ai hâte" }).length).toBeGreaterThan(0);
     expect(
       screen.getByRole("button", { name: /Proposer une idée ou un bug/i })
