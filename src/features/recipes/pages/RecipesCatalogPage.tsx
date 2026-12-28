@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
@@ -22,7 +21,6 @@ export function RecipesCatalogPage() {
     recipes,
     ingredientCatalog,
     favoriteIds,
-    needsHousehold,
     isOnline,
     isSyncingCatalog,
     isLoading,
@@ -184,14 +182,6 @@ export function RecipesCatalogPage() {
     <main id="main-content" className="container">
       <h1 className="sr-only">Catalogue des recettes</h1>
       <PwaInstallBanner />
-      {needsHousehold ? (
-        <p className={styles.loadingBanner} role="status">
-          Créez ou rejoignez un foyer pour enregistrer vos favoris.{" "}
-          <Link to="/foyer" style={{ color: "var(--coral)", fontWeight: 700 }}>
-            Aller dans Foyer
-          </Link>
-        </p>
-      ) : null}
       <RecipeSearchBar
         query={filters.searchQuery}
         onQueryChange={setSearchQuery}
@@ -227,7 +217,7 @@ export function RecipesCatalogPage() {
                 recipe={recipe}
                 priority={idx < 4}
                 isFavorite={favoriteIds.has(recipe.id)}
-                favoriteDisabled={!isOnline || needsHousehold}
+                favoriteDisabled={!isOnline}
                 isLastViewed={recipe.id === lastViewedRecipeId}
                 onOpenRecipe={rememberViewedRecipe}
                 onToggleFavorite={(id) => void toggleFavorite(id).catch(() => {})}
