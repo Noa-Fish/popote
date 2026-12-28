@@ -17,6 +17,11 @@ const HouseholdPage = lazy(() =>
     default: m.HouseholdPage,
   }))
 );
+const ProfilePage = lazy(() =>
+  import("../features/profile/pages/ProfilePage").then((m) => ({
+    default: m.ProfilePage,
+  }))
+);
 
 function RouteFallback() {
   return (
@@ -38,6 +43,7 @@ export function AppRouter() {
         <Route path="/recettes/:slug" element={<RecipeDetailPage />} />
         <Route path="/stock" element={<StockPage />} />
         <Route path="/foyer" element={<HouseholdPage />} />
+        <Route path="/profil" element={<ProfilePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

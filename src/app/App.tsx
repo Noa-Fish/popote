@@ -3,6 +3,7 @@ import { BrowserRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "../features/auth/AuthContext";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { HouseholdProvider } from "../features/household/HouseholdContext";
+import { ProfileProvider } from "../features/profile/ProfileContext";
 import { PwaProvider } from "../features/pwa/PwaContext";
 import { RecipeFiltersProvider } from "../features/recipes/context/RecipeFiltersContext";
 import { StorageProvider } from "../storage/StorageContext";
@@ -36,15 +37,17 @@ export function App() {
       <PwaProvider>
         <AuthProvider>
           <AuthGate>
-            <HouseholdProvider>
-              <BrowserRouter>
-                <RecipeFiltersProvider>
-                  <AppShell>
-                    <AppRouter />
-                  </AppShell>
-                </RecipeFiltersProvider>
-              </BrowserRouter>
-            </HouseholdProvider>
+            <ProfileProvider>
+              <HouseholdProvider>
+                <BrowserRouter>
+                  <RecipeFiltersProvider>
+                    <AppShell>
+                      <AppRouter />
+                    </AppShell>
+                  </RecipeFiltersProvider>
+                </BrowserRouter>
+              </HouseholdProvider>
+            </ProfileProvider>
           </AuthGate>
         </AuthProvider>
       </PwaProvider>

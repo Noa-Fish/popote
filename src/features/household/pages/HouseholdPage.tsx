@@ -1,81 +1,65 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import {
   CheckIcon,
   ChevronDownIcon,
-  MonitorIcon,
+  ChevronRightIcon,
+  FridgeIcon,
+  HeartIcon,
   PencilIcon,
   ShareIcon,
-  SmartphoneIcon,
-  SparklesIcon,
-  TabletIcon,
 } from "../../../components/ui/Icons";
-import { usePwa } from "../../pwa/PwaContext";
+import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import {
   formatMemberDisplayName,
   isValidInviteCode,
   SHARED_CATALOG_HOUSEHOLD_ID,
   type HouseholdInvite,
   type HouseholdMember,
-  type UserProfile,
 } from "../../../domain/models/household";
+import { isUrgentStockItem } from "../../../domain/services/stockService";
 import {
   createHouseholdInvite,
-  getUserProfile,
   listHouseholdInvites,
   listHouseholdMembers,
-  upsertUserProfile,
 } from "../../../storage/adapters/supabase/householdCloudService";
 import { useAuth } from "../../auth/AuthContext";
+import { useProfile } from "../../profile/ProfileContext";
+import { useRecipeFilters } from "../../recipes/context/RecipeFiltersContext";
 import { useHousehold } from "../HouseholdContext";
 import styles from "./HouseholdPage.module.css";
 
-type BusyAction = "create" | "rename" | "join" | "invite" | "danger" | "profile" | null;
+type BusyAction = "create" | "rename" | "join" | "invite" | "danger" | null;
 type SwitcherView = "list" | "create" | "join";
-
-function profileCacheKey(userId: string): string {
-  return `popote_user_profile_${userId}`;
-}
-
-function readCachedProfile(userId: string): UserProfile | null {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(profileCacheKey(userId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<UserProfile>;
-    return {
-      userId,
-      firstName: typeof parsed.firstName === "string" ? parsed.firstName : "",
-    };
-  } catch {
-    return null;
-  }
-}
-
-function writeCachedProfile(profile: UserProfile): void {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(profileCacheKey(profile.userId), JSON.stringify(profile));
-    }
-  } catch {
-    // ignore storage errors
-  }
-}
 
 function formatUsesCount(count: number): string {
   if (count <= 0) return "0 utilisation";
   return `Utilisé ${count} fois`;
 }
 
+function formatStockCount(count: number): string {
+  if (count <= 0) return "Aucun article";
+  return count === 1 ? "1 article" : `${count} articles`;
+}
+
+function formatFavoritesCount(count: number): string {
+  if (count <= 0) return "Aucune recette";
+  return count === 1 ? "1 recette" : `${count} recettes`;
+}
+
 export function HouseholdPage() {
-  const { client, user, signOut } = useAuth();
-  const { isStandalone, platform, deviceKind, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } =
-    usePwa();
+  const navigate = useNavigate();
+  const { client, user } = useAuth();
+  const { profile } = useProfile();
+  const { setQuickFilter } = useRecipeFilters();
   const {
     activeHousehold,
     households,
     needsHousehold,
     isOnline,
+    stockItems,
+    favoriteIds,
     switchHousehold,
     createHousehold,
     renameHousehold,
@@ -87,9 +71,6 @@ export function HouseholdPage() {
   const [members, setMembers] = useState<HouseholdMember[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
   const [invites, setInvites] = useState<HouseholdInvite[]>([]);
-  const [firstName, setFirstName] = useState("");
-  const [savedFirstName, setSavedFirstName] = useState("");
-  const [profileError, setProfileError] = useState<string | null>(null);
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherView, setSwitcherView] = useState<SwitcherView>("list");
@@ -113,8 +94,6 @@ export function HouseholdPage() {
   const renameInputRef = useRef<HTMLInputElement | null>(null);
   const createInputRef = useRef<HTMLInputElement | null>(null);
   const joinInputRef = useRef<HTMLInputElement | null>(null);
-  const firstNameInputRef = useRef<HTMLInputElement | null>(null);
-  const savingProfileRef = useRef(false);
   const activeHouseholdIdRef = useRef(activeHousehold.id);
   activeHouseholdIdRef.current = activeHousehold.id;
 
@@ -124,19 +103,10 @@ export function HouseholdPage() {
   const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
   const activeInvite = invites[0] ?? null;
 
-  const DeviceIcon =
-    deviceKind === "desktop"
-      ? MonitorIcon
-      : deviceKind === "tablet"
-        ? TabletIcon
-        : SmartphoneIcon;
-
-  const installHint =
-    platform === "ios"
-      ? "Safari iPhone"
-      : platform === "android"
-        ? "Android"
-        : "Chrome / PC";
+  const urgentStockCount = useMemo(
+    () => stockItems.filter((item) => isUrgentStockItem(item)).length,
+    [stockItems]
+  );
 
   const loadDetails = useCallback(async () => {
     const targetHouseholdId = activeHousehold.id;
@@ -168,30 +138,6 @@ export function HouseholdPage() {
       }
     }
   }, [client, user, needsHousehold, activeHousehold.id, activeHousehold.mode, isOwner]);
-
-  useEffect(() => {
-    if (!user) return;
-    const cached = readCachedProfile(user.id);
-    if (cached) {
-      setFirstName(cached.firstName);
-      setSavedFirstName(cached.firstName.trim());
-    }
-    if (!client) return;
-    let cancelled = false;
-    void getUserProfile(client, user.id)
-      .then((profile) => {
-        if (cancelled) return;
-        setFirstName(profile.firstName);
-        setSavedFirstName(profile.firstName.trim());
-        writeCachedProfile(profile);
-      })
-      .catch(() => {
-        // Offline: keep cached profile
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [client, user]);
 
   useEffect(() => {
     setEditingName(false);
@@ -228,6 +174,11 @@ export function HouseholdPage() {
     setCreateError(null);
     setJoinError(null);
     setJoinInfo(null);
+  }
+
+  function handleOpenFavorites() {
+    setQuickFilter("favs");
+    navigate("/");
   }
 
   async function handleOpenInviteSheet() {
@@ -391,35 +342,6 @@ export function HouseholdPage() {
     }
   }
 
-  async function saveFirstName() {
-    if (!client || !user || !isOnline || savingProfileRef.current) return;
-    const trimmed = firstName.trim();
-    if (trimmed === savedFirstName) {
-      if (firstName !== trimmed) setFirstName(trimmed);
-      return;
-    }
-    savingProfileRef.current = true;
-    setBusyAction("profile");
-    setProfileError(null);
-    try {
-      const saved = await upsertUserProfile(client, {
-        userId: user.id,
-        firstName: trimmed,
-      });
-      setFirstName(saved.firstName);
-      setSavedFirstName(saved.firstName.trim());
-      writeCachedProfile(saved);
-      await loadDetails();
-    } catch (err) {
-      setProfileError(
-        err instanceof Error ? err.message : "Impossible d'enregistrer le prénom."
-      );
-    } finally {
-      savingProfileRef.current = false;
-      setBusyAction(null);
-    }
-  }
-
   const switcherTitle =
     switcherView === "create"
       ? "Créer un foyer"
@@ -432,33 +354,31 @@ export function HouseholdPage() {
       <h1 className={styles.title}>Foyer</h1>
 
       {needsHousehold ? (
-        <>
-          <section className={styles.card}>
-            <h2 className={styles.cardTitle}>Bienvenue sur Popote</h2>
-            <p className={styles.meta}>
-              Vous n&apos;appartenez encore à aucun foyer. Rejoignez un proche avec son code{" "}
-              <strong>POP-XXXX</strong> ou créez votre propre foyer.
-            </p>
-            <div className={styles.actionsRow}>
-              <button
-                type="button"
-                className={styles.primaryBtn}
-                disabled={mutationsDisabled}
-                onClick={() => openSwitcher("create")}
-              >
-                + Créer un foyer
-              </button>
-              <button
-                type="button"
-                className={styles.secondaryBtn}
-                disabled={mutationsDisabled}
-                onClick={() => openSwitcher("join")}
-              >
-                Rejoindre un foyer
-              </button>
-            </div>
-          </section>
-        </>
+        <section className={styles.card}>
+          <h2 className={styles.cardTitle}>Bienvenue sur Popote</h2>
+          <p className={styles.meta}>
+            Vous n&apos;appartenez encore à aucun foyer. Rejoignez un proche avec son code{" "}
+            <strong>POP-XXXX</strong> ou créez votre propre foyer.
+          </p>
+          <div className={styles.actionsRow}>
+            <button
+              type="button"
+              className={styles.primaryBtn}
+              disabled={mutationsDisabled}
+              onClick={() => openSwitcher("create")}
+            >
+              + Créer un foyer
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={mutationsDisabled}
+              onClick={() => openSwitcher("join")}
+            >
+              Rejoindre un foyer
+            </button>
+          </div>
+        </section>
       ) : (
         <>
           {/* 1. Sélecteur de foyer actif */}
@@ -482,9 +402,65 @@ export function HouseholdPage() {
             <ChevronDownIcon className={styles.switcherChevron} />
           </button>
 
+          {/* 2. Raccourcis du foyer */}
+          <section className={styles.card}>
+            <h2 className={styles.cardTitle}>Raccourcis du foyer</h2>
+            <div className={styles.settingsList}>
+              <Link to="/stock" className={styles.shortcutRow}>
+                <span className={styles.shortcutLead}>
+                  <span className={styles.shortcutIconWrap}>
+                    <FridgeIcon className={styles.shortcutIcon} />
+                  </span>
+                  <span className={styles.shortcutText}>
+                    <span className={styles.shortcutTitle}>Stock du foyer</span>
+                    <span className={styles.shortcutMeta}>
+                      {formatStockCount(stockItems.length)}
+                    </span>
+                  </span>
+                </span>
+                <span className={styles.shortcutTrail}>
+                  {urgentStockCount > 0 ? (
+                    <span
+                      className={styles.urgentBadge}
+                      aria-label={`${urgentStockCount} aliment${urgentStockCount > 1 ? "s" : ""} à DLC proche`}
+                    >
+                      {urgentStockCount > 9 ? "9+" : urgentStockCount}
+                    </span>
+                  ) : null}
+                  <ChevronRightIcon className={styles.shortcutChevron} />
+                </span>
+              </Link>
+
+              <button
+                type="button"
+                className={styles.shortcutRow}
+                onClick={handleOpenFavorites}
+              >
+                <span className={styles.shortcutLead}>
+                  <span className={styles.shortcutIconWrap}>
+                    <span className={styles.shortcutIcon}>
+                      <HeartIcon />
+                    </span>
+                  </span>
+                  <span className={styles.shortcutText}>
+                    <span className={styles.shortcutTitle}>Favoris du foyer</span>
+                    <span className={styles.shortcutMeta}>
+                      {formatFavoritesCount(favoriteIds.size)}
+                    </span>
+                  </span>
+                </span>
+                <span className={styles.shortcutTrail}>
+                  <ChevronRightIcon className={styles.shortcutChevron} />
+                </span>
+              </button>
+            </div>
+          </section>
+
+          {/* Slot E4-S1: <HouseholdEquipmentCard /> */}
+
           {client && user ? (
             <>
-              {/* 2. Carte Membres & Invitation */}
+              {/* 3. Carte Membres & Invitation */}
               <section className={styles.card}>
                 <div className={styles.cardHead}>
                   <h2 className={styles.cardTitle}>Membres &amp; invitation</h2>
@@ -496,21 +472,35 @@ export function HouseholdPage() {
                 {members.length > 0 ? (
                   <ul className={styles.memberList}>
                     {members.map((member) => {
-                      const displayName = formatMemberDisplayName(member);
                       const isSelf = member.userId === user.id;
+                      const effectiveFirstName =
+                        isSelf && profile ? profile.firstName || member.firstName : member.firstName;
+                      const effectiveAvatarUrl =
+                        isSelf && profile ? profile.avatarUrl : member.avatarUrl;
+                      const displayName = formatMemberDisplayName({
+                        firstName: effectiveFirstName,
+                        email: member.email,
+                      });
                       const showEmailSub =
                         Boolean(member.email) &&
                         displayName.toLowerCase() !== member.email?.toLowerCase();
                       return (
                         <li key={member.userId} className={styles.memberRow}>
-                          <div className={styles.memberIdentity}>
-                            <div className={styles.memberNameRow}>
-                              <span className={styles.memberName}>{displayName}</span>
-                              {isSelf ? <span className={styles.selfTag}>Vous</span> : null}
+                          <div className={styles.memberLead}>
+                            <ProfileAvatar
+                              avatarUrl={effectiveAvatarUrl}
+                              firstName={effectiveFirstName}
+                              size="sm"
+                            />
+                            <div className={styles.memberIdentity}>
+                              <div className={styles.memberNameRow}>
+                                <span className={styles.memberName}>{displayName}</span>
+                                {isSelf ? <span className={styles.selfTag}>Vous</span> : null}
+                              </div>
+                              {showEmailSub ? (
+                                <span className={styles.memberEmail}>{member.email}</span>
+                              ) : null}
                             </div>
-                            {showEmailSub ? (
-                              <span className={styles.memberEmail}>{member.email}</span>
-                            ) : null}
                           </div>
                           <span className={styles.roleBadge}>
                             {member.role === "owner" ? "Propriétaire" : "Membre"}
@@ -541,7 +531,7 @@ export function HouseholdPage() {
                 ) : null}
               </section>
 
-              {/* 3. Carte Paramètres du foyer */}
+              {/* 4. Carte Paramètres du foyer */}
               <section className={styles.card}>
                 <h2 className={styles.cardTitle}>Paramètres du foyer</h2>
 
@@ -681,98 +671,6 @@ export function HouseholdPage() {
           )}
         </>
       )}
-
-      {/* 4. Carte Compte & Profil */}
-      {client && user ? (
-        <section className={styles.card}>
-          <div className={styles.cardHead}>
-            <div>
-              <h2 className={styles.cardTitle}>Compte &amp; profil</h2>
-              <p className={styles.meta}>{user.email}</p>
-            </div>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              firstNameInputRef.current?.blur();
-              void saveFirstName();
-            }}
-            className={styles.formStack}
-            noValidate
-          >
-            <div className={styles.field}>
-              <label htmlFor="profile-first-name" className={styles.label}>
-                Prénom
-              </label>
-              <input
-                ref={firstNameInputRef}
-                id="profile-first-name"
-                name="firstName"
-                type="text"
-                autoComplete="given-name"
-                enterKeyHint="done"
-                placeholder="Ex. Camille…"
-                value={firstName}
-                onChange={(e) => {
-                  setFirstName(e.target.value);
-                  if (profileError) setProfileError(null);
-                }}
-                onBlur={() => void saveFirstName()}
-                className={styles.input}
-                disabled={mutationsDisabled}
-                aria-invalid={Boolean(profileError)}
-                aria-describedby={profileError ? "profile-error" : undefined}
-              />
-            </div>
-
-            {profileError ? (
-              <p id="profile-error" className={styles.error} role="alert">
-                {profileError}
-              </p>
-            ) : null}
-          </form>
-
-          <div className={styles.accountFooter}>
-            <button
-              type="button"
-              className={`${styles.ghostBtn} ${styles.ghostDanger}`}
-              onClick={() => void signOut()}
-            >
-              Se déconnecter
-            </button>
-          </div>
-        </section>
-      ) : null}
-
-      {/* 5. Carte Application (PWA & Nouveautés) */}
-      <section className={styles.card}>
-        <h2 className={styles.cardTitle}>Application</h2>
-        <div className={styles.settingsList}>
-          {!isStandalone ? (
-            <button type="button" className={styles.settingRow} onClick={openInstallSheet}>
-              <span className={styles.settingLabel}>
-                <DeviceIcon className={styles.settingIcon} />
-                <span>Installer l&apos;application</span>
-              </span>
-              <span className={styles.settingHint}>{installHint}</span>
-            </button>
-          ) : null}
-
-          <button type="button" className={styles.settingRow} onClick={openWhatsNew}>
-            <span className={styles.settingLabel}>
-              <SparklesIcon className={styles.settingIcon} />
-              <span>Nouveautés &amp; À venir</span>
-              {hasUnreadWhatsNew ? (
-                <span className={styles.unreadDot} aria-label="Nouveautés non lues" />
-              ) : null}
-            </span>
-            <span className={hasUnreadWhatsNew ? styles.unreadBadge : styles.settingHint}>
-              {hasUnreadWhatsNew ? "Nouveau" : "Voir"}
-            </span>
-          </button>
-        </div>
-      </section>
 
       {/* BottomSheet : Switcher de foyers / Créer / Rejoindre */}
       <BottomSheet
