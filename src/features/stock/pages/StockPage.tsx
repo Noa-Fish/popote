@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { PlusIcon } from "../../../components/ui/Icons";
 import { UndoToast } from "../../../components/ui/UndoToast";
 import { STOCK_ZONES, type StockItem, type StockZone } from "../../../domain/models/stock";
@@ -24,6 +25,7 @@ export function StockPage() {
   const {
     stockItems,
     ingredientCatalog,
+    needsHousehold,
     isOnline,
     isLoading,
     addStockItem,
@@ -115,6 +117,26 @@ export function StockPage() {
       );
     }
   };
+
+  if (!isLoading && needsHousehold) {
+    return (
+      <main id="main-content" className={styles.page}>
+        <section className={styles.header}>
+          <h1 className={styles.title}>Mon stock</h1>
+        </section>
+        <div className={styles.emptyCard}>
+          <h2>Rejoignez un foyer pour gérer votre stock</h2>
+          <p>
+            Le garde-manger est partagé entre les membres d&apos;un foyer. Créez-en un ou entrez
+            un code d&apos;invitation.
+          </p>
+          <Link to="/foyer" className={styles.emptyCta}>
+            Aller dans Foyer
+          </Link>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main id="main-content" className={styles.page}>

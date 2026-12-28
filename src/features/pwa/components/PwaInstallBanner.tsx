@@ -1,16 +1,23 @@
-import { SmartphoneIcon } from "../../../components/ui/Icons";
+import { MonitorIcon, SmartphoneIcon, TabletIcon } from "../../../components/ui/Icons";
 import { usePwa } from "../PwaContext";
 import styles from "./PwaInstallBanner.module.css";
 
 export function PwaInstallBanner() {
-  const { isStandalone, bannerDismissed, openInstallSheet, dismissBanner } = usePwa();
+  const { isStandalone, deviceKind, bannerDismissed, openInstallSheet, dismissBanner } = usePwa();
 
   if (isStandalone || bannerDismissed) return null;
+
+  const DeviceIcon =
+    deviceKind === "desktop"
+      ? MonitorIcon
+      : deviceKind === "tablet"
+        ? TabletIcon
+        : SmartphoneIcon;
 
   return (
     <aside className={styles.banner} aria-label="Installer Popote">
       <span className={styles.iconWrap} aria-hidden="true">
-        <SmartphoneIcon className={styles.icon} />
+        <DeviceIcon className={styles.icon} />
       </span>
       <p className={styles.text}>Installer Popote sur votre écran d&apos;accueil</p>
       <div className={styles.actions}>

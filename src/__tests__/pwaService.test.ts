@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  detectDeviceKind,
   detectInstallPlatform,
   evaluateWhatsNewState,
   isRunningStandalone,
@@ -46,6 +47,29 @@ describe("pwaService", () => {
       ).toBe("desktop");
       expect(
         detectInstallPlatform("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0.0.0", 0)
+      ).toBe("desktop");
+    });
+  });
+
+  describe("detectDeviceKind", () => {
+    it("distinguishes mobile, tablet, and desktop user agents", () => {
+      expect(
+        detectDeviceKind("Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X)", 5)
+      ).toBe("mobile");
+      expect(
+        detectDeviceKind("Mozilla/5.0 (Linux; Android 15; Pixel 9) Mobile", 5)
+      ).toBe("mobile");
+      expect(
+        detectDeviceKind("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)", 5)
+      ).toBe("tablet");
+      expect(
+        detectDeviceKind("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)
+      ).toBe("tablet");
+      expect(
+        detectDeviceKind("Mozilla/5.0 (Linux; Android 14; SM-X710)", 5)
+      ).toBe("tablet");
+      expect(
+        detectDeviceKind("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0)
       ).toBe("desktop");
     });
   });
