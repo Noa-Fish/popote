@@ -706,6 +706,13 @@
   touch-action: manipulation;
 }
 
+.wakeHint {
+  margin: -10px 0 8px;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
 .switch {
   position: relative;
   width: 44px;

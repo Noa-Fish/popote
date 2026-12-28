@@ -155,6 +155,16 @@
     justify-self: auto;
   }
 
+  .profileIconWrap {
+    color: var(--text);
+  }
+
+  @media (hover: hover) {
+    .profileLink:hover .profileIconWrap {
+      color: var(--coral);
+    }
+  }
+
   .navTabs {
     display: flex;
     align-items: center;
