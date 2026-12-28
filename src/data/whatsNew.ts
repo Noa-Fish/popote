@@ -6,67 +6,76 @@ export const RELEASES: ReleaseNote[] = [
     date: "22 déc.",
     icon: "📲",
     tone: "coral",
-    title: "Application & mises à jour auto",
+    title: "Installation & espace Nouveautés",
     badge: "Nouveau",
     summary:
-      "Guide d'installation iPhone, Android et Chrome, mises à jour automatiques au retour sur l'app, et espace Nouveautés.",
+      "Ajoutez Popote sur votre écran d'accueil, votez sur les prochaines idées et proposez vos envies ou bugs.",
   },
   {
     id: "2026-12-22-stock",
     date: "22 déc.",
     icon: "🧊",
     tone: "success",
-    title: "Onglet Stock anti-gaspi",
+    title: "Stock anti-gaspi",
     summary:
-      "Suivez vos aliments par zone avec une jauge visuelle à 4 niveaux et des alertes couleur avant péremption.",
+      "Suivez ce qu'il reste dans vos placards et votre frigo avec une jauge visuelle et des alertes avant péremption.",
   },
   {
     id: "2026-12-22-foyer",
     date: "22 déc.",
     icon: "🏠",
     tone: "espresso",
-    title: "Onglet Foyer & multi-foyers",
+    title: "Foyers partagés",
     summary:
-      "Créez ou rejoignez un foyer par code d'invitation, changez de foyer en un geste et ajoutez votre prénom.",
+      "Créez ou rejoignez un foyer par code d'invitation et passez d'un foyer à l'autre en un geste.",
   },
   {
     id: "2026-12-20-recettes",
     date: "20 déc.",
     icon: "🍲",
     tone: "warning",
-    title: "Catalogue, fiches & mode hors ligne",
+    title: "Recettes & mode hors ligne",
     summary:
-      "Recherche par ingrédients, filtres rapides, vidéos, favoris, notes personnelles et consultation sans réseau.",
+      "Recherche par ingrédients, vidéos pas à pas, favoris, notes et consultation même sans réseau.",
   },
 ];
 
 export const UPCOMING_ITEMS: UpcomingItem[] = [
   {
+    id: "profil-foyer-split",
+    icon: "👤",
+    tone: "espresso",
+    stage: "Prochainement",
+    title: "Profil, photo & gestion du foyer",
+    description:
+      "Votre profil perso (photo, prénom), la gestion des rôles du foyer et la possibilité d'inviter vos proches.",
+  },
+  {
     id: "e4-tastes-equipment",
     icon: "🌶️",
     tone: "coral",
-    stage: "Prochainement",
-    title: "Goûts & équipements",
+    stage: "Bientôt",
+    title: "Goûts, équipements & nutrition",
     description:
-      "Filtrez les recettes selon les préférences de chaque personne du foyer et vos ustensiles.",
+      "Filtrez selon vos régimes, allergies, ustensiles de cuisine et valeurs nutritionnelles.",
   },
   {
     id: "e5-home-carousels",
     icon: "✨",
     tone: "warning",
     stage: "Bientôt",
-    title: "Accueil par thèmes",
+    title: "Accueil par thèmes & types de plat",
     description:
-      "Des rangées Rapide, Végé, Protéiné, Dessert et Petit prix dès l'ouverture.",
+      "Sélections Rapide, Végé, Protéiné, Petit prix et filtres Apéritif, Entrée, Plat et Dessert.",
   },
   {
     id: "e6-recipe-lists",
     icon: "📚",
     tone: "espresso",
     stage: "Prévu",
-    title: "Listes partagées",
+    title: "Listes perso & foyer",
     description:
-      "Créez vos propres listes perso ou foyer et partagez-les en lecture ou édition.",
+      "Organisez vos recettes dans des listes personnelles ou partagées, en lecture ou édition.",
   },
   {
     id: "e7-weekly-menu",
