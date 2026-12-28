@@ -90,6 +90,8 @@ interface HouseholdContextValue {
   activeHousehold: Household;
   households: Household[];
   needsHousehold: boolean;
+  householdRequiredOpen: boolean;
+  closeHouseholdRequired: () => void;
   isOnline: boolean;
   isSyncingCatalog: boolean;
   recipes: Recipe[];
@@ -147,6 +149,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncingCatalog, setIsSyncingCatalog] = useState(false);
   const [needsHousehold, setNeedsHousehold] = useState(false);
+  const [householdRequiredOpen, setHouseholdRequiredOpen] = useState(false);
+  const closeHouseholdRequired = useCallback(() => setHouseholdRequiredOpen(false), []);
   const [error, setError] = useState<string | null>(null);
 
   const isOnlineRef = useRef(isOnline);
@@ -479,6 +483,10 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
 
   const toggleFavorite = useCallback(
     async (recipeId: string) => {
+      if (needsHousehold) {
+        setHouseholdRequiredOpen(true);
+        return;
+      }
       const previous = new Set(favoriteIds);
       const wasFav = previous.has(recipeId);
       setFavoriteIds((prev) => {
@@ -510,7 +518,15 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         throw err;
       }
     },
-    [storage, activeHousehold.id, favoriteIds, recipes, removedFavoriteUndo, clearFavoriteUndo]
+    [
+      needsHousehold,
+      storage,
+      activeHousehold.id,
+      favoriteIds,
+      recipes,
+      removedFavoriteUndo,
+      clearFavoriteUndo,
+    ]
   );
 
   const undoRemoveFavorite = useCallback(async () => {
@@ -633,6 +649,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       activeHousehold,
       households,
       needsHousehold,
+      householdRequiredOpen,
+      closeHouseholdRequired,
       isOnline,
       isSyncingCatalog,
       recipes,
@@ -663,6 +681,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       activeHousehold,
       households,
       needsHousehold,
+      householdRequiredOpen,
+      closeHouseholdRequired,
       isOnline,
       isSyncingCatalog,
       recipes,

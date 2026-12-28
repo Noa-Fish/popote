@@ -1,4 +1,5 @@
 export type InstallPlatform = "ios" | "android" | "desktop";
+export type DeviceKind = "mobile" | "tablet" | "desktop";
 
 export const PWA_BANNER_DISMISSED_KEY = "popote_pwa_banner_dismissed";
 export const WHATS_NEW_SEEN_KEY = "popote_whats_new_seen_id";
@@ -8,6 +9,14 @@ export function detectInstallPlatform(userAgent: string, maxTouchPoints = 0): In
   // iPadOS 13+ reports a desktop Macintosh UA while exposing multi-touch hardware.
   if (/Macintosh/i.test(userAgent) && maxTouchPoints > 1) return "ios";
   if (/Android/i.test(userAgent)) return "android";
+  return "desktop";
+}
+
+export function detectDeviceKind(userAgent: string, maxTouchPoints = 0): DeviceKind {
+  if (/iPad/i.test(userAgent)) return "tablet";
+  if (/Macintosh/i.test(userAgent) && maxTouchPoints > 1) return "tablet";
+  if (/Android/i.test(userAgent) && !/Mobile/i.test(userAgent)) return "tablet";
+  if (/iPhone|iPod|Android.*Mobile|Mobile/i.test(userAgent)) return "mobile";
   return "desktop";
 }
 
