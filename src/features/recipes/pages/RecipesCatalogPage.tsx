@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import type { UserProfile } from "../../../domain/models/household";
+import type { UserTastes } from "../../../domain/models/preferences";
+import type { HabitKey } from "../../../domain/models/recipe";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
+  resolveEffectivePreferences,
 } from "../../../domain/services/recipeFilter";
+import { getUserProfile } from "../../../storage/adapters/supabase/householdCloudService";
+import { useAuth } from "../../auth/AuthContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { PwaInstallBanner } from "../../pwa/components/PwaInstallBanner";
 import { ActiveFilterChips } from "../components/ActiveFilterChips";
@@ -16,8 +23,28 @@ import styles from "./RecipesCatalogPage.module.css";
 
 const SKELETON_COUNT = 10;
 
+function readCachedUserTastes(userId: string): UserTastes | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(`popote_user_profile_${userId}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    const dietHabits = Array.isArray(parsed.dietHabits) ? (parsed.dietHabits as HabitKey[]) : [];
+    const excludedIngredients = Array.isArray(parsed.excludedIngredients)
+      ? parsed.excludedIngredients.filter((x): x is string => typeof x === "string")
+      : [];
+    return { dietHabits, excludedIngredients };
+  } catch {
+    return null;
+  }
+}
+
 export function RecipesCatalogPage() {
+  const { client, user } = useAuth();
   const {
+    activeHousehold,
+    members,
+    needsHousehold,
     recipes,
     ingredientCatalog,
     favoriteIds,
@@ -39,23 +66,114 @@ export function RecipesCatalogPage() {
     setSearchQuery,
     addIngredientFilter,
     removeIngredientFilter,
+    addExcludedIngredientFilter,
+    removeExcludedIngredientFilter,
     toggleHabitFilter,
     toggleMaxTimeFilter,
     togglePriceFilter,
     toggleVideoOnlyFilter,
+    toggleIgnoreMyTastes,
+    toggleMemberTastesFilter,
     setSortBy,
     resetAdvancedFilters,
   } = useRecipeFilters();
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [fallbackTastes, setFallbackTastes] = useState<UserTastes | null>(() =>
+    user ? readCachedUserTastes(user.id) : null
+  );
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-  const filteredRecipes = useMemo(
-    () => filterAndSortRecipes(recipes, filters, favoriteIds),
-    [recipes, filters, favoriteIds]
+  // Keep fallback tastes synced from local cache and (when without household) from Supabase profile.
+  useEffect(() => {
+    if (!user) {
+      setFallbackTastes(null);
+      return;
+    }
+    setFallbackTastes(readCachedUserTastes(user.id));
+
+    if (!client || !isOnline || !needsHousehold) return;
+    let cancelled = false;
+    void getUserProfile(client, user.id)
+      .then((profile) => {
+        if (cancelled) return;
+        setFallbackTastes({
+          dietHabits: profile.dietHabits ?? [],
+          excludedIngredients: profile.excludedIngredients ?? [],
+        });
+      })
+      .catch(() => {
+        // Offline / transient error: keep cached fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, user, isOnline, needsHousehold]);
+
+  const myTastes = useMemo<UserTastes | null>(() => {
+    if (!user) return null;
+    const selfMember = members.find((m) => m.userId === user.id);
+    if (
+      selfMember &&
+      (selfMember.dietHabits !== undefined || selfMember.excludedIngredients !== undefined)
+    ) {
+      return {
+        dietHabits: selfMember.dietHabits ?? [],
+        excludedIngredients: selfMember.excludedIngredients ?? [],
+      };
+    }
+    return fallbackTastes;
+  }, [user, members, fallbackTastes]);
+
+  const effectivePrefs = useMemo(
+    () =>
+      resolveEffectivePreferences({
+        myTastes,
+        ignoreMyTastes: filters.ignoreMyTastes,
+        householdMembers: needsHousehold ? [] : members,
+        selectedMemberIds: filters.selectedMemberIds,
+        householdExcludedUtensils: needsHousehold ? [] : activeHousehold.excludedUtensils,
+        currentUserId: user?.id ?? null,
+      }),
+    [
+      myTastes,
+      filters.ignoreMyTastes,
+      filters.selectedMemberIds,
+      needsHousehold,
+      members,
+      activeHousehold.excludedUtensils,
+      user?.id,
+    ]
   );
 
-  const activeAdvancedCount = useMemo(() => countActiveAdvancedFilters(filters), [filters]);
+  const activeMemberTastes = useMemo(() => {
+    if (filters.selectedMemberIds.length === 0) return [];
+    const selectedSet = new Set(filters.selectedMemberIds);
+    return effectivePrefs.otherMembersWithTastes.filter((m) => selectedSet.has(m.userId));
+  }, [effectivePrefs.otherMembersWithTastes, filters.selectedMemberIds]);
+
+  const filteredRecipes = useMemo(
+    () =>
+      filterAndSortRecipes(recipes, filters, favoriteIds, {
+        activeHabits: effectivePrefs.activeHabits,
+        activeExcludedIngredients: effectivePrefs.activeExcludedIngredients,
+        householdExcludedUtensils: effectivePrefs.householdExcludedUtensils,
+      }),
+    [recipes, filters, favoriteIds, effectivePrefs]
+  );
+
+  const activeAdvancedCount = useMemo(
+    () =>
+      countActiveAdvancedFilters(filters, {
+        myTastesActive: effectivePrefs.myTastesActive,
+        activeSelectedMemberCount: activeMemberTastes.length,
+      }),
+    [filters, effectivePrefs.myTastesActive, activeMemberTastes.length]
+  );
+
+  const handleResetAdvanced = () => {
+    resetAdvancedFilters({ disableMyTastes: effectivePrefs.hasMyTastesConfigured });
+  };
 
   const hasMore = visibleCount < filteredRecipes.length;
 
@@ -177,6 +295,7 @@ export function RecipesCatalogPage() {
   }
 
   const remainingCount = filteredRecipes.length - visibleRecipes.length;
+  const excludedEquipmentCount = effectivePrefs.householdExcludedUtensils.length;
 
   return (
     <main id="main-content" className="container">
@@ -201,7 +320,12 @@ export function RecipesCatalogPage() {
       <ActiveFilterChips
         filters={filters}
         ingredientCatalog={ingredientCatalog}
+        myTastesActive={effectivePrefs.myTastesActive}
+        activeMemberTastes={activeMemberTastes}
+        onDisableMyTastes={toggleIgnoreMyTastes}
+        onRemoveMemberTastes={toggleMemberTastesFilter}
         onRemoveIngredient={removeIngredientFilter}
+        onRemoveExcludedIngredient={removeExcludedIngredientFilter}
         onRemoveHabit={toggleHabitFilter}
         onClearMaxTime={() => filters.maxTime && toggleMaxTimeFilter(filters.maxTime)}
         onClearPrice={() => filters.priceLevel && togglePriceFilter(filters.priceLevel)}
@@ -248,13 +372,22 @@ export function RecipesCatalogPage() {
               type="button"
               className={styles.resetEmptyBtn}
               onClick={() => {
-                resetAdvancedFilters();
+                handleResetAdvanced();
                 setSearchQuery("");
                 setQuickFilter("all");
               }}
             >
               Réinitialiser les filtres
             </button>
+          ) : null}
+          {excludedEquipmentCount > 0 ? (
+            <p className={styles.emptyEquipmentHint}>
+              {excludedEquipmentCount} équipement{excludedEquipmentCount > 1 ? "s" : ""} exclu
+              {excludedEquipmentCount > 1 ? "s" : ""} dans votre foyer ·{" "}
+              <Link to="/foyer" className={styles.emptyEquipmentLink}>
+                Modifier dans Foyer
+              </Link>
+            </p>
           ) : null}
         </div>
       )}
@@ -265,13 +398,22 @@ export function RecipesCatalogPage() {
         matchingCount={filteredRecipes.length}
         filters={filters}
         ingredientCatalog={ingredientCatalog}
+        myTastesActive={effectivePrefs.myTastesActive}
+        hasMyTastesConfigured={effectivePrefs.hasMyTastesConfigured}
+        otherMembersWithTastes={effectivePrefs.otherMembersWithTastes}
+        householdExcludedUtensilsCount={excludedEquipmentCount}
+        needsHousehold={needsHousehold}
         onAddIngredient={addIngredientFilter}
         onRemoveIngredient={removeIngredientFilter}
+        onAddExcludedIngredient={addExcludedIngredientFilter}
+        onRemoveExcludedIngredient={removeExcludedIngredientFilter}
+        onToggleIgnoreMyTastes={toggleIgnoreMyTastes}
+        onToggleMemberTastes={toggleMemberTastesFilter}
         onToggleHabit={toggleHabitFilter}
         onToggleMaxTime={toggleMaxTimeFilter}
         onTogglePrice={togglePriceFilter}
         onToggleVideoOnly={toggleVideoOnlyFilter}
-        onResetAll={resetAdvancedFilters}
+        onResetAll={handleResetAdvanced}
       />
     </main>
   );
