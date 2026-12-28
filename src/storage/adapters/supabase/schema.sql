@@ -5,6 +5,7 @@ create table if not exists public.households (
   id uuid primary key default gen_random_uuid(),
   slug text unique not null,
   name text not null,
+  excluded_utensils text[] not null default '{}',
   created_at timestamptz not null default now()
 );
 
@@ -180,12 +181,25 @@ create policy "Anon manage default household stock"
   using (household_id = '00000000-0000-4000-8000-000000000001'::uuid)
   with check (household_id = '00000000-0000-4000-8000-000000000001'::uuid);
 
--- User profiles (First/Last name)
+-- User profiles (First/Last name, avatar, personal tastes)
 create table if not exists public.user_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   first_name text not null default '',
   last_name text not null default '',
-  updated_at timestamptz not null default now()
+  avatar_url text not null default '',
+  diet_habits text[] not null default '{}',
+  excluded_ingredients text[] not null default '{}',
+  updated_at timestamptz not null default now(),
+  constraint user_profiles_diet_habits_valid check (
+    diet_habits <@ array[
+      'vegetarian',
+      'vegan',
+      'porkless',
+      'glutenFree',
+      'dairyFree',
+      'pescatarian'
+    ]::text[]
+  )
 );
 
 alter table public.user_profiles enable row level security;
@@ -320,3 +334,170 @@ create policy "Users delete their own app feedback"
   on public.app_feedback for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+-- Additive profile avatar, personal tastes & household equipment (E3-S5 / E4-S1)
+alter table public.user_profiles
+  add column if not exists avatar_url text not null default '',
+  add column if not exists diet_habits text[] not null default '{}',
+  add column if not exists excluded_ingredients text[] not null default '{}';
+
+alter table public.user_profiles
+  drop constraint if exists user_profiles_diet_habits_valid;
+
+alter table public.user_profiles
+  add constraint user_profiles_diet_habits_valid
+  check (
+    diet_habits <@ array[
+      'vegetarian',
+      'vegan',
+      'porkless',
+      'glutenFree',
+      'dairyFree',
+      'pescatarian'
+    ]::text[]
+  );
+
+alter table public.households
+  add column if not exists excluded_utensils text[] not null default '{}';
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'popote-avatars',
+  'popote-avatars',
+  true,
+  524288,
+  array['image/webp', 'image/jpeg', 'image/png']
+)
+on conflict (id) do nothing;
+
+create policy "Authenticated users read avatars"
+  on storage.objects for select
+  to authenticated
+  using (bucket_id = 'popote-avatars');
+
+create policy "Users upload their own avatar"
+  on storage.objects for insert
+  to authenticated
+  with check (
+    bucket_id = 'popote-avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+create policy "Users update their own avatar"
+  on storage.objects for update
+  to authenticated
+  using (
+    bucket_id = 'popote-avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'popote-avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+create policy "Users delete their own avatar"
+  on storage.objects for delete
+  to authenticated
+  using (
+    bucket_id = 'popote-avatars'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+
+create or replace function public.update_household_equipment(
+  target_household_id uuid,
+  next_excluded_utensils text[]
+)
+returns text[]
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  cleaned text[];
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  if not exists (
+    select 1
+    from public.household_members hm
+    where hm.household_id = target_household_id
+      and hm.user_id = (select auth.uid())
+  ) then
+    raise exception 'Permission denied';
+  end if;
+
+  select coalesce(
+    array_agg(distinct trim(item) order by trim(item)),
+    '{}'::text[]
+  )
+  into cleaned
+  from unnest(coalesce(next_excluded_utensils, '{}'::text[])) as item
+  where char_length(trim(item)) between 1 and 80;
+
+  update public.households
+  set excluded_utensils = cleaned
+  where id = target_household_id;
+
+  return cleaned;
+end;
+$$;
+
+revoke execute on function public.update_household_equipment(uuid, text[]) from public, anon;
+grant execute on function public.update_household_equipment(uuid, text[]) to authenticated;
+
+create or replace function public.list_household_members_details(target_household_id uuid)
+returns table (
+  household_id uuid,
+  user_id uuid,
+  role text,
+  joined_at timestamptz,
+  email text,
+  first_name text,
+  last_name text,
+  avatar_url text,
+  diet_habits text[],
+  excluded_ingredients text[]
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Not authenticated';
+  end if;
+
+  if not exists (
+    select 1
+    from public.household_members hm_check
+    where hm_check.household_id = target_household_id
+      and hm_check.user_id = (select auth.uid())
+  ) then
+    raise exception 'Permission denied';
+  end if;
+
+  return query
+  select
+    hm.household_id,
+    hm.user_id,
+    hm.role,
+    hm.joined_at,
+    coalesce(u.email::text, ''),
+    coalesce(p.first_name, ''),
+    coalesce(p.last_name, ''),
+    coalesce(p.avatar_url, ''),
+    coalesce(p.diet_habits, '{}'::text[]),
+    coalesce(p.excluded_ingredients, '{}'::text[])
+  from public.household_members hm
+  join auth.users u on u.id = hm.user_id
+  left join public.user_profiles p on p.user_id = hm.user_id
+  where hm.household_id = target_household_id
+  order by hm.joined_at asc;
+end;
+$$;
+
+revoke execute on function public.list_household_members_details(uuid) from public, anon;
+grant execute on function public.list_household_members_details(uuid) to authenticated;
