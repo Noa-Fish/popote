@@ -1,17 +1,20 @@
 import { Link, useLocation } from "react-router-dom";
+import type { UserProfile } from "../../domain/models/household";
 import { PopoteLogoMark } from "./Icons";
 import styles from "./Topbar.module.css";
 
 interface TopbarProps {
-  urgentStockCount: number;
+  profile?: Pick<UserProfile, "firstName" | "avatarUrl"> | null;
   hasUnreadWhatsNew?: boolean;
 }
 
-export function Topbar({ urgentStockCount, hasUnreadWhatsNew = false }: TopbarProps) {
+export function Topbar({ hasUnreadWhatsNew = false }: TopbarProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
-  const isStockRoute = pathname === "/stock";
-  const isHouseholdRoute = pathname === "/foyer";
+  const isHouseholdPage = pathname === "/foyer";
+  const isHouseholdSection =
+    isHouseholdPage || pathname === "/stock" || pathname.startsWith("/foyer/");
+  const isProfileRoute = pathname.startsWith("/profil");
 
   return (
     <header className={styles.topbar}>
@@ -21,40 +24,57 @@ export function Topbar({ urgentStockCount, hasUnreadWhatsNew = false }: TopbarPr
           <span className={styles.brandWordmark}>popote</span>
         </Link>
 
-        <nav className={styles.navTabs} aria-label="Navigation principale">
+        <div className={styles.actions}>
+          <nav className={styles.navTabs} aria-label="Navigation principale">
+            <Link
+              to="/"
+              aria-current={isRecipesRoute ? "page" : undefined}
+              className={`${styles.navTab} ${isRecipesRoute ? styles.navTabActive : ""}`}
+            >
+              Recettes
+            </Link>
+            <Link
+              to="/foyer"
+              aria-current={isHouseholdPage ? "page" : undefined}
+              className={`${styles.navTab} ${isHouseholdSection ? styles.navTabActive : ""}`}
+            >
+              Foyer
+            </Link>
+          </nav>
+
           <Link
-            to="/"
-            aria-current={isRecipesRoute ? "page" : undefined}
-            className={`${styles.navTab} ${isRecipesRoute ? styles.navTabActive : ""}`}
+            to="/profil"
+            aria-label="Mon profil"
+            aria-current={isProfileRoute ? "page" : undefined}
+            className={`${styles.profileLink} ${isProfileRoute ? styles.profileLinkActive : ""}`}
           >
-            Recettes
-          </Link>
-          <Link
-            to="/stock"
-            aria-current={isStockRoute ? "page" : undefined}
-            className={`${styles.navTab} ${isStockRoute ? styles.navTabActive : ""}`}
-          >
-            <span>Stock</span>
-            {urgentStockCount > 0 ? (
-              <span
-                className={styles.navCount}
-                aria-label={`${urgentStockCount} aliment${urgentStockCount > 1 ? "s" : ""} à DLC proche`}
+            <span className={styles.profileIconWrap}>
+              <svg
+                className={styles.profileIcon}
+                viewBox="0 0 28 28"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                {urgentStockCount > 9 ? "9+" : urgentStockCount}
-              </span>
-            ) : null}
+                <g className={styles.profileIconGroup}>
+                  <circle className={styles.profileIconFill} cx="14" cy="10" r="4.5" />
+                  <path className={styles.profileIconFill} d="M6.5 23a7.5 7.5 0 0 1 15 0" />
+                  <path
+                    className={styles.profileSmile}
+                    d="M12.3 10.7c.45.55 1 .8 1.7.8s1.25-.25 1.7-.8"
+                    strokeWidth={1.5}
+                  />
+                </g>
+              </svg>
+              {hasUnreadWhatsNew ? (
+                <span className={styles.profileUnreadDot} aria-label="Nouveautés non lues" />
+              ) : null}
+            </span>
           </Link>
-          <Link
-            to="/foyer"
-            aria-current={isHouseholdRoute ? "page" : undefined}
-            className={`${styles.navTab} ${isHouseholdRoute ? styles.navTabActive : ""}`}
-          >
-            <span>Foyer</span>
-            {hasUnreadWhatsNew ? (
-              <span className={styles.navDot} aria-label="Nouveautés non lues" />
-            ) : null}
-          </Link>
-        </nav>
+        </div>
       </div>
     </header>
   );

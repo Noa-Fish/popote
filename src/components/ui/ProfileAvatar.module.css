@@ -1,0 +1,81 @@
+.avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.sm {
+  --avatar-size: 32px;
+  --avatar-font: 0.85rem;
+  --avatar-icon: 17px;
+}
+
+.md {
+  --avatar-size: 36px;
+  --avatar-font: 0.94rem;
+  --avatar-icon: 19px;
+}
+
+.lg {
+  --avatar-size: 64px;
+  --avatar-font: 1.55rem;
+  --avatar-icon: 30px;
+}
+
+.circle {
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  border-radius: 999px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.circlePhoto {
+  background: var(--placeholder-bg);
+  border: 1px solid var(--border);
+}
+
+.circleInitial {
+  background: var(--espresso);
+  color: #ffffff;
+}
+
+.circleSilhouette {
+  background: var(--placeholder-bg);
+  color: var(--espresso);
+  border: 1px solid var(--border);
+}
+
+.img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.initial {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: var(--avatar-font);
+  line-height: 1;
+}
+
+.silhouette {
+  width: var(--avatar-icon);
+  height: var(--avatar-icon);
+}
+
+.unreadDot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--coral);
+  box-shadow: 0 0 0 2px var(--bg);
+}

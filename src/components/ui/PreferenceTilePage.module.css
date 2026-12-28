@@ -1,0 +1,306 @@
+.page {
+  padding-top: 10px;
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  max-width: 560px;
+}
+
+@media (min-width: 768px) {
+  .page {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
+  }
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px 10px 4px 2px;
+  margin-left: -4px;
+  align-self: flex-start;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+  text-decoration: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .backLink:hover {
+    color: var(--text);
+    background: var(--surface);
+  }
+}
+
+.backIcon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.title {
+  font-family: var(--font-display);
+  font-weight: var(--font-display-weight);
+  font-size: 1.55rem;
+  line-height: 1.2;
+  margin: 0;
+  color: var(--text);
+}
+
+.subtitle {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.tileGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  min-height: 114px;
+  padding: 18px 10px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .tile:hover:not(:disabled):not(.tileActive):not(.tileActiveKale) {
+    border-color: var(--border-hover);
+    background: var(--surface-hover);
+  }
+}
+
+.tile:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.tile:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tileActive {
+  background: var(--espresso);
+  border-color: var(--espresso);
+  color: #ffffff;
+}
+
+.tileActiveKale {
+  background: var(--kale);
+  border-color: var(--kale);
+  color: #ffffff;
+}
+
+.tileIcon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.tileActive .tileIcon,
+.tileActiveKale .tileIcon {
+  color: #ffffff;
+}
+
+.tileLabel {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.groupSection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.groupTitle {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.chipGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 44px;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: transform var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.chip:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chipOn {
+  background: var(--espresso);
+  border: 1px solid var(--espresso);
+  color: #ffffff;
+}
+
+.chipOnKale {
+  background: var(--kale);
+  border: 1px solid var(--kale);
+  color: #ffffff;
+}
+
+.moreBtn {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-micro) var(--ease-out),
+    border-color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .moreBtn:hover {
+    border-color: var(--border-hover);
+    background: var(--surface-hover);
+  }
+}
+
+.chipOff {
+  background: var(--surface);
+  border: 1px dashed var(--border-hover);
+  color: var(--muted);
+}
+
+.chipIcon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.emptyHint {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.excludedChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  background: var(--coral-soft);
+  border: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  border-radius: 999px;
+  padding: 4px 10px 4px 8px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.excludedChipImg {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.excludedRemoveBtn {
+  position: relative;
+  border: none;
+  background: none;
+  color: var(--danger-text);
+  cursor: pointer;
+  font-size: 0.82rem;
+  padding: 0 2px;
+  border-radius: 50%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.excludedRemoveBtn::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+.excludedRemoveBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.error {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border-radius: 12px;
+  padding: 8px 12px;
+}

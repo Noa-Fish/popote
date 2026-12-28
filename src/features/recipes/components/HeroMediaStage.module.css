@@ -11,18 +11,22 @@
 }
 
 .backFab {
-  align-self: flex-start;
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 25;
   min-height: 44px;
   background: rgba(255, 255, 255, 0.94);
-  border: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(0, 0, 0, 0.06);
   border-radius: 999px;
   padding: 8px 16px;
   font-size: 0.9rem;
   font-weight: 700;
   color: var(--text);
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
-  margin-bottom: 12px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
   transition: transform var(--dur-micro) var(--ease-out);
 }
 

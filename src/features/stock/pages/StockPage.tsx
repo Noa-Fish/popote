@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { PlusIcon } from "../../../components/ui/Icons";
+import { ChevronLeftIcon, PlusIcon } from "../../../components/ui/Icons";
 import { UndoToast } from "../../../components/ui/UndoToast";
 import { STOCK_ZONES, type StockItem, type StockZone } from "../../../domain/models/stock";
 import {
@@ -121,6 +121,10 @@ export function StockPage() {
   if (!isLoading && needsHousehold) {
     return (
       <main id="main-content" className={styles.page}>
+        <Link to="/foyer" className={styles.backLink}>
+          <ChevronLeftIcon className={styles.backIcon} />
+          <span>Foyer</span>
+        </Link>
         <section className={styles.header}>
           <h1 className={styles.title}>Mon stock</h1>
         </section>
@@ -140,6 +144,10 @@ export function StockPage() {
 
   return (
     <main id="main-content" className={styles.page}>
+      <Link to="/foyer" className={styles.backLink}>
+        <ChevronLeftIcon className={styles.backIcon} />
+        <span>Foyer</span>
+      </Link>
       <section className={styles.header}>
         <h1 className={styles.title}>Mon stock</h1>
       </section>

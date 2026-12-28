@@ -28,17 +28,25 @@ const VALID_SORTS: readonly RecipeSortOption[] = ["default", "rating", "time", "
 const VALID_TIMES: readonly number[] = [20, 35];
 const VALID_PRICES: readonly number[] = [1, 2, 3];
 
+function parseListParam(raw: string | null, lowercase = false): string[] {
+  if (!raw) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of raw.split(",")) {
+    const cleaned = lowercase ? part.trim().toLowerCase() : part.trim();
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    out.push(cleaned);
+  }
+  return out;
+}
+
 function parseFiltersFromSearch(search: string): RecipeFilterState {
   const params = new URLSearchParams(search);
   const q = params.get("q") ?? "";
   const f = params.get("f") === "favs" ? "favs" : "all";
-  const ingRaw = params.get("ing") ?? "";
-  const selectedIngredients = ingRaw
-    ? ingRaw
-        .split(",")
-        .map((s) => s.trim().toLowerCase())
-        .filter(Boolean)
-    : [];
+  const selectedIngredients = parseListParam(params.get("ing"), true);
+  const excludedIngredients = parseListParam(params.get("ex"), true);
   const hRaw = params.get("h") ?? "";
   const selectedHabits = hRaw
     ? hRaw
@@ -51,6 +59,8 @@ function parseFiltersFromSearch(search: string): RecipeFilterState {
   const pNum = Number(params.get("p"));
   const priceLevel = VALID_PRICES.includes(pNum) ? pNum : null;
   const videoOnly = params.get("v") === "1";
+  const ignoreMyTastes = params.get("tastes") === "0";
+  const selectedMemberIds = parseListParam(params.get("members"), false);
   const sortRaw = params.get("sort") as RecipeSortOption | null;
   const sortBy = sortRaw && VALID_SORTS.includes(sortRaw) ? sortRaw : "default";
 
@@ -58,10 +68,13 @@ function parseFiltersFromSearch(search: string): RecipeFilterState {
     quickFilter: f,
     searchQuery: q,
     selectedIngredients,
+    excludedIngredients,
     selectedHabits,
     maxTime,
     priceLevel,
     videoOnly,
+    ignoreMyTastes,
+    selectedMemberIds,
     sortBy,
   };
 }
@@ -73,12 +86,19 @@ function serializeFiltersToParams(filters: RecipeFilterState): URLSearchParams {
   if (filters.selectedIngredients.length > 0) {
     params.set("ing", filters.selectedIngredients.join(","));
   }
+  if (filters.excludedIngredients.length > 0) {
+    params.set("ex", filters.excludedIngredients.join(","));
+  }
   if (filters.selectedHabits.length > 0) {
     params.set("h", filters.selectedHabits.join(","));
   }
   if (filters.maxTime !== null) params.set("t", String(filters.maxTime));
   if (filters.priceLevel !== null) params.set("p", String(filters.priceLevel));
   if (filters.videoOnly) params.set("v", "1");
+  if (filters.ignoreMyTastes) params.set("tastes", "0");
+  if (filters.selectedMemberIds.length > 0) {
+    params.set("members", filters.selectedMemberIds.join(","));
+  }
   if (filters.sortBy !== "default") params.set("sort", filters.sortBy);
   return params;
 }
@@ -100,12 +120,16 @@ interface RecipeFiltersContextValue {
   setSearchQuery: (q: string) => void;
   addIngredientFilter: (nameLower: string) => void;
   removeIngredientFilter: (nameLower: string) => void;
+  addExcludedIngredientFilter: (nameLower: string) => void;
+  removeExcludedIngredientFilter: (nameLower: string) => void;
   toggleHabitFilter: (habit: HabitKey) => void;
   toggleMaxTimeFilter: (minutes: number) => void;
   togglePriceFilter: (level: number) => void;
   toggleVideoOnlyFilter: () => void;
+  toggleIgnoreMyTastes: () => void;
+  toggleMemberTastesFilter: (userId: string) => void;
   setSortBy: (sort: RecipeSortOption) => void;
-  resetAdvancedFilters: () => void;
+  resetAdvancedFilters: (options?: { disableMyTastes?: boolean }) => void;
 }
 
 const RecipeFiltersContext = createContext<RecipeFiltersContextValue | null>(null);
@@ -120,21 +144,51 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   const [lastViewedRecipeId, setLastViewedRecipeId] = useState<string | null>(null);
   const pendingScrollRef = useRef<PendingScrollState | null>(null);
 
-  useEffect(() => {
-    if (location.pathname !== "/") return;
-    const nextParams = serializeFiltersToParams(filters);
-    const nextStr = nextParams.toString();
-    const currentStr = new URLSearchParams(location.search).toString();
-    if (nextStr !== currentStr) {
-      setSearchParams(nextParams, { replace: true });
-    }
-  }, [filters, location.pathname, location.search, setSearchParams]);
+  const prevPathnameRef = useRef<string>(location.pathname);
+  const prevSearchRef = useRef<string>(location.search);
+  const lastWrittenSearchRef = useRef<string>(
+    location.pathname === "/"
+      ? serializeFiltersToParams(parseFiltersFromSearch(location.search)).toString()
+      : serializeFiltersToParams(INITIAL_FILTER_STATE).toString()
+  );
 
   const resetScrollContext = useCallback(() => {
     setVisibleCount(CATALOG_PAGE_SIZE);
     setLastViewedRecipeId(null);
     pendingScrollRef.current = null;
   }, []);
+
+  // Single effect coordinates incoming URL search changes (e.g. `/?f=favs`, Back/Forward)
+  // and outgoing filter serialization without race conditions.
+  useEffect(() => {
+    const prevPathname = prevPathnameRef.current;
+    const prevSearch = prevSearchRef.current;
+    prevPathnameRef.current = location.pathname;
+    prevSearchRef.current = location.search;
+
+    if (location.pathname !== "/") return;
+
+    const currentStr = new URLSearchParams(location.search).toString();
+    const locationChanged = prevPathname !== location.pathname || prevSearch !== location.search;
+
+    if (locationChanged && currentStr !== lastWrittenSearchRef.current) {
+      // Preserve in-memory filters when returning via plain `<Link to="/">` without query params.
+      if (!(prevPathname !== "/" && currentStr === "")) {
+        const parsed = parseFiltersFromSearch(location.search);
+        lastWrittenSearchRef.current = serializeFiltersToParams(parsed).toString();
+        resetScrollContext();
+        setFilters(parsed);
+        return;
+      }
+    }
+
+    const nextParams = serializeFiltersToParams(filters);
+    const nextStr = nextParams.toString();
+    lastWrittenSearchRef.current = nextStr;
+    if (nextStr !== currentStr) {
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [filters, location.pathname, location.search, resetScrollContext, setSearchParams]);
 
   const rememberViewedRecipe = useCallback((recipeId: string) => {
     const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
@@ -179,12 +233,14 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
 
   const addIngredientFilter = useCallback(
     (nameLower: string) => {
+      const cleaned = nameLower.trim().toLowerCase();
+      if (!cleaned) return;
       setFilters((prev) => {
-        if (prev.selectedIngredients.includes(nameLower)) return prev;
+        if (prev.selectedIngredients.includes(cleaned)) return prev;
         resetScrollContext();
         return {
           ...prev,
-          selectedIngredients: [...prev.selectedIngredients, nameLower],
+          selectedIngredients: [...prev.selectedIngredients, cleaned],
         };
       });
     },
@@ -197,6 +253,33 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       setFilters((prev) => ({
         ...prev,
         selectedIngredients: prev.selectedIngredients.filter((x) => x !== nameLower),
+      }));
+    },
+    [resetScrollContext]
+  );
+
+  const addExcludedIngredientFilter = useCallback(
+    (nameLower: string) => {
+      const cleaned = nameLower.trim().toLowerCase();
+      if (!cleaned) return;
+      setFilters((prev) => {
+        if (prev.excludedIngredients.includes(cleaned)) return prev;
+        resetScrollContext();
+        return {
+          ...prev,
+          excludedIngredients: [...prev.excludedIngredients, cleaned],
+        };
+      });
+    },
+    [resetScrollContext]
+  );
+
+  const removeExcludedIngredientFilter = useCallback(
+    (nameLower: string) => {
+      resetScrollContext();
+      setFilters((prev) => ({
+        ...prev,
+        excludedIngredients: prev.excludedIngredients.filter((x) => x !== nameLower),
       }));
     },
     [resetScrollContext]
@@ -248,6 +331,32 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     }));
   }, [resetScrollContext]);
 
+  const toggleIgnoreMyTastes = useCallback(() => {
+    resetScrollContext();
+    setFilters((prev) => ({
+      ...prev,
+      ignoreMyTastes: !prev.ignoreMyTastes,
+    }));
+  }, [resetScrollContext]);
+
+  const toggleMemberTastesFilter = useCallback(
+    (userId: string) => {
+      const id = userId.trim();
+      if (!id) return;
+      resetScrollContext();
+      setFilters((prev) => {
+        const exists = prev.selectedMemberIds.includes(id);
+        return {
+          ...prev,
+          selectedMemberIds: exists
+            ? prev.selectedMemberIds.filter((m) => m !== id)
+            : [...prev.selectedMemberIds, id],
+        };
+      });
+    },
+    [resetScrollContext]
+  );
+
   const setSortBy = useCallback(
     (sortBy: RecipeSortOption) => {
       resetScrollContext();
@@ -256,17 +365,23 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     [resetScrollContext]
   );
 
-  const resetAdvancedFilters = useCallback(() => {
-    resetScrollContext();
-    setFilters((prev) => ({
-      ...prev,
-      selectedIngredients: [],
-      selectedHabits: [],
-      maxTime: null,
-      priceLevel: null,
-      videoOnly: false,
-    }));
-  }, [resetScrollContext]);
+  const resetAdvancedFilters = useCallback(
+    (options?: { disableMyTastes?: boolean }) => {
+      resetScrollContext();
+      setFilters((prev) => ({
+        ...prev,
+        selectedIngredients: [],
+        excludedIngredients: [],
+        selectedHabits: [],
+        maxTime: null,
+        priceLevel: null,
+        videoOnly: false,
+        ignoreMyTastes: Boolean(options?.disableMyTastes),
+        selectedMemberIds: [],
+      }));
+    },
+    [resetScrollContext]
+  );
 
   const value = useMemo(
     () => ({
@@ -281,10 +396,14 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       setSearchQuery,
       addIngredientFilter,
       removeIngredientFilter,
+      addExcludedIngredientFilter,
+      removeExcludedIngredientFilter,
       toggleHabitFilter,
       toggleMaxTimeFilter,
       togglePriceFilter,
       toggleVideoOnlyFilter,
+      toggleIgnoreMyTastes,
+      toggleMemberTastesFilter,
       setSortBy,
       resetAdvancedFilters,
     }),
@@ -299,10 +418,14 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       setSearchQuery,
       addIngredientFilter,
       removeIngredientFilter,
+      addExcludedIngredientFilter,
+      removeExcludedIngredientFilter,
       toggleHabitFilter,
       toggleMaxTimeFilter,
       togglePriceFilter,
       toggleVideoOnlyFilter,
+      toggleIgnoreMyTastes,
+      toggleMemberTastesFilter,
       setSortBy,
       resetAdvancedFilters,
     ]

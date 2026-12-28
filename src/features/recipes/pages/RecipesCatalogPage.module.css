@@ -130,3 +130,25 @@
 .resetEmptyBtn:active {
   transform: scale(0.97);
 }
+
+.emptyEquipmentHint {
+  margin: 14px 0 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.emptyEquipmentLink {
+  color: var(--coral);
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+@media (hover: hover) {
+  .emptyEquipmentLink:hover {
+    color: var(--terracotta);
+    text-decoration: underline;
+  }
+}

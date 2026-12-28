@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { HouseholdMember } from "../domain/models/household";
 import type { Recipe } from "../domain/models/recipe";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
   INITIAL_FILTER_STATE,
+  resolveEffectivePreferences,
 } from "../domain/services/recipeFilter";
 
 function makeRecipe(overrides: Partial<Recipe>): Recipe {
@@ -162,5 +164,150 @@ describe("recipeFilter", () => {
       new Set()
     );
     expect(byLikes.map((r) => r.id)).toEqual(["2", "1", "3"]);
+  });
+
+  it("excludes recipes by ingredient across both constituents and additionalConstituents (accents and ligatures)", () => {
+    const recipes: Recipe[] = [
+      makeRecipe({
+        id: "a",
+        title: "Omelette aux fines herbes",
+        constituents: [
+          { id: "c1", name: "Œufs", quantityPerCover: 2, isOptional: false, imageUrl: "", unit: null },
+        ],
+        additionalConstituents: [
+          { id: "a1", name: "Coriandre fraîche", quantityPerCover: 1, isOptional: false, imageUrl: "", unit: null },
+        ],
+      }),
+      makeRecipe({
+        id: "b",
+        title: "Riz sauté aux légumes",
+        constituents: [
+          { id: "c2", name: "Riz basmati", quantityPerCover: 80, isOptional: false, imageUrl: "", unit: null },
+        ],
+        additionalConstituents: [
+          { id: "a2", name: "Huile de sésame", quantityPerCover: 1, isOptional: false, imageUrl: "", unit: null },
+        ],
+      }),
+    ];
+
+    // Match ligature "oeuf" against "Œufs"
+    const noEggs = filterAndSortRecipes(
+      recipes,
+      { ...INITIAL_FILTER_STATE, excludedIngredients: ["oeuf"] },
+      new Set()
+    );
+    expect(noEggs.map((r) => r.id)).toEqual(["b"]);
+
+    // Match hidden seasoning in additionalConstituents with accent insensitivity
+    const noSesame = filterAndSortRecipes(
+      recipes,
+      { ...INITIAL_FILTER_STATE, excludedIngredients: ["sesame"] },
+      new Set()
+    );
+    expect(noSesame.map((r) => r.id)).toEqual(["a"]);
+
+    // Match via preferencesContext activeExcludedIngredients
+    const noCoriander = filterAndSortRecipes(recipes, INITIAL_FILTER_STATE, new Set(), {
+      activeExcludedIngredients: ["Coriandre"],
+    });
+    expect(noCoriander.map((r) => r.id)).toEqual(["b"]);
+  });
+
+  it("applies household excluded utensils automatically and never counts them in advanced filter badge", () => {
+    const recipes: Recipe[] = [
+      makeRecipe({ id: "oven", utensils: ["Four", "Plat à gratin"] }),
+      makeRecipe({ id: "pan", utensils: ["Poêle"] }),
+      makeRecipe({ id: "none", utensils: [] }),
+    ];
+
+    const filtered = filterAndSortRecipes(recipes, INITIAL_FILTER_STATE, new Set(), {
+      householdExcludedUtensils: ["four"],
+    });
+    expect(filtered.map((r) => r.id)).toEqual(["pan", "none"]);
+
+    expect(countActiveAdvancedFilters(INITIAL_FILTER_STATE)).toBe(0);
+  });
+
+  it("resolves auto-active personal tastes, cancelation, and multi-member union", () => {
+    const members: HouseholdMember[] = [
+      {
+        householdId: "h1",
+        userId: "u-me",
+        role: "owner",
+        joinedAt: "2026-01-01T00:00:00Z",
+        firstName: "Camille",
+        dietHabits: ["vegetarian"],
+        excludedIngredients: ["coriandre"],
+      },
+      {
+        householdId: "h1",
+        userId: "u-alex",
+        role: "member",
+        joinedAt: "2026-01-02T00:00:00Z",
+        firstName: "Alex",
+        dietHabits: ["glutenFree", "vegetarian"],
+        excludedIngredients: ["Coriandre", "Arachide"],
+      },
+      {
+        householdId: "h1",
+        userId: "u-empty",
+        role: "member",
+        joinedAt: "2026-01-03T00:00:00Z",
+        firstName: "Sacha",
+        dietHabits: [],
+        excludedIngredients: [],
+      },
+    ];
+
+    // Auto-active my tastes + Alex selected
+    const activeBoth = resolveEffectivePreferences({
+      myTastes: { dietHabits: ["vegetarian"], excludedIngredients: ["coriandre"] },
+      ignoreMyTastes: false,
+      householdMembers: members,
+      selectedMemberIds: ["u-alex"],
+      householdExcludedUtensils: ["four"],
+      currentUserId: "u-me",
+    });
+
+    expect(activeBoth.hasMyTastesConfigured).toBe(true);
+    expect(activeBoth.myTastesActive).toBe(true);
+    expect(activeBoth.otherMembersWithTastes.map((m) => m.userId)).toEqual(["u-alex"]);
+    expect(activeBoth.activeHabits).toEqual(["vegetarian", "glutenFree"]);
+    expect(activeBoth.activeExcludedIngredients).toEqual(["coriandre", "Arachide"]);
+    expect(activeBoth.householdExcludedUtensils).toEqual(["four"]);
+
+    // Canceling my tastes keeps Alex and household equipment active
+    const ignoredMine = resolveEffectivePreferences({
+      myTastes: { dietHabits: ["vegetarian"], excludedIngredients: ["coriandre"] },
+      ignoreMyTastes: true,
+      householdMembers: members,
+      selectedMemberIds: ["u-alex"],
+      householdExcludedUtensils: ["four"],
+      currentUserId: "u-me",
+    });
+
+    expect(ignoredMine.myTastesActive).toBe(false);
+    expect(ignoredMine.activeHabits).toEqual(["glutenFree", "vegetarian"]);
+    expect(ignoredMine.activeExcludedIngredients).toEqual(["Coriandre", "Arachide"]);
+    expect(ignoredMine.householdExcludedUtensils).toEqual(["four"]);
+
+    // Filter recipes using combined preferences + manual habits
+    const res = filterAndSortRecipes(SAMPLE_RECIPES, INITIAL_FILTER_STATE, new Set(), {
+      activeHabits: activeBoth.activeHabits,
+      activeExcludedIngredients: activeBoth.activeExcludedIngredients,
+      householdExcludedUtensils: activeBoth.householdExcludedUtensils,
+    });
+    expect(res.map((r) => r.id)).toEqual(["2"]);
+
+    expect(
+      countActiveAdvancedFilters(
+        {
+          ...INITIAL_FILTER_STATE,
+          excludedIngredients: ["saumon"],
+          selectedMemberIds: ["u-alex"],
+        },
+        { myTastesActive: true, activeSelectedMemberCount: 1 }
+      )
+    ).toBe(3);
   });
 });
