@@ -146,6 +146,7 @@ export async function createCloudHousehold(
     mode: "cloud",
     createdAt: row.created_at,
     role: "owner",
+    excludedUtensils: row.excluded_utensils ?? [],
   };
 }
 
