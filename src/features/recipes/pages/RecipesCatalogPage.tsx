@@ -327,6 +327,13 @@ export function RecipesCatalogPage() {
             </div>
           ) : null}
         </>
+      ) : filters.quickFilter === "favs" && favoriteIds.size === 0 ? (
+        <div className={styles.emptyState}>
+          <p>Vous n'avez pas encore de favoris.</p>
+          <p className={styles.emptyEquipmentHint}>
+            Touchez le cœur d'une recette pour la retrouver ici.
+          </p>
+        </div>
       ) : (
         <div className={styles.emptyState}>
           <p>Aucune recette ne correspond à votre recherche.</p>

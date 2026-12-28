@@ -56,7 +56,12 @@ export function RecipeDetailPage() {
     deductRecipeFromStock,
     restoreStockItems,
   } = useHousehold();
-  const { supported: wakeLockSupported, enabled: wakeEnabled, setWakeLockEnabled } = useWakeLock();
+  const {
+    supported: wakeLockSupported,
+    enabled: wakeEnabled,
+    error: wakeError,
+    setWakeLockEnabled,
+  } = useWakeLock();
 
   const decodedSlug = slug ? decodeURIComponent(slug) : "";
   const recipe = recipes.find((r) => r.slug === decodedSlug) || null;
@@ -623,11 +628,17 @@ export function RecipeDetailPage() {
               <input
                 type="checkbox"
                 checked={wakeEnabled}
+                disabled={!wakeLockSupported}
                 onChange={(e) => void setWakeLockEnabled(e.target.checked)}
               />
               <span className={styles.slider} />
             </span>
           </label>
+          {wakeError || !wakeLockSupported ? (
+            <p className={styles.wakeHint} role="status">
+              {wakeError ?? "Non disponible sur ce navigateur."}
+            </p>
+          ) : null}
 
           {(recipe.nutritionalFacts || []).length > 0 ? (
             <details className={`${styles.accordion} ${styles.accordionCream}`}>
