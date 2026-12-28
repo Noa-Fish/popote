@@ -1,4 +1,6 @@
+import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import { SmartImage } from "../../../components/ui/SmartImage";
+import { formatMemberDisplayName, type HouseholdMember } from "../../../domain/models/household";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import type { HabitKey } from "../../../domain/models/recipe";
 import { HABIT_LABELS, type RecipeFilterState } from "../../../domain/services/recipeFilter";
@@ -7,7 +9,14 @@ import styles from "./ActiveFilterChips.module.css";
 interface ActiveFilterChipsProps {
   filters: RecipeFilterState;
   ingredientCatalog: Map<string, CatalogIngredient>;
+  currentUserAvatarUrl?: string | null;
+  currentUserFirstName?: string | null;
+  myTastesActive?: boolean;
+  activeMemberTastes?: HouseholdMember[];
+  onDisableMyTastes?: () => void;
+  onRemoveMemberTastes?: (userId: string) => void;
   onRemoveIngredient: (nameLower: string) => void;
+  onRemoveExcludedIngredient?: (nameLower: string) => void;
   onRemoveHabit: (habit: HabitKey) => void;
   onClearMaxTime: () => void;
   onClearPrice: () => void;
@@ -17,14 +26,24 @@ interface ActiveFilterChipsProps {
 export function ActiveFilterChips({
   filters,
   ingredientCatalog,
+  currentUserAvatarUrl,
+  currentUserFirstName,
+  myTastesActive = false,
+  activeMemberTastes = [],
+  onDisableMyTastes,
+  onRemoveMemberTastes,
   onRemoveIngredient,
+  onRemoveExcludedIngredient,
   onRemoveHabit,
   onClearMaxTime,
   onClearPrice,
   onClearVideoOnly,
 }: ActiveFilterChipsProps) {
   const hasAny =
+    myTastesActive ||
+    activeMemberTastes.length > 0 ||
     filters.selectedIngredients.length > 0 ||
+    filters.excludedIngredients.length > 0 ||
     filters.selectedHabits.length > 0 ||
     filters.maxTime !== null ||
     filters.priceLevel !== null ||
@@ -35,6 +54,54 @@ export function ActiveFilterChips({
   return (
     <section className={styles.bar} aria-label="Filtres actifs">
       <div className={styles.chips}>
+        {myTastesActive && onDisableMyTastes ? (
+          <button
+            type="button"
+            className={styles.avatarChipBtn}
+            onClick={onDisableMyTastes}
+            title={currentUserFirstName?.trim() || "Mes goûts"}
+            aria-label="Désactiver mes goûts"
+          >
+            <ProfileAvatar
+              avatarUrl={currentUserAvatarUrl}
+              firstName={currentUserFirstName || "Moi"}
+              size="sm"
+            />
+          </button>
+        ) : null}
+
+        {activeMemberTastes.map((member) => {
+          const name = formatMemberDisplayName(member);
+          return onRemoveMemberTastes ? (
+            <button
+              key={`member-${member.userId}`}
+              type="button"
+              className={styles.avatarChipBtn}
+              onClick={() => onRemoveMemberTastes(member.userId)}
+              title={name}
+              aria-label={`Retirer les goûts de ${name}`}
+            >
+              <ProfileAvatar
+                avatarUrl={member.avatarUrl}
+                firstName={member.firstName || name}
+                size="sm"
+              />
+            </button>
+          ) : (
+            <span
+              key={`member-${member.userId}`}
+              className={styles.avatarChipBtn}
+              title={name}
+            >
+              <ProfileAvatar
+                avatarUrl={member.avatarUrl}
+                firstName={member.firstName || name}
+                size="sm"
+              />
+            </span>
+          );
+        })}
+
         {filters.selectedIngredients.map((nameLower) => {
           const ing = ingredientCatalog.get(nameLower);
           return (
@@ -56,6 +123,33 @@ export function ActiveFilterChips({
               >
                 ✕
               </button>
+            </span>
+          );
+        })}
+
+        {filters.excludedIngredients.map((nameLower) => {
+          const ing = ingredientCatalog.get(nameLower);
+          return (
+            <span key={`ex-${nameLower}`} className={`${styles.chip} ${styles.chipExcluded}`}>
+              {ing?.imageUrl || ing?.remoteImageUrl ? (
+                <SmartImage
+                  src={ing.imageUrl}
+                  fallbackSrc={ing.remoteImageUrl}
+                  alt=""
+                  className={styles.chipImg}
+                />
+              ) : null}
+              <span>Sans {ing?.name || nameLower}</span>
+              {onRemoveExcludedIngredient ? (
+                <button
+                  type="button"
+                  className={styles.removeBtn}
+                  onClick={() => onRemoveExcludedIngredient(nameLower)}
+                  aria-label={`Retirer l'exclusion ${ing?.name || nameLower}`}
+                >
+                  ✕
+                </button>
+              ) : null}
             </span>
           );
         })}

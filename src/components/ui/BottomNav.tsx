@@ -1,16 +1,11 @@
 import { Link, useLocation } from "react-router-dom";
 import styles from "./BottomNav.module.css";
 
-interface BottomNavProps {
-  urgentStockCount: number;
-  hasUnreadWhatsNew?: boolean;
-}
-
-export function BottomNav({ urgentStockCount, hasUnreadWhatsNew = false }: BottomNavProps) {
+export function BottomNav() {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
-  const isStockRoute = pathname === "/stock";
-  const isHouseholdRoute = pathname === "/foyer";
+  const isHouseholdPage = pathname === "/foyer";
+  const isHouseholdSection = isHouseholdPage || pathname === "/stock";
 
   return (
     <nav className={styles.bottomNav} aria-label="Navigation principale mobile">
@@ -47,62 +42,9 @@ export function BottomNav({ urgentStockCount, hasUnreadWhatsNew = false }: Botto
       </Link>
 
       <Link
-        to="/stock"
-        aria-current={isStockRoute ? "page" : undefined}
-        className={`${styles.tab} ${isStockRoute ? styles.tabActive : ""}`}
-      >
-        <span className={styles.iconWrap}>
-          <svg
-            className={styles.icon}
-            viewBox="0 0 28 28"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <g className={styles.fridgeInterior}>
-              <rect x="7.8" y="12.2" width="11.4" height="11" rx="1.5" fill="#FDE8D0" stroke="none" />
-              <line x1="8.8" y1="16.5" x2="18.2" y2="16.5" stroke="var(--coral)" strokeWidth={1.4} />
-              <line x1="8.8" y1="20.4" x2="18.2" y2="20.4" stroke="var(--coral)" strokeWidth={1.4} />
-              <path
-                d="M10.4 16.5V14.3C10.4 13.9 10.6 13.6 10.9 13.5V12.8H11.9V13.5C12.2 13.6 12.4 13.9 12.4 14.3V16.5Z"
-                fill="var(--coral)"
-                stroke="none"
-              />
-              <rect x="14.2" y="13.8" width="2.8" height="2.7" rx="0.6" fill="#E48469" stroke="none" />
-              <rect x="10.4" y="18.2" width="5.6" height="2.2" rx="0.6" fill="#E48469" stroke="none" />
-            </g>
-            <rect x="7" y="4" width="13" height="20" rx="2.5" />
-            <line x1="7" y1="11.5" x2="20" y2="11.5" />
-            <line x1="10" y1="7" x2="10" y2="8.8" />
-            <line className={styles.fridgeClosedHandle} x1="10" y1="14.5" x2="10" y2="18" />
-            <g className={styles.fridgeOpenDoor}>
-              <path
-                d="M20 11.8L24.8 13.5V22.5L20 23.8V11.8Z"
-                fill="var(--surface)"
-                stroke="var(--coral)"
-                strokeWidth={1.8}
-              />
-            </g>
-          </svg>
-          {urgentStockCount > 0 ? (
-            <span
-              className={styles.badge}
-              aria-label={`${urgentStockCount} aliment${urgentStockCount > 1 ? "s" : ""} à DLC proche`}
-            >
-              {urgentStockCount > 9 ? "9+" : urgentStockCount}
-            </span>
-          ) : null}
-        </span>
-        <span className={styles.label}>Stock</span>
-      </Link>
-
-      <Link
         to="/foyer"
-        aria-current={isHouseholdRoute ? "page" : undefined}
-        className={`${styles.tab} ${isHouseholdRoute ? styles.tabActive : ""}`}
+        aria-current={isHouseholdPage ? "page" : undefined}
+        className={`${styles.tab} ${isHouseholdSection ? styles.tabActive : ""}`}
       >
         <span className={styles.iconWrap}>
           <svg
@@ -127,9 +69,6 @@ export function BottomNav({ urgentStockCount, hasUnreadWhatsNew = false }: Botto
               d="M11.2 24V18.5C11.2 17 12.4 15.8 14 15.8C15.6 15.8 16.8 17 16.8 18.5V24"
             />
           </svg>
-          {hasUnreadWhatsNew ? (
-            <span className={styles.unreadDot} aria-label="Nouveautés non lues" />
-          ) : null}
         </span>
         <span className={styles.label}>Foyer</span>
       </Link>

@@ -79,50 +79,17 @@
 }
 
 .tabActive .toqueFill {
-  fill: #fdece6;
+  fill: var(--coral-soft);
 }
 
-/* 2. Stock : frigo ouvert & éclairé */
-.fridgeClosedHandle {
-  opacity: 1;
-  transition: opacity var(--nav-duration) var(--ease-out);
-}
-
-.tabActive .fridgeClosedHandle {
-  opacity: 0;
-}
-
-.fridgeInterior {
-  opacity: 0;
-  transition: opacity var(--nav-duration) var(--ease-out);
-}
-
-.tabActive .fridgeInterior {
-  opacity: 1;
-}
-
-.fridgeOpenDoor {
-  opacity: 0;
-  transform-box: view-box;
-  transform-origin: 20px 17.5px;
-  transform: scaleX(0.2);
-  transition: transform var(--nav-duration) var(--ease-out),
-    opacity var(--nav-duration) var(--ease-out);
-}
-
-.tabActive .fridgeOpenDoor {
-  opacity: 1;
-  transform: scaleX(1);
-}
-
-/* 3. Foyer : porte chaude + fumée 100 % statique */
+/* 2. Foyer : porte chaude + fumée 100 % statique */
 .houseDoor {
   fill: transparent;
   transition: fill var(--nav-duration) var(--ease-out);
 }
 
 .tabActive .houseDoor {
-  fill: #fde8d0;
+  fill: var(--brand-cream);
 }
 
 .houseSmoke {
@@ -132,35 +99,6 @@
 
 .tabActive .houseSmoke {
   opacity: 1;
-}
-
-.badge {
-  position: absolute;
-  top: -4px;
-  right: -10px;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--coral);
-  color: #ffffff;
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 17px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px var(--surface);
-}
-
-.unreadDot {
-  position: absolute;
-  top: -2px;
-  right: -5px;
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: var(--coral);
-  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .label {

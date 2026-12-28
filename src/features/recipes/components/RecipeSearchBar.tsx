@@ -26,7 +26,11 @@ export function RecipeSearchBar({
 
   const suggestions = useMemo(() => {
     const q = normalizeText(query.trim());
-    if (!q) return [];
+    if (!q) {
+      return [...ingredientCatalog.values()]
+        .sort((a, b) => (b.usageCount ?? 0) - (a.usageCount ?? 0))
+        .slice(0, 8);
+    }
     const results: CatalogIngredient[] = [];
     for (const ing of ingredientCatalog.values()) {
       if (ing.searchKey.includes(q)) {
@@ -71,7 +75,7 @@ export function RecipeSearchBar({
             <SlidersHorizontalIcon className={styles.filterIcon} />
             {activeFiltersCount > 0 ? (
               <span className={styles.filterBadge} aria-hidden="true">
-                {activeFiltersCount}
+                {activeFiltersCount > 9 ? "9+" : activeFiltersCount}
               </span>
             ) : null}
           </button>
@@ -90,7 +94,6 @@ export function RecipeSearchBar({
                 e.preventDefault();
                 onSelectIngredient(ing.name.toLowerCase());
                 onQueryChange("");
-                setFocused(false);
               }}
             >
               {ing.imageUrl || ing.remoteImageUrl ? (

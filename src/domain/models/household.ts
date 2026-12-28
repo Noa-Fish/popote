@@ -1,3 +1,5 @@
+import type { HabitKey } from "./recipe";
+
 export interface Household {
   id: string;
   slug: string;
@@ -5,6 +7,7 @@ export interface Household {
   mode: "local" | "cloud";
   createdAt: string;
   role?: "owner" | "member";
+  excludedUtensils?: string[];
 }
 
 export interface HouseholdMember {
@@ -14,11 +17,25 @@ export interface HouseholdMember {
   joinedAt: string;
   email?: string;
   firstName?: string;
+  avatarUrl?: string;
+  dietHabits?: HabitKey[];
+  excludedIngredients?: string[];
 }
 
 export interface UserProfile {
   userId: string;
   firstName: string;
+  avatarUrl?: string;
+  dietHabits?: HabitKey[];
+  excludedIngredients?: string[];
+}
+
+export function getProfileInitial(firstName?: string | null): string | null {
+  if (!firstName) return null;
+  const trimmed = firstName.trim();
+  if (!trimmed) return null;
+  const match = trimmed.match(/\p{L}/u);
+  return match ? match[0].toLocaleUpperCase("fr-FR") : null;
 }
 
 export function formatMemberDisplayName(

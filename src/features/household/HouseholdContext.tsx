@@ -13,6 +13,7 @@ import {
   DEFAULT_LOCAL_HOUSEHOLD,
   SHARED_CATALOG_HOUSEHOLD_ID,
   type Household,
+  type HouseholdMember,
 } from "../../domain/models/household";
 import type { CatalogIngredient, RawIngredient } from "../../domain/models/ingredient";
 import type { Recipe, RecipeConstituent } from "../../domain/models/recipe";
@@ -33,9 +34,11 @@ import {
   deleteCloudHousehold,
   joinCloudHouseholdByCode,
   leaveCloudHousehold,
+  listHouseholdMembers,
   listUserHouseholds,
   renameCloudHousehold,
 } from "../../storage/adapters/supabase/householdCloudService";
+import { updateHouseholdEquipment as updateCloudHouseholdEquipment } from "../../storage/adapters/supabase/preferencesCloudService";
 import { bootstrapLocalDataPackIfNeeded } from "../../storage/localPackBootstrap";
 import { migrateLegacyLocalStorage } from "../../storage/migrations/migrateLegacyKeys";
 import { useStorage } from "../../storage/StorageContext";
@@ -86,9 +89,36 @@ function writeCachedHouseholds(list: Household[]) {
   }
 }
 
+function membersCacheKey(householdId: string): string {
+  return `popote_household_members_${householdId}`;
+}
+
+function readCachedMembers(householdId: string): HouseholdMember[] {
+  try {
+    if (typeof localStorage === "undefined") return [];
+    const raw = localStorage.getItem(membersCacheKey(householdId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as HouseholdMember[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeCachedMembers(householdId: string, list: HouseholdMember[]) {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(membersCacheKey(householdId), JSON.stringify(list));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 interface HouseholdContextValue {
   activeHousehold: Household;
   households: Household[];
+  members: HouseholdMember[];
   needsHousehold: boolean;
   householdRequiredOpen: boolean;
   closeHouseholdRequired: () => void;
@@ -109,6 +139,8 @@ interface HouseholdContextValue {
   leaveHousehold: (householdId: string) => Promise<void>;
   joinHouseholdByCode: (code: string) => Promise<Household | null>;
   refreshHouseholds: () => Promise<Household[]>;
+  refreshMembers: () => Promise<HouseholdMember[]>;
+  updateHouseholdEquipment: (excludedUtensils: string[]) => Promise<string[]>;
   toggleFavorite: (recipeId: string) => Promise<void>;
   undoRemoveFavorite: () => Promise<void>;
   addStockItem: (input: AddStockInput) => Promise<StockItem>;
@@ -138,6 +170,9 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     const cached = readCachedHouseholds();
     return cached.find((h) => h.id === cachedId) ?? cached[0] ?? DEFAULT_LOCAL_HOUSEHOLD;
   });
+  const [members, setMembers] = useState<HouseholdMember[]>(() =>
+    readCachedMembers(activeHousehold.id)
+  );
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [ingredients, setIngredients] = useState<RawIngredient[]>([]);
   const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set());
@@ -222,12 +257,87 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     if (remote.length > 0) {
       setHouseholds(remote);
       writeCachedHouseholds(remote);
+      const updatedActive = remote.find((h) => h.id === activeHouseholdIdRef.current);
+      if (updatedActive) {
+        setActiveHousehold(updatedActive);
+      }
     } else {
       setHouseholds([]);
       writeCachedHouseholds([]);
     }
     return remote;
   }, [client, user]);
+
+  const refreshMembers = useCallback(async (): Promise<HouseholdMember[]> => {
+    const targetHouseholdId = activeHouseholdIdRef.current;
+    if (!client || !user || needsHousehold || activeHousehold.mode !== "cloud") {
+      setMembers([]);
+      return [];
+    }
+    if (!isOnlineRef.current) {
+      const cached = readCachedMembers(targetHouseholdId);
+      setMembers(cached);
+      return cached;
+    }
+    try {
+      const loaded = await listHouseholdMembers(client, targetHouseholdId);
+      writeCachedMembers(targetHouseholdId, loaded);
+      if (activeHouseholdIdRef.current === targetHouseholdId) {
+        setMembers(loaded);
+      }
+      return loaded;
+    } catch {
+      const cached = readCachedMembers(targetHouseholdId);
+      if (activeHouseholdIdRef.current === targetHouseholdId) {
+        setMembers(cached);
+      }
+      return cached;
+    }
+  }, [client, user, needsHousehold, activeHousehold.mode]);
+
+  const updateHouseholdEquipment = useCallback(
+    async (excludedUtensils: string[]): Promise<string[]> => {
+      if (needsHousehold) {
+        throw new Error("Rejoignez ou créez un foyer pour configurer les équipements.");
+      }
+      const targetId = activeHousehold.id;
+      const prevHouseholds = households;
+      const prevActive = activeHousehold;
+
+      const patchList = (list: Household[], nextExcluded: string[]) =>
+        list.map((h) => (h.id === targetId ? { ...h, excludedUtensils: nextExcluded } : h));
+
+      const optimisticList = patchList(households, excludedUtensils);
+      setHouseholds(optimisticList);
+      setActiveHousehold((prev) =>
+        prev.id === targetId ? { ...prev, excludedUtensils } : prev
+      );
+      writeCachedHouseholds(optimisticList);
+
+      if (!client || !user || activeHousehold.mode !== "cloud") {
+        return excludedUtensils;
+      }
+
+      try {
+        const saved = await updateCloudHouseholdEquipment(client, targetId, excludedUtensils);
+        setHouseholds((prev) => {
+          const next = patchList(prev, saved);
+          writeCachedHouseholds(next);
+          return next;
+        });
+        setActiveHousehold((prev) =>
+          prev.id === targetId ? { ...prev, excludedUtensils: saved } : prev
+        );
+        return saved;
+      } catch (err) {
+        setHouseholds(prevHouseholds);
+        setActiveHousehold(prevActive);
+        writeCachedHouseholds(prevHouseholds);
+        throw err;
+      }
+    },
+    [client, user, needsHousehold, activeHousehold, households]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -353,15 +463,35 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
   }, [isOnline, needsHousehold, isLoading, activeHousehold.id, refreshActiveHousehold]);
 
   useEffect(() => {
+    if (needsHousehold || activeHousehold.mode !== "cloud" || !client || !user) {
+      setMembers([]);
+      return;
+    }
+    setMembers(readCachedMembers(activeHousehold.id));
+    if (isOnline) {
+      void refreshMembers();
+    }
+  }, [
+    activeHousehold.id,
+    activeHousehold.mode,
+    needsHousehold,
+    client,
+    user,
+    isOnline,
+    refreshMembers,
+  ]);
+
+  useEffect(() => {
     if (typeof document === "undefined") return;
     const handleVisibility = () => {
       if (document.visibilityState === "visible" && isOnlineRef.current && !needsHousehold) {
         void refreshActiveHousehold(activeHouseholdIdRef.current);
+        void refreshMembers();
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [needsHousehold, refreshActiveHousehold]);
+  }, [needsHousehold, refreshActiveHousehold, refreshMembers]);
 
   const switchHousehold = useCallback(
     async (householdId: string) => {
@@ -648,6 +778,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     () => ({
       activeHousehold,
       households,
+      members,
       needsHousehold,
       householdRequiredOpen,
       closeHouseholdRequired,
@@ -668,6 +799,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       leaveHousehold,
       joinHouseholdByCode,
       refreshHouseholds,
+      refreshMembers,
+      updateHouseholdEquipment,
       toggleFavorite,
       undoRemoveFavorite,
       addStockItem,
@@ -680,6 +813,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     [
       activeHousehold,
       households,
+      members,
       needsHousehold,
       householdRequiredOpen,
       closeHouseholdRequired,
@@ -700,6 +834,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
       leaveHousehold,
       joinHouseholdByCode,
       refreshHouseholds,
+      refreshMembers,
+      updateHouseholdEquipment,
       toggleFavorite,
       undoRemoveFavorite,
       addStockItem,
