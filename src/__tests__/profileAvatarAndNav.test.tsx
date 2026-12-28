@@ -91,7 +91,6 @@ describe("Topbar & BottomNav separation (E3-S5)", () => {
     expect(profileLink).toHaveAttribute("href", "/profil");
     expect(profileLink).toHaveAttribute("aria-current", "page");
     expect(profileLink).toContainElement(screen.getByLabelText("Nouveautés non lues"));
-    expect(screen.getByText("C")).toBeInTheDocument();
 
     const foyerLink = screen.getByRole("link", { name: "Foyer" });
     expect(foyerLink).toHaveAttribute("href", "/foyer");

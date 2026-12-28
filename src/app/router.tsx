@@ -17,9 +17,19 @@ const HouseholdPage = lazy(() =>
     default: m.HouseholdPage,
   }))
 );
+const HouseholdEquipmentPage = lazy(() =>
+  import("../features/household/pages/HouseholdEquipmentPage").then((m) => ({
+    default: m.HouseholdEquipmentPage,
+  }))
+);
 const ProfilePage = lazy(() =>
   import("../features/profile/pages/ProfilePage").then((m) => ({
     default: m.ProfilePage,
+  }))
+);
+const ProfileDietsPage = lazy(() =>
+  import("../features/profile/pages/ProfileDietsPage").then((m) => ({
+    default: m.ProfileDietsPage,
   }))
 );
 
@@ -43,7 +53,9 @@ export function AppRouter() {
         <Route path="/recettes/:slug" element={<RecipeDetailPage />} />
         <Route path="/stock" element={<StockPage />} />
         <Route path="/foyer" element={<HouseholdPage />} />
+        <Route path="/foyer/equipements" element={<HouseholdEquipmentPage />} />
         <Route path="/profil" element={<ProfilePage />} />
+        <Route path="/profil/regimes" element={<ProfileDietsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>

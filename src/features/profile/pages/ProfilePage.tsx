@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useOnlineStatus } from "../../../app/useOnlineStatus";
+import { BottomSheet } from "../../../components/ui/BottomSheet";
 import {
-  CameraIcon,
+  ChevronRightIcon,
+  HeartIcon,
   MonitorIcon,
+  PencilIcon,
   SmartphoneIcon,
   SparklesIcon,
   TabletIcon,
+  TrashIcon,
 } from "../../../components/ui/Icons";
 import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import { useAuth } from "../../auth/AuthContext";
-import { useHousehold } from "../../household/HouseholdContext";
 import { usePwa } from "../../pwa/PwaContext";
-import { ProfileTastesCard } from "../components/ProfileTastesCard";
 import { useProfile } from "../ProfileContext";
 import styles from "./ProfilePage.module.css";
 
@@ -19,8 +22,7 @@ const MAX_FIRST_NAME_LENGTH = 60;
 
 export function ProfilePage() {
   const { client, user, signOut } = useAuth();
-  const { profile, updateFirstName, updateAvatar, removeAvatar, updateTastes } = useProfile();
-  const { ingredientCatalog } = useHousehold();
+  const { profile, updateFirstName, updateAvatar, removeAvatar } = useProfile();
   const isOnline = useOnlineStatus();
   const { isStandalone, platform, deviceKind, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } =
     usePwa();
@@ -30,6 +32,7 @@ export function ProfilePage() {
   const [savingName, setSavingName] = useState(false);
 
   const [photoBusy, setPhotoBusy] = useState<"upload" | "remove" | null>(null);
+  const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
 
   const firstNameInputRef = useRef<HTMLInputElement | null>(null);
@@ -55,7 +58,6 @@ export function ProfilePage() {
         : "Chrome / PC";
 
   const savedFirstName = (profile?.firstName ?? "").trim();
-  const displayName = firstName.trim() || savedFirstName || "Votre profil";
   const hasAvatar = Boolean(profile?.avatarUrl?.trim());
 
   async function saveFirstName() {
@@ -107,6 +109,7 @@ export function ProfilePage() {
 
   async function handleRemovePhoto() {
     if (!isOnline || photoBusy || !hasAvatar) return;
+    setConfirmRemovePhoto(false);
     setPhotoBusy("remove");
     setPhotoError(null);
     try {
@@ -138,58 +141,45 @@ export function ProfilePage() {
             </h2>
 
             <div className={styles.identityHead}>
-              <ProfileAvatar
-                avatarUrl={profile?.avatarUrl}
-                firstName={firstName || profile?.firstName}
-                size="lg"
-              />
-              <div className={styles.identityMeta}>
-                <p className={styles.identityName}>{displayName}</p>
-                {user.email ? <p className={styles.meta}>{user.email}</p> : null}
-              </div>
-            </div>
-
-            <div className={styles.photoActions}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/webp,image/jpeg,image/png"
-                className="sr-only"
-                aria-label="Choisir une photo de profil"
-                disabled={photoBusy !== null || !isOnline}
-                onChange={(e) => void handlePhotoChange(e)}
-              />
-              <button
-                type="button"
-                className={`${styles.secondaryBtn} ${styles.photoBtn}`}
-                disabled={photoBusy !== null || !isOnline}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <CameraIcon className={styles.btnIcon} />
-                <span>{photoBusy === "upload" ? "Envoi…" : "Changer la photo"}</span>
-              </button>
-
-              {hasAvatar ? (
+              <div className={styles.avatarWrap}>
+                <ProfileAvatar
+                  avatarUrl={profile?.avatarUrl}
+                  firstName={firstName || profile?.firstName}
+                  size="lg"
+                />
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/webp,image/jpeg,image/png"
+                  className="sr-only"
+                  aria-label="Choisir une photo de profil"
+                  disabled={photoBusy !== null || !isOnline}
+                  onChange={(e) => void handlePhotoChange(e)}
+                />
                 <button
                   type="button"
-                  className={`${styles.ghostBtn} ${styles.ghostDanger}`}
+                  className={styles.avatarEditBtn}
+                  aria-label="Changer la photo"
                   disabled={photoBusy !== null || !isOnline}
-                  onClick={() => void handleRemovePhoto()}
+                  onClick={() => fileInputRef.current?.click()}
                 >
-                  {photoBusy === "remove" ? "Suppression…" : "Retirer"}
+                  <PencilIcon className={styles.avatarActionIcon} />
                 </button>
-              ) : null}
-            </div>
+                {hasAvatar ? (
+                  <button
+                    type="button"
+                    className={styles.avatarDeleteBtn}
+                    aria-label="Retirer la photo"
+                    disabled={photoBusy !== null || !isOnline}
+                    onClick={() => setConfirmRemovePhoto(true)}
+                  >
+                    <TrashIcon className={styles.avatarActionIcon} />
+                  </button>
+                ) : null}
+              </div>
 
-            {photoError ? (
-              <p className={styles.error} role="alert">
-                {photoError}
-              </p>
-            ) : null}
-
-            <form onSubmit={handleNameSubmit} className={styles.formStack} noValidate>
-              <div className={styles.field}>
-                <label htmlFor="profile-first-name" className={styles.label}>
+              <form onSubmit={handleNameSubmit} className={styles.identityMeta} noValidate>
+                <label htmlFor="profile-first-name" className="sr-only">
                   Prénom
                 </label>
                 <input
@@ -199,37 +189,95 @@ export function ProfilePage() {
                   type="text"
                   autoComplete="given-name"
                   enterKeyHint="done"
-                  placeholder="Ex. Camille…"
+                  placeholder="Votre prénom…"
                   value={firstName}
                   onChange={(e) => {
                     setFirstName(e.target.value);
                     if (nameError) setNameError(null);
                   }}
                   onBlur={() => void saveFirstName()}
-                  className={styles.input}
+                  className={styles.identityNameInput}
                   disabled={savingName || !isOnline}
                   aria-invalid={Boolean(nameError)}
                   aria-describedby={nameError ? "profile-first-name-error" : undefined}
                 />
-              </div>
+                {user.email ? <p className={styles.meta}>{user.email}</p> : null}
+              </form>
+            </div>
 
-              {nameError ? (
-                <p id="profile-first-name-error" className={styles.error} role="alert">
-                  {nameError}
-                </p>
-              ) : null}
-            </form>
+            {nameError ? (
+              <p id="profile-first-name-error" className={styles.error} role="alert">
+                {nameError}
+              </p>
+            ) : null}
+
+            {photoError ? (
+              <p className={styles.error} role="alert">
+                {photoError}
+              </p>
+            ) : null}
           </section>
 
-          <ProfileTastesCard
-            dietHabits={profile?.dietHabits ?? []}
-            excludedIngredients={profile?.excludedIngredients ?? []}
-            ingredientCatalog={ingredientCatalog}
-            disabled={!isOnline || !user}
-            onSave={async (next) => {
-              await updateTastes(next);
-            }}
-          />
+          <BottomSheet
+            open={confirmRemovePhoto}
+            onClose={() => setConfirmRemovePhoto(false)}
+            title="Retirer la photo de profil ?"
+            footer={
+              <>
+                <button
+                  type="button"
+                  className={styles.ghostBtn}
+                  onClick={() => setConfirmRemovePhoto(false)}
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  style={{
+                    background: "var(--coral)",
+                    borderColor: "var(--coral)",
+                    color: "#ffffff",
+                  }}
+                  onClick={() => void handleRemovePhoto()}
+                >
+                  Supprimer
+                </button>
+              </>
+            }
+          >
+            <p className={styles.meta}>
+              Votre photo actuelle sera remplacée par vos initiales.
+            </p>
+          </BottomSheet>
+
+          <section className={styles.card}>
+            <h2 className={styles.cardTitle}>Mes goûts &amp; allergies</h2>
+            <Link to="/profil/regimes" className={styles.shortcutRow}>
+              <span className={styles.shortcutLead}>
+                <span className={styles.shortcutIconWrap}>
+                  <span className={styles.shortcutIcon}>
+                    <HeartIcon />
+                  </span>
+                </span>
+                <span className={styles.shortcutText}>
+                  <span className={styles.shortcutTitle}>Préférences alimentaires</span>
+                  <span className={styles.shortcutMeta}>
+                    {(() => {
+                      const dCount = profile?.dietHabits?.length ?? 0;
+                      const eCount = profile?.excludedIngredients?.length ?? 0;
+                      if (dCount === 0 && eCount === 0) return "Aucun goût configuré";
+                      const parts: string[] = [];
+                      if (dCount > 0) parts.push(`${dCount} régime${dCount > 1 ? "s" : ""}`);
+                      if (eCount > 0) parts.push(`${eCount} exclu${eCount > 1 ? "s" : ""}`);
+                      return parts.join(" · ");
+                    })()}
+                  </span>
+                </span>
+              </span>
+              <ChevronRightIcon className={styles.shortcutChevron} />
+            </Link>
+          </section>
         </>
       ) : (
         <section className={styles.card}>

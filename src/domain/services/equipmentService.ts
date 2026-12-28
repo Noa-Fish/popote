@@ -2,43 +2,50 @@ import type { EquipmentOption } from "../models/preferences";
 import type { Recipe } from "../models/recipe";
 import { normalizeText } from "./textNormalizer";
 
-export const TRIVIAL_UTENSIL_KEYS: ReadonlySet<string> = new Set([
+export const ROBOT_CUISEUR_KEY = "robot cuiseur";
+
+const EQUIPMENT_GROUP_MEMBERS: Readonly<Record<string, readonly string[]>> = {
+  [ROBOT_CUISEUR_KEY]: ["cookeo", "thermomix", "cook expert"],
+};
+
+const MEMBER_TO_GROUP = new Map<string, { key: string; label: string }>([
+  ["cookeo", { key: ROBOT_CUISEUR_KEY, label: "Robot cuiseur" }],
+  ["thermomix", { key: ROBOT_CUISEUR_KEY, label: "Robot cuiseur" }],
+  ["cook expert", { key: ROBOT_CUISEUR_KEY, label: "Robot cuiseur" }],
+]);
+
+export const PRIMARY_EQUIPMENT_KEYS: ReadonlySet<string> = new Set([
   "plaques de cuisson",
-  "plaque de cuisson",
-  "casserole",
-  "poele",
-  "passoire",
-  "econome",
-  "rape",
-  "fouet",
-  "papier cuisson",
-  "planche a decouper",
-  "couteau",
-  "saladier",
-  "bol",
-  "cuillere",
-  "cuillere en bois",
-  "spatule",
-  "fourchette",
-  "assiette",
-  "verre doseur",
-  "balance",
-  "film alimentaire",
-  "papier aluminium",
-  "presse-ail",
-  "presse ail",
-  "tasse",
-  "verre",
-  "couvercle",
-  "essuie-tout",
-  "torchon",
-  "pinceau",
-  "pince",
-  "louche",
-  "ecumoire",
-  "ouvre-boite",
-  "ouvre boite",
-  "ciseaux",
+  "four",
+  "air-fryer",
+  "mixeur",
+  "micro-ondes",
+  ROBOT_CUISEUR_KEY,
+]);
+
+export const SECONDARY_EQUIPMENT_KEYS: ReadonlySet<string> = new Set([
+  "batteur",
+  "plat a gratin",
+  "plat a tarte",
+  "moule a manque",
+  "moule a cake",
+  "moule a glaces",
+  "ramequin",
+  "plat a four rond",
+  "plat a tourte",
+  "rouleau a patisserie",
+  "bouilloire",
+  "grille-pain",
+  "presse-agrumes",
+  "fait-tout",
+  "gaufrier",
+  "panier vapeur",
+  "robot patissier",
+]);
+
+export const CONFIGURABLE_EQUIPMENT_KEYS: ReadonlySet<string> = new Set([
+  ...PRIMARY_EQUIPMENT_KEYS,
+  ...SECONDARY_EQUIPMENT_KEYS,
 ]);
 
 export function normalizeUtensilKey(raw: string): string {
@@ -54,9 +61,15 @@ export function extractConfigurableEquipment(recipes: readonly Recipe[]): Equipm
 
     const seenInRecipe = new Set<string>();
     for (const raw of utensils) {
-      const label = raw.trim();
-      const key = normalizeUtensilKey(label);
-      if (!key || TRIVIAL_UTENSIL_KEYS.has(key) || seenInRecipe.has(key)) continue;
+      const trimmed = raw.trim();
+      const rawKey = normalizeUtensilKey(trimmed);
+      if (!rawKey) continue;
+
+      const grouped = MEMBER_TO_GROUP.get(rawKey);
+      const key = grouped ? grouped.key : rawKey;
+      const label = grouped ? grouped.label : trimmed;
+
+      if (!CONFIGURABLE_EQUIPMENT_KEYS.has(key) || seenInRecipe.has(key)) continue;
 
       seenInRecipe.add(key);
       const existing = byKey.get(key);
@@ -84,7 +97,12 @@ export function isRecipeCompatibleWithEquipment(
   const excludedSet = new Set<string>();
   for (const raw of excludedUtensils) {
     const key = normalizeUtensilKey(raw);
-    if (key) excludedSet.add(key);
+    if (!key) continue;
+    excludedSet.add(key);
+    const members = EQUIPMENT_GROUP_MEMBERS[key];
+    if (members) {
+      for (const m of members) excludedSet.add(m);
+    }
   }
   if (excludedSet.size === 0) return true;
 

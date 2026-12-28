@@ -1,5 +1,6 @@
-import { Link } from "react-router-dom";
+import { useState } from "react";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
+import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import { formatMemberDisplayName, type HouseholdMember } from "../../../domain/models/household";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
@@ -8,17 +9,25 @@ import { HABIT_LABELS, type RecipeFilterState } from "../../../domain/services/r
 import { IngredientAutocomplete } from "./IngredientAutocomplete";
 import styles from "./FilterBottomSheet.module.css";
 
+function getShortMemberLabel(member: HouseholdMember): string {
+  const first = member.firstName?.trim();
+  if (first) return first;
+  const full = formatMemberDisplayName(member);
+  const atIndex = full.indexOf("@");
+  return atIndex > 0 ? full.slice(0, atIndex) : full;
+}
+
 interface FilterBottomSheetProps {
   open: boolean;
   onClose: () => void;
   matchingCount: number;
   filters: RecipeFilterState;
   ingredientCatalog: Map<string, CatalogIngredient>;
+  currentUserAvatarUrl?: string | null;
+  currentUserFirstName?: string | null;
   myTastesActive?: boolean;
   hasMyTastesConfigured?: boolean;
   otherMembersWithTastes?: HouseholdMember[];
-  householdExcludedUtensilsCount?: number;
-  needsHousehold?: boolean;
   onAddIngredient: (nameLower: string) => void;
   onRemoveIngredient: (nameLower: string) => void;
   onAddExcludedIngredient: (nameLower: string) => void;
@@ -38,11 +47,11 @@ export function FilterBottomSheet({
   matchingCount,
   filters,
   ingredientCatalog,
+  currentUserAvatarUrl,
+  currentUserFirstName,
   myTastesActive = false,
   hasMyTastesConfigured = false,
   otherMembersWithTastes = [],
-  householdExcludedUtensilsCount = 0,
-  needsHousehold = false,
   onAddIngredient,
   onRemoveIngredient,
   onAddExcludedIngredient,
@@ -55,94 +64,175 @@ export function FilterBottomSheet({
   onToggleVideoOnly,
   onResetAll,
 }: FilterBottomSheetProps) {
-  const hasAnyHouseholdTastes = hasMyTastesConfigured || otherMembersWithTastes.length > 0;
+  const [ingredientMode, setIngredientMode] = useState<"include" | "exclude">("include");
+  const [showGuestDiets, setShowGuestDiets] = useState(filters.selectedHabits.length > 0);
+
+  const includeChips = [...filters.selectedIngredients].reverse().map((nameLower) => ({
+    kind: "include" as const,
+    nameLower,
+  }));
+  const excludeChips = [...filters.excludedIngredients].reverse().map((nameLower) => ({
+    kind: "exclude" as const,
+    nameLower,
+  }));
+  const orderedIngredientChips =
+    ingredientMode === "exclude"
+      ? [...excludeChips, ...includeChips]
+      : [...includeChips, ...excludeChips];
 
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Filtrer les recettes"
+      title="Filtrer"
       footer={
         <>
           <button type="button" className={styles.resetBtn} onClick={onResetAll}>
-            Tout effacer
+            Effacer
           </button>
           <button type="button" className={styles.applyBtn} onClick={onClose}>
-            Afficher les {matchingCount} recette{matchingCount > 1 ? "s" : ""}
+            Voir {matchingCount} recette{matchingCount > 1 ? "s" : ""}
           </button>
         </>
       }
     >
       <div className={styles.group}>
         <div className={styles.groupHeader}>
-          <span className={styles.groupLabel}>Mes goûts &amp; foyer</span>
-          <Link to="/profil" className={styles.inlineLink} onClick={onClose}>
-            Modifier dans Profil
-          </Link>
+          <span className={styles.groupLabel}>Goûts</span>
         </div>
-        {hasAnyHouseholdTastes ? (
-          <div className={styles.chipGroup}>
-            {hasMyTastesConfigured ? (
+        <div className={styles.memberRow}>
+          {hasMyTastesConfigured ? (
+            <button
+              type="button"
+              aria-pressed={myTastesActive}
+              aria-label="Mes goûts"
+              className={`${styles.memberBtn} ${myTastesActive ? styles.memberBtnActive : ""}`}
+              onClick={onToggleIgnoreMyTastes}
+            >
+              <span className={styles.memberAvatarRing}>
+                <ProfileAvatar
+                  avatarUrl={currentUserAvatarUrl}
+                  firstName={currentUserFirstName || "Moi"}
+                  size="md"
+                />
+              </span>
+              <span className={styles.memberName}>
+                {currentUserFirstName?.trim() || "Moi"}
+              </span>
+            </button>
+          ) : null}
+          {otherMembersWithTastes.map((member) => {
+            const active = filters.selectedMemberIds.includes(member.userId);
+            const name = formatMemberDisplayName(member);
+            const shortName = getShortMemberLabel(member);
+            return (
               <button
+                key={member.userId}
                 type="button"
-                aria-pressed={myTastesActive}
-                className={`${styles.chipOpt} ${myTastesActive ? styles.chipOptActive : ""}`}
-                onClick={onToggleIgnoreMyTastes}
+                aria-pressed={active}
+                aria-label={`Appliquer les goûts de ${name}`}
+                className={`${styles.memberBtn} ${active ? styles.memberBtnActive : ""}`}
+                onClick={() => onToggleMemberTastes(member.userId)}
               >
-                Mes goûts
+                <span className={styles.memberAvatarRing}>
+                  <ProfileAvatar
+                    avatarUrl={member.avatarUrl}
+                    firstName={shortName}
+                    size="md"
+                  />
+                </span>
+                <span className={styles.memberName}>{shortName}</span>
               </button>
-            ) : null}
-            {otherMembersWithTastes.map((member) => {
-              const active = filters.selectedMemberIds.includes(member.userId);
-              const name = formatMemberDisplayName(member);
+            );
+          })}
+          <button
+            type="button"
+            className={styles.memberBtn}
+            aria-expanded={showGuestDiets}
+            aria-label="Ajouter un régime ponctuel"
+            onClick={() => setShowGuestDiets((prev) => !prev)}
+          >
+            <span
+              className={`${styles.guestAddCircle} ${showGuestDiets || filters.selectedHabits.length > 0 ? styles.guestAddCircleActive : ""}`}
+            >
+              {showGuestDiets ? "−" : "+"}
+            </span>
+            <span className={styles.memberName}>Invité</span>
+          </button>
+        </div>
+        {showGuestDiets || filters.selectedHabits.length > 0 ? (
+          <div className={styles.scrollChips} style={{ marginTop: 8 }}>
+            {(Object.entries(HABIT_LABELS) as [HabitKey, string][]).map(([key, label]) => {
+              const active = filters.selectedHabits.includes(key);
               return (
                 <button
-                  key={member.userId}
+                  key={key}
                   type="button"
                   aria-pressed={active}
-                  aria-label={`Appliquer les goûts de ${name}`}
-                  className={`${styles.chipOpt} ${active ? styles.chipOptActive : ""}`}
-                  onClick={() => onToggleMemberTastes(member.userId)}
+                  className={`${styles.chipOpt} ${active ? styles.chipOptKale : ""}`}
+                  onClick={() => onToggleHabit(key)}
                 >
-                  {name}
+                  {label}
                 </button>
               );
             })}
           </div>
-        ) : (
-          <p className={styles.hintText}>Aucun goût configuré pour le moment.</p>
-        )}
+        ) : null}
       </div>
 
-      {!needsHousehold ? (
-        <div className={styles.equipmentRow}>
-          <div className={styles.equipmentInfo}>
-            <span className={styles.groupLabel}>Équipements du foyer</span>
-            <span className={styles.readOnlyMeta}>
-              {householdExcludedUtensilsCount > 0
-                ? `${householdExcludedUtensilsCount} équipement${householdExcludedUtensilsCount > 1 ? "s" : ""} exclu${householdExcludedUtensilsCount > 1 ? "s" : ""} automatiquement`
-                : "Tous les équipements activés"}
-            </span>
-          </div>
-          <Link to="/foyer" className={styles.inlineLink} onClick={onClose}>
-            Modifier dans Foyer
-          </Link>
-        </div>
-      ) : null}
-
       <div className={styles.group}>
-        <label htmlFor="filter-include-ingredient">Par ingrédient</label>
+        <div className={styles.groupHeader}>
+          <label htmlFor="filter-ingredient-input" className={styles.groupLabel}>
+            Ingrédients
+          </label>
+          <div className={styles.modeSwitch} role="group" aria-label="Mode de filtre ingrédient">
+            <button
+              type="button"
+              aria-pressed={ingredientMode === "include"}
+              className={`${styles.modeBtn} ${ingredientMode === "include" ? styles.modeBtnActive : ""}`}
+              onClick={() => setIngredientMode("include")}
+            >
+              Avec
+            </button>
+            <button
+              type="button"
+              aria-pressed={ingredientMode === "exclude"}
+              className={`${styles.modeBtn} ${ingredientMode === "exclude" ? styles.modeBtnExclude : ""}`}
+              onClick={() => setIngredientMode("exclude")}
+            >
+              Sans
+            </button>
+          </div>
+        </div>
         <IngredientAutocomplete
-          inputId="filter-include-ingredient"
+          inputId="filter-ingredient-input"
           ingredientCatalog={ingredientCatalog}
-          onSelect={(ing) => onAddIngredient(ing.name.toLowerCase())}
+          placeholder={
+            ingredientMode === "include"
+              ? "Inclure un ingrédient…"
+              : "Exclure un ingrédient…"
+          }
+          onSelect={(ing) =>
+            ingredientMode === "include"
+              ? onAddIngredient(ing.name.toLowerCase())
+              : onAddExcludedIngredient(ing.name.toLowerCase())
+          }
+          onSubmitFreeText={
+            ingredientMode === "exclude"
+              ? (raw) => onAddExcludedIngredient(raw.toLowerCase())
+              : undefined
+          }
         />
-        {filters.selectedIngredients.length > 0 ? (
-          <div className={styles.selectedChips}>
-            {filters.selectedIngredients.map((nameLower) => {
+        {orderedIngredientChips.length > 0 ? (
+          <div className={styles.scrollChips}>
+            {orderedIngredientChips.map(({ kind, nameLower }) => {
               const ing = ingredientCatalog.get(nameLower);
+              const isExcluded = kind === "exclude";
               return (
-                <span key={nameLower} className={styles.selChip}>
+                <span
+                  key={`${kind}-${nameLower}`}
+                  className={`${styles.selChip} ${isExcluded ? styles.selChipExcluded : ""}`}
+                >
                   {ing?.imageUrl || ing?.remoteImageUrl ? (
                     <SmartImage
                       src={ing.imageUrl}
@@ -151,12 +241,20 @@ export function FilterBottomSheet({
                       className={styles.selChipImg}
                     />
                   ) : null}
-                  <span>{ing?.name || nameLower}</span>
+                  <span>{isExcluded ? `Sans ${ing?.name || nameLower}` : ing?.name || nameLower}</span>
                   <button
                     type="button"
                     className={styles.selChipBtn}
-                    onClick={() => onRemoveIngredient(nameLower)}
-                    aria-label={`Retirer ${ing?.name || nameLower}`}
+                    onClick={() =>
+                      isExcluded
+                        ? onRemoveExcludedIngredient(nameLower)
+                        : onRemoveIngredient(nameLower)
+                    }
+                    aria-label={
+                      isExcluded
+                        ? `Retirer l'exclusion ${ing?.name || nameLower}`
+                        : `Retirer ${ing?.name || nameLower}`
+                    }
                   >
                     ✕
                   </button>
@@ -168,67 +266,8 @@ export function FilterBottomSheet({
       </div>
 
       <div className={styles.group}>
-        <label htmlFor="filter-exclude-ingredient">Ingrédients à éviter</label>
-        <IngredientAutocomplete
-          inputId="filter-exclude-ingredient"
-          ingredientCatalog={ingredientCatalog}
-          onSelect={(ing) => onAddExcludedIngredient(ing.name.toLowerCase())}
-          onSubmitFreeText={(raw) => onAddExcludedIngredient(raw.toLowerCase())}
-          placeholder="Exclure un ingrédient…"
-        />
-        {filters.excludedIngredients.length > 0 ? (
-          <div className={styles.selectedChips}>
-            {filters.excludedIngredients.map((nameLower) => {
-              const ing = ingredientCatalog.get(nameLower);
-              return (
-                <span key={nameLower} className={`${styles.selChip} ${styles.selChipExcluded}`}>
-                  {ing?.imageUrl || ing?.remoteImageUrl ? (
-                    <SmartImage
-                      src={ing.imageUrl}
-                      fallbackSrc={ing.remoteImageUrl}
-                      alt=""
-                      className={styles.selChipImg}
-                    />
-                  ) : null}
-                  <span>Sans {ing?.name || nameLower}</span>
-                  <button
-                    type="button"
-                    className={styles.selChipBtn}
-                    onClick={() => onRemoveExcludedIngredient(nameLower)}
-                    aria-label={`Retirer l'exclusion ${ing?.name || nameLower}`}
-                  >
-                    ✕
-                  </button>
-                </span>
-              );
-            })}
-          </div>
-        ) : null}
-      </div>
-
-      <div className={styles.group}>
-        <span className={styles.groupLabelBlock}>Régimes</span>
-        <div className={styles.chipGroup}>
-          {(Object.entries(HABIT_LABELS) as [HabitKey, string][]).map(([key, label]) => {
-            const active = filters.selectedHabits.includes(key);
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                className={`${styles.chipOpt} ${active ? styles.chipOptActive : ""}`}
-                onClick={() => onToggleHabit(key)}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className={styles.group}>
-        <span className={styles.groupLabelBlock}>Temps max</span>
-        <div className={styles.chipGroup}>
+        <span className={styles.groupLabelBlock}>Temps, budget &amp; vidéo</span>
+        <div className={styles.scrollChips}>
           {[20, 35].map((mins) => {
             const active = filters.maxTime === mins;
             return (
@@ -243,12 +282,6 @@ export function FilterBottomSheet({
               </button>
             );
           })}
-        </div>
-      </div>
-
-      <div className={styles.group}>
-        <span className={styles.groupLabelBlock}>Budget &amp; Format</span>
-        <div className={styles.chipGroup}>
           {[1, 2, 3].map((p) => {
             const active = filters.priceLevel === p;
             return (

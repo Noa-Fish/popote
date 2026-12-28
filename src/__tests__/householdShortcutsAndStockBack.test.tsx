@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LOCAL_HOUSEHOLD } from "../domain/models/household";
@@ -8,6 +8,8 @@ import { HouseholdPage } from "../features/household/pages/HouseholdPage";
 import { StockPage } from "../features/stock/pages/StockPage";
 
 const mockSetQuickFilter = vi.fn();
+const mockSetSearchQuery = vi.fn();
+const mockResetAdvancedFilters = vi.fn();
 const mockListHouseholdInvites = vi.fn();
 
 const mockAuthState = {
@@ -154,6 +156,8 @@ vi.mock("../features/household/HouseholdContext", () => ({
 vi.mock("../features/recipes/context/RecipeFiltersContext", () => ({
   useRecipeFilters: () => ({
     setQuickFilter: mockSetQuickFilter,
+    setSearchQuery: mockSetSearchQuery,
+    resetAdvancedFilters: mockResetAdvancedFilters,
   }),
 }));
 
@@ -202,15 +206,10 @@ describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
     expect(screen.queryByRole("heading", { name: "Application" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Se déconnecter" })).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByText("Camille")).toBeInTheDocument();
-    });
-
-    expect(screen.getByRole("heading", { name: "Équipements de cuisine" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Four" }));
-    await waitFor(() => {
-      expect(mockHouseholdState.updateHouseholdEquipment).toHaveBeenCalledWith(["four"]);
-    });
+    expect(screen.getByRole("link", { name: /Équipements/i })).toHaveAttribute(
+      "href",
+      "/foyer/equipements"
+    );
 
     const favsBtn = screen.getByRole("button", { name: /Favoris du foyer/i });
     expect(favsBtn).toHaveTextContent("3 recettes");

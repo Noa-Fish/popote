@@ -164,9 +164,11 @@ describe("ProfilePage", () => {
     localStorage.setItem(WHATS_NEW_SEEN_KEY, "old-release");
 
     render(
-      <PwaProvider>
-        <ProfilePage />
-      </PwaProvider>
+      <MemoryRouter>
+        <PwaProvider>
+          <ProfilePage />
+        </PwaProvider>
+      </MemoryRouter>
     );
 
     expect(screen.getByRole("heading", { name: "Profil" })).toBeInTheDocument();
@@ -183,15 +185,12 @@ describe("ProfilePage", () => {
     });
 
     expect(screen.getByRole("button", { name: /Changer la photo/i })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Retirer" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Retirer la photo/i })).toBeEnabled();
     expect(screen.getByRole("heading", { name: /Mes goûts & allergies/i })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Végétarien" }));
-    await waitFor(() => {
-      expect(mockProfileState.updateTastes).toHaveBeenCalledWith({
-        dietHabits: ["vegetarian"],
-        excludedIngredients: [],
-      });
-    });
+    expect(screen.getByRole("link", { name: /Préférences alimentaires/i })).toHaveAttribute(
+      "href",
+      "/profil/regimes"
+    );
     expect(screen.getByRole("button", { name: /Installer l'application/i })).toBeInTheDocument();
     expect(screen.getByText("Nouveau")).toBeInTheDocument();
 
@@ -203,9 +202,11 @@ describe("ProfilePage", () => {
     mockMatchMedia(true);
 
     render(
-      <PwaProvider>
-        <ProfilePage />
-      </PwaProvider>
+      <MemoryRouter>
+        <PwaProvider>
+          <ProfilePage />
+        </PwaProvider>
+      </MemoryRouter>
     );
 
     expect(
@@ -218,15 +219,17 @@ describe("ProfilePage", () => {
     mockOnline = false;
 
     render(
-      <PwaProvider>
-        <ProfilePage />
-      </PwaProvider>
+      <MemoryRouter>
+        <PwaProvider>
+          <ProfilePage />
+        </PwaProvider>
+      </MemoryRouter>
     );
 
     expect(screen.getByLabelText("Prénom")).toBeDisabled();
     expect(screen.getByRole("button", { name: /Changer la photo/i })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Retirer" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Végétarien" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Retirer la photo/i })).toBeDisabled();
+    expect(screen.getByRole("link", { name: /Préférences alimentaires/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Nouveautés & À venir/i })).toBeEnabled();
   });
 
@@ -235,9 +238,11 @@ describe("ProfilePage", () => {
     mockAuthState.user = null;
 
     render(
-      <PwaProvider>
-        <ProfilePage />
-      </PwaProvider>
+      <MemoryRouter>
+        <PwaProvider>
+          <ProfilePage />
+        </PwaProvider>
+      </MemoryRouter>
     );
 
     expect(screen.getByText(/Mode local actif/i)).toBeInTheDocument();
@@ -264,7 +269,7 @@ describe("ProfilePage", () => {
 
     expect(screen.getByText("Curry de légumes")).toBeInTheDocument();
     expect(screen.queryByText("Poulet rôti")).not.toBeInTheDocument();
-    expect(screen.getByText("Mes goûts")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Désactiver mes goûts" })).toBeInTheDocument();
 
     mockProfileState.profile = {
       ...mockProfileState.profile,

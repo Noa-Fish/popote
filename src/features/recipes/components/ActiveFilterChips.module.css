@@ -2,13 +2,57 @@
   margin-bottom: 12px;
 }
 
+@media (max-width: 767px) {
+  .bar {
+    display: none;
+  }
+}
+
 .chips {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.avatarChipBtn {
+  position: relative;
+  flex-shrink: 0;
+  border: 2px solid var(--espresso);
+  background: var(--surface);
+  border-radius: 999px;
+  width: 32px;
+  height: 32px;
+  padding: 1px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-micro) var(--ease-out),
+    opacity var(--dur-micro) var(--ease-out);
+}
+
+.avatarChipBtn::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+
+.avatarChipBtn:active {
+  transform: scale(0.92);
 }
 
 .chip {
+  flex-shrink: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 6px;

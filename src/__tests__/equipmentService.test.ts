@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { Recipe } from "../domain/models/recipe";
 import {
+  CONFIGURABLE_EQUIPMENT_KEYS,
   extractConfigurableEquipment,
   isRecipeCompatibleWithEquipment,
-  TRIVIAL_UTENSIL_KEYS,
+  PRIMARY_EQUIPMENT_KEYS,
+  SECONDARY_EQUIPMENT_KEYS,
 } from "../domain/services/equipmentService";
 
 function makeRecipe(id: string, utensils: string[]): Recipe {
@@ -38,25 +40,37 @@ function makeRecipe(id: string, utensils: string[]): Recipe {
 }
 
 describe("equipmentService", () => {
-  it("filters out trivial utensils, deduplicates per recipe and across accents/case, and sorts by frequency", () => {
+  it("keeps only curated primary and secondary equipment, groups robot cookers, deduplicates per recipe, and sorts by frequency", () => {
     const recipes: Recipe[] = [
-      makeRecipe("1", ["Plaques de cuisson", "Casserole", "Four", "four", "Mixeur"]),
-      makeRecipe("2", ["Poêle", "Passoire", "Économe", "Râpe", "Four", "Plat à gratin"]),
-      makeRecipe("3", ["Fouet", "Papier cuisson", "Four", "Mixeur", "Moule à manqué"]),
-      makeRecipe("4", ["Planche à découper", "Couteau", "Saladier", "Bol", "Cuillère", "mixeur"]),
+      makeRecipe("1", ["Plaques de cuisson", "Casserole", "Four", "four", "Mixeur", "Cure-dent"]),
+      makeRecipe("2", ["Poêle", "Passoire", "Four", "Plat à gratin", "Cookeo"]),
+      makeRecipe("3", ["Fouet", "Four", "Mixeur", "Moule à manqué", "Air-fryer", "Thermomix"]),
+      makeRecipe("4", ["Planche à découper", "Couteau", "mixeur", "Cook Expert", "Thermomix"]),
     ];
 
-    expect(TRIVIAL_UTENSIL_KEYS.has("casserole")).toBe(true);
-    expect(TRIVIAL_UTENSIL_KEYS.has("poele")).toBe(true);
-    expect(TRIVIAL_UTENSIL_KEYS.has("four")).toBe(false);
+    expect(PRIMARY_EQUIPMENT_KEYS.has("plaques de cuisson")).toBe(true);
+    expect(PRIMARY_EQUIPMENT_KEYS.has("robot cuiseur")).toBe(true);
+    expect(PRIMARY_EQUIPMENT_KEYS.has("four")).toBe(true);
+    expect(SECONDARY_EQUIPMENT_KEYS.has("plat a gratin")).toBe(true);
+    expect(SECONDARY_EQUIPMENT_KEYS.has("batteur")).toBe(true);
+    expect(CONFIGURABLE_EQUIPMENT_KEYS.has("casserole")).toBe(false);
+    expect(CONFIGURABLE_EQUIPMENT_KEYS.has("cure-dent")).toBe(false);
 
     const options = extractConfigurableEquipment(recipes);
     expect(options).toEqual([
       { key: "four", label: "Four", recipeCount: 3 },
       { key: "mixeur", label: "Mixeur", recipeCount: 3 },
+      { key: "robot cuiseur", label: "Robot cuiseur", recipeCount: 3 },
+      { key: "air-fryer", label: "Air-fryer", recipeCount: 1 },
       { key: "moule a manque", label: "Moule à manqué", recipeCount: 1 },
+      { key: "plaques de cuisson", label: "Plaques de cuisson", recipeCount: 1 },
       { key: "plat a gratin", label: "Plat à gratin", recipeCount: 1 },
     ]);
+
+    expect(isRecipeCompatibleWithEquipment(recipes[1], ["robot cuiseur"])).toBe(false);
+    expect(isRecipeCompatibleWithEquipment(recipes[2], ["robot cuiseur"])).toBe(false);
+    expect(isRecipeCompatibleWithEquipment(recipes[3], ["robot cuiseur"])).toBe(false);
+    expect(isRecipeCompatibleWithEquipment(recipes[0], ["robot cuiseur"])).toBe(true);
   });
 
   it("treats recipes with empty utensils as always compatible", () => {

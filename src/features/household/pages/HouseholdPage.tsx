@@ -2,19 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useNavigate } from "react-router-dom";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import {
-  CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   FridgeIcon,
   HeartIcon,
-  PencilIcon,
   ShareIcon,
+  SlidersHorizontalIcon,
 } from "../../../components/ui/Icons";
 import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import {
   formatMemberDisplayName,
   isValidInviteCode,
-  SHARED_CATALOG_HOUSEHOLD_ID,
   type HouseholdInvite,
 } from "../../../domain/models/household";
 import { isUrgentStockItem } from "../../../domain/services/stockService";
@@ -25,12 +23,12 @@ import {
 import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../profile/ProfileContext";
 import { useRecipeFilters } from "../../recipes/context/RecipeFiltersContext";
-import { HouseholdEquipmentCard } from "../components/HouseholdEquipmentCard";
+import { UtensilsShortcutIcon } from "../../../components/ui/PreferenceIcons";
 import { useHousehold } from "../HouseholdContext";
 import styles from "./HouseholdPage.module.css";
 
 type BusyAction = "create" | "rename" | "join" | "invite" | "danger" | null;
-type SwitcherView = "list" | "create" | "join";
+type SwitcherView = "list" | "create" | "join" | "edit";
 
 function formatUsesCount(count: number): string {
   if (count <= 0) return "0 utilisation";
@@ -51,14 +49,13 @@ export function HouseholdPage() {
   const navigate = useNavigate();
   const { client, user } = useAuth();
   const { profile } = useProfile();
-  const { setQuickFilter } = useRecipeFilters();
+  const { setQuickFilter, setSearchQuery, resetAdvancedFilters } = useRecipeFilters();
   const {
     activeHousehold,
     households,
     members,
     needsHousehold,
     isOnline,
-    recipes,
     stockItems,
     favoriteIds,
     switchHousehold,
@@ -68,7 +65,6 @@ export function HouseholdPage() {
     leaveHousehold,
     joinHouseholdByCode,
     refreshMembers,
-    updateHouseholdEquipment,
   } = useHousehold();
 
   const [membersLoading, setMembersLoading] = useState(true);
@@ -76,6 +72,7 @@ export function HouseholdPage() {
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherView, setSwitcherView] = useState<SwitcherView>("list");
+  const [pendingHouseholdId, setPendingHouseholdId] = useState<string | null>(null);
   const [inviteSheetOpen, setInviteSheetOpen] = useState(false);
 
   const [newName, setNewName] = useState("");
@@ -102,7 +99,6 @@ export function HouseholdPage() {
   const busy = busyAction !== null;
   const mutationsDisabled = busy || !isOnline;
   const isOwner = activeHousehold.role === "owner";
-  const canDelete = isOwner && activeHousehold.id !== SHARED_CATALOG_HOUSEHOLD_ID;
   const activeInvite = invites[0] ?? null;
 
   const urgentStockCount = useMemo(
@@ -167,6 +163,10 @@ export function HouseholdPage() {
   }
 
   function closeSwitcher() {
+    if (pendingHouseholdId && pendingHouseholdId !== activeHousehold.id) {
+      void switchHousehold(pendingHouseholdId);
+    }
+    setPendingHouseholdId(null);
     setSwitcherOpen(false);
     setSwitcherView("list");
     setCreateError(null);
@@ -175,6 +175,8 @@ export function HouseholdPage() {
   }
 
   function handleOpenFavorites() {
+    resetAdvancedFilters({ disableMyTastes: true });
+    setSearchQuery("");
     setQuickFilter("favs");
     navigate("/");
   }
@@ -253,6 +255,12 @@ export function HouseholdPage() {
         await leaveHousehold(targetHouseholdId);
       }
       setConfirmDanger(null);
+      setEditingName(false);
+      setRenameError(null);
+      setPendingHouseholdId(null);
+      if (switcherView === "edit") {
+        setSwitcherView("list");
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Action impossible pour ce foyer.");
     } finally {
@@ -451,269 +459,116 @@ export function HouseholdPage() {
                   <ChevronRightIcon className={styles.shortcutChevron} />
                 </span>
               </button>
+
+              <Link to="/foyer/equipements" className={styles.shortcutRow}>
+                <span className={styles.shortcutLead}>
+                  <span className={styles.shortcutIconWrap}>
+                    <UtensilsShortcutIcon className={styles.shortcutIcon} />
+                  </span>
+                  <span className={styles.shortcutText}>
+                    <span className={styles.shortcutTitle}>Équipements</span>
+                    <span className={styles.shortcutMeta}>
+                      {(activeHousehold.excludedUtensils?.length ?? 0) === 0
+                        ? "Tous disponibles"
+                        : `${activeHousehold.excludedUtensils!.length} absent${activeHousehold.excludedUtensils!.length > 1 ? "s" : ""}`}
+                    </span>
+                  </span>
+                </span>
+                <span className={styles.shortcutTrail}>
+                  <ChevronRightIcon className={styles.shortcutChevron} />
+                </span>
+              </Link>
             </div>
           </section>
 
-          <HouseholdEquipmentCard
-            recipes={recipes}
-            excludedUtensils={activeHousehold.excludedUtensils ?? []}
-            disabled={!isOnline || needsHousehold}
-            onSave={async (next) => {
-              await updateHouseholdEquipment(next);
-            }}
-          />
-
-          {client && user ? (
-            <>
-              {/* 3. Carte Membres & Invitation */}
-              <section className={styles.card}>
-                <div className={styles.cardHead}>
-                  <h2 className={styles.cardTitle}>Membres &amp; invitation</h2>
-                  {members.length > 0 ? (
-                    <span className={styles.countPill}>{members.length}</span>
-                  ) : null}
-                </div>
-
-                {members.length > 0 ? (
-                  <ul className={styles.memberList}>
-                    {members.map((member) => {
-                      const isSelf = member.userId === user.id;
-                      const effectiveFirstName =
-                        isSelf && profile ? profile.firstName || member.firstName : member.firstName;
-                      const effectiveAvatarUrl =
-                        isSelf && profile ? profile.avatarUrl : member.avatarUrl;
-                      const displayName = formatMemberDisplayName({
-                        firstName: effectiveFirstName,
-                        email: member.email,
-                      });
-                      const showEmailSub =
-                        Boolean(member.email) &&
-                        displayName.toLowerCase() !== member.email?.toLowerCase();
-                      return (
-                        <li key={member.userId} className={styles.memberRow}>
-                          <div className={styles.memberLead}>
-                            <ProfileAvatar
-                              avatarUrl={effectiveAvatarUrl}
-                              firstName={effectiveFirstName}
-                              size="sm"
-                            />
-                            <div className={styles.memberIdentity}>
-                              <div className={styles.memberNameRow}>
-                                <span className={styles.memberName}>{displayName}</span>
-                                {isSelf ? <span className={styles.selfTag}>Vous</span> : null}
-                              </div>
-                              {showEmailSub ? (
-                                <span className={styles.memberEmail}>{member.email}</span>
-                              ) : null}
-                            </div>
-                          </div>
-                          <span className={styles.roleBadge}>
-                            {member.role === "owner" ? "Propriétaire" : "Membre"}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className={styles.meta}>
-                    {membersLoading && isOnline
-                      ? "Chargement des membres…"
-                      : !isOnline
-                        ? "Membres indisponibles hors ligne."
-                        : "Aucun membre à afficher."}
-                  </p>
-                )}
-
-                {isOwner ? (
-                  <button
-                    type="button"
-                    className={`${styles.primaryBtn} ${styles.fullWidthBtn}`}
-                    disabled={mutationsDisabled}
-                    onClick={() => void handleOpenInviteSheet()}
-                  >
-                    Inviter dans ce foyer
-                  </button>
-                ) : null}
-              </section>
-
-              {/* 4. Carte Paramètres du foyer */}
-              <section className={styles.card}>
-                <h2 className={styles.cardTitle}>Paramètres du foyer</h2>
-
-                {editingName ? (
-                  <form onSubmit={handleRenameSubmit} className={styles.formStack} noValidate>
-                    <label htmlFor="rename-household-input" className={styles.label}>
-                      Nouveau nom du foyer
-                    </label>
-                    <div className={styles.formRow}>
-                      <input
-                        ref={renameInputRef}
-                        id="rename-household-input"
-                        name="renameHousehold"
-                        type="text"
-                        autoComplete="off"
-                        aria-invalid={Boolean(renameError)}
-                        aria-describedby={renameError ? "rename-error" : undefined}
-                        value={renameValue}
-                        onChange={(e) => {
-                          setRenameValue(e.target.value);
-                          if (renameError) setRenameError(null);
-                        }}
-                        placeholder="Ex. Maison…"
-                        className={styles.input}
-                        disabled={busy}
-                      />
-                      <button type="submit" className={styles.secondaryBtn} disabled={busy}>
-                        {busyAction === "rename" ? "Enregistrement…" : "Enregistrer"}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.ghostBtn}
-                        disabled={busy}
-                        onClick={() => {
-                          setEditingName(false);
-                          setRenameError(null);
-                        }}
-                      >
-                        Annuler
-                      </button>
-                    </div>
-                    {renameError ? (
-                      <p id="rename-error" className={styles.error} role="alert">
-                        {renameError}
-                      </p>
-                    ) : null}
-                  </form>
-                ) : confirmDanger ? (
-                  <div className={styles.confirmBox}>
-                    <p className={styles.meta}>
-                      {confirmDanger === "delete"
-                        ? `Supprimer définitivement « ${activeHousehold.name} » et ses favoris/stock ?`
-                        : `Quitter « ${activeHousehold.name} » ? Vous pourrez revenir avec son code.`}
-                    </p>
-                    <div className={styles.actionsRow}>
-                      <button
-                        type="button"
-                        className={styles.dangerBtn}
-                        disabled={busy}
-                        onClick={() => void handleConfirmDanger()}
-                      >
-                        {busyAction === "danger"
-                          ? confirmDanger === "delete"
-                            ? "Suppression…"
-                            : "En cours…"
-                          : confirmDanger === "delete"
-                            ? "Confirmer la suppression"
-                            : "Confirmer"}
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.secondaryBtn}
-                        disabled={busy}
-                        onClick={() => setConfirmDanger(null)}
-                      >
-                        Annuler
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className={styles.settingsList}>
-                    {isOwner ? (
-                      <button
-                        type="button"
-                        className={styles.settingRow}
-                        disabled={mutationsDisabled}
-                        onClick={() => {
-                          setRenameValue(activeHousehold.name);
-                          setRenameError(null);
-                          setEditingName(true);
-                        }}
-                      >
-                        <span className={styles.settingLabel}>
-                          <PencilIcon className={styles.settingIcon} />
-                          <span>Renommer le foyer</span>
-                        </span>
-                        <span className={styles.settingHint}>{activeHousehold.name}</span>
-                      </button>
-                    ) : null}
-
-                    {canDelete ? (
-                      <button
-                        type="button"
-                        className={`${styles.settingRow} ${styles.settingDanger}`}
-                        disabled={mutationsDisabled}
-                        onClick={() => setConfirmDanger("delete")}
-                      >
-                        <span>Supprimer « {activeHousehold.name} »</span>
-                      </button>
-                    ) : !isOwner ? (
-                      <button
-                        type="button"
-                        className={`${styles.settingRow} ${styles.settingDanger}`}
-                        disabled={mutationsDisabled}
-                        onClick={() => setConfirmDanger("leave")}
-                      >
-                        <span>Quitter « {activeHousehold.name} »</span>
-                      </button>
-                    ) : null}
-                  </div>
-                )}
-
-                {actionError ? (
-                  <p className={styles.error} role="alert">
-                    {actionError}
-                  </p>
-                ) : null}
-              </section>
-            </>
-          ) : (
+          {!client || !user ? (
             <section className={styles.card}>
               <p className={styles.meta}>
                 Mode local actif (Supabase non configuré). Les fonctionnalités multi-foyers
                 nécessitent une connexion cloud.
               </p>
             </section>
-          )}
+          ) : null}
         </>
       )}
 
-      {/* BottomSheet : Switcher de foyers / Créer / Rejoindre */}
+      {/* BottomSheet : Switcher de foyers / Créer / Rejoindre / Modifier */}
       <BottomSheet
         open={switcherOpen}
         onClose={closeSwitcher}
-        title={switcherTitle}
+        title={switcherView === "edit" ? `Gérer « ${activeHousehold.name} »` : switcherTitle}
         footer={
           switcherView === "list" ? (
-            <div className={styles.sheetFooterSplit}>
+            pendingHouseholdId && pendingHouseholdId !== activeHousehold.id ? (
               <button
                 type="button"
-                className={styles.secondaryBtn}
-                disabled={mutationsDisabled}
+                className={`${styles.primaryBtn} ${styles.fullWidthBtn}`}
+                onClick={closeSwitcher}
+              >
+                Passer à ce foyer
+              </button>
+            ) : (
+              <div className={styles.sheetFooterSplit}>
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  disabled={mutationsDisabled}
+                  onClick={() => {
+                    setCreateError(null);
+                    setSwitcherView("create");
+                  }}
+                >
+                  + Créer un foyer
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondaryBtn}
+                  disabled={mutationsDisabled}
+                  onClick={() => {
+                    setJoinError(null);
+                    setJoinInfo(null);
+                    setSwitcherView("join");
+                  }}
+                >
+                  Rejoindre un foyer
+                </button>
+              </div>
+            )
+          ) : switcherView === "edit" && isOwner ? (
+            <div className={styles.sheetFooterBetween}>
+              <button
+                type="button"
+                className={styles.ghostBtn}
                 onClick={() => {
-                  setCreateError(null);
-                  setSwitcherView("create");
+                  setEditingName(false);
+                  setConfirmDanger(null);
+                  setActionError(null);
+                  setRenameError(null);
+                  setSwitcherView("list");
                 }}
               >
-                + Créer un foyer
+                ← Retour
               </button>
               <button
                 type="button"
-                className={styles.secondaryBtn}
+                className={styles.dangerTextLink}
                 disabled={mutationsDisabled}
-                onClick={() => {
-                  setJoinError(null);
-                  setJoinInfo(null);
-                  setSwitcherView("join");
-                }}
+                onClick={() => setConfirmDanger("delete")}
               >
-                Rejoindre un foyer
+                Supprimer ce foyer
               </button>
             </div>
           ) : (
             <button
               type="button"
               className={styles.ghostBtn}
-              onClick={() => setSwitcherView("list")}
+              onClick={() => {
+                setEditingName(false);
+                setConfirmDanger(null);
+                setActionError(null);
+                setRenameError(null);
+                setSwitcherView("list");
+              }}
             >
               ← Retour
             </button>
@@ -723,28 +578,236 @@ export function HouseholdPage() {
         {switcherView === "list" ? (
           <div className={styles.householdList} role="list">
             {households.map((h) => {
-              const isSelected = h.id === activeHousehold.id;
+              const selectedId = pendingHouseholdId ?? activeHousehold.id;
+              const isSelected = h.id === selectedId;
               return (
-                <button
+                <div
                   key={h.id}
-                  type="button"
                   role="listitem"
                   className={`${styles.householdOption} ${isSelected ? styles.householdOptionActive : ""}`}
-                  onClick={() => {
-                    void switchHousehold(h.id);
-                    closeSwitcher();
-                  }}
                 >
-                  <div className={styles.householdOptionInfo}>
-                    <span className={styles.householdOptionName}>{h.name}</span>
-                    <span className={styles.meta}>
-                      {h.role === "owner" ? "Propriétaire" : "Membre"}
-                    </span>
-                  </div>
-                  {isSelected ? <CheckIcon className={styles.activeCheck} /> : null}
-                </button>
+                  <button
+                    type="button"
+                    style={{
+                      flex: 1,
+                      border: "none",
+                      background: "transparent",
+                      padding: 0,
+                      textAlign: "left",
+                      cursor: "pointer",
+                      color: "inherit",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 10,
+                    }}
+                    onClick={() => {
+                      setPendingHouseholdId(h.id);
+                    }}
+                  >
+                    <div className={styles.householdOptionInfo}>
+                      <span className={styles.householdOptionName}>{h.name}</span>
+                      <span className={styles.meta}>
+                        {h.role === "owner" ? "Propriétaire" : "Membre"}
+                      </span>
+                    </div>
+                  </button>
+                  {isSelected && client && user ? (
+                    <button
+                      type="button"
+                      className={styles.ghostBtn}
+                      aria-label={`Modifier ${h.name}`}
+                      disabled={mutationsDisabled}
+                      style={{ minWidth: 44, padding: 8 }}
+                      onClick={() => {
+                        setRenameValue(activeHousehold.name);
+                        setRenameError(null);
+                        setActionError(null);
+                        setConfirmDanger(null);
+                        setEditingName(false);
+                        setSwitcherView("edit");
+                      }}
+                    >
+                      <SlidersHorizontalIcon className={styles.settingIcon} />
+                    </button>
+                  ) : null}
+                </div>
               );
             })}
+          </div>
+        ) : switcherView === "edit" ? (
+          <div className={styles.formStack}>
+            {isOwner ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  renameInputRef.current?.blur();
+                  void handleRenameSubmit(e);
+                }}
+                className={styles.formStack}
+                noValidate
+              >
+                <label htmlFor="rename-household-input" className={styles.label}>
+                  Nom du foyer
+                </label>
+                <input
+                  ref={renameInputRef}
+                  id="rename-household-input"
+                  name="renameHousehold"
+                  type="text"
+                  autoComplete="off"
+                  enterKeyHint="done"
+                  aria-invalid={Boolean(renameError)}
+                  aria-describedby={renameError ? "rename-error" : undefined}
+                  value={renameValue}
+                  onChange={(e) => {
+                    setRenameValue(e.target.value);
+                    if (renameError) setRenameError(null);
+                  }}
+                  onBlur={() => {
+                    const trimmed = renameValue.trim();
+                    if (!trimmed || trimmed === activeHousehold.name.trim() || mutationsDisabled) {
+                      return;
+                    }
+                    void renameHousehold(activeHousehold.id, trimmed)
+                      .then(() => {
+                        setRenameValue(trimmed);
+                        setRenameError(null);
+                      })
+                      .catch((err) => {
+                        setRenameError(
+                          err instanceof Error
+                            ? err.message
+                            : "Impossible de renommer le foyer."
+                        );
+                      });
+                  }}
+                  placeholder="Ex. Maison…"
+                  className={styles.input}
+                  disabled={mutationsDisabled}
+                />
+                {renameError ? (
+                  <p id="rename-error" className={styles.error} role="alert">
+                    {renameError}
+                  </p>
+                ) : null}
+              </form>
+            ) : null}
+
+            <div className={styles.formStack} style={{ marginTop: 8 }}>
+              <div className={styles.cardHead}>
+                <h3 className={styles.label} style={{ margin: 0 }}>
+                  Membres &amp; invitation
+                </h3>
+                {members.length > 0 ? (
+                  <span className={styles.countPill}>{members.length}</span>
+                ) : null}
+              </div>
+
+              {members.length > 0 ? (
+                <ul className={styles.memberList}>
+                  {members.map((member) => {
+                    const isSelf = member.userId === user?.id;
+                    const effectiveFirstName =
+                      isSelf && profile ? profile.firstName || member.firstName : member.firstName;
+                    const effectiveAvatarUrl =
+                      isSelf && profile ? profile.avatarUrl : member.avatarUrl;
+                    const displayName = formatMemberDisplayName({
+                      firstName: effectiveFirstName,
+                      email: member.email,
+                    });
+                    const showEmailSub =
+                      Boolean(member.email) &&
+                      displayName.toLowerCase() !== member.email?.toLowerCase();
+                    return (
+                      <li key={member.userId} className={styles.memberRow}>
+                        <div className={styles.memberLead}>
+                          <ProfileAvatar
+                            avatarUrl={effectiveAvatarUrl}
+                            firstName={effectiveFirstName}
+                            size="sm"
+                          />
+                          <div className={styles.memberIdentity}>
+                            <div className={styles.memberNameRow}>
+                              <span className={styles.memberName}>{displayName}</span>
+                              {isSelf ? <span className={styles.selfTag}>Vous</span> : null}
+                            </div>
+                            {showEmailSub ? (
+                              <span className={styles.memberEmail}>{member.email}</span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <span className={styles.roleBadge}>
+                          {member.role === "owner" ? "Propriétaire" : "Membre"}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className={styles.meta}>
+                  {membersLoading && isOnline
+                    ? "Chargement des membres…"
+                    : !isOnline
+                      ? "Membres indisponibles hors ligne."
+                      : "Aucun membre à afficher."}
+                </p>
+              )}
+
+              {isOwner ? (
+                <button
+                  type="button"
+                  className={`${styles.primaryBtn} ${styles.fullWidthBtn}`}
+                  disabled={mutationsDisabled}
+                  onClick={() => void handleOpenInviteSheet()}
+                >
+                  Inviter dans ce foyer
+                </button>
+              ) : null}
+            </div>
+
+            {!isOwner ? (
+              confirmDanger === "leave" ? (
+                <div className={styles.confirmBox}>
+                  <p className={styles.meta}>
+                    Quitter « {activeHousehold.name} » ? Vous pourrez revenir avec son code.
+                  </p>
+                  <div className={styles.actionsRow}>
+                    <button
+                      type="button"
+                      className={styles.dangerBtn}
+                      disabled={busy}
+                      onClick={() => void handleConfirmDanger()}
+                    >
+                      {busyAction === "danger" ? "En cours…" : "Confirmer"}
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.secondaryBtn}
+                      disabled={busy}
+                      onClick={() => setConfirmDanger(null)}
+                    >
+                      Annuler
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className={`${styles.settingRow} ${styles.settingDanger}`}
+                  disabled={mutationsDisabled}
+                  onClick={() => setConfirmDanger("leave")}
+                >
+                  <span>Quitter « {activeHousehold.name} »</span>
+                </button>
+              )
+            ) : null}
+
+            {actionError ? (
+              <p className={styles.error} role="alert">
+                {actionError}
+              </p>
+            ) : null}
           </div>
         ) : switcherView === "create" ? (
           <form onSubmit={handleCreateHousehold} className={styles.formStack} noValidate>
@@ -882,6 +945,48 @@ export function HouseholdPage() {
         {inviteError ? (
           <p className={styles.error} role="alert">
             {inviteError}
+          </p>
+        ) : null}
+      </BottomSheet>
+
+      <BottomSheet
+        open={confirmDanger === "delete" && isOwner}
+        onClose={() => {
+          if (!busy) setConfirmDanger(null);
+        }}
+        title={`Supprimer « ${activeHousehold.name} » ?`}
+        footer={
+          <div className={styles.sheetFooterSplit}>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              disabled={busy}
+              onClick={() => setConfirmDanger(null)}
+            >
+              Annuler
+            </button>
+            <button
+              type="button"
+              className={styles.secondaryBtn}
+              style={{
+                background: "var(--coral)",
+                borderColor: "var(--coral)",
+                color: "#ffffff",
+              }}
+              disabled={busy}
+              onClick={() => void handleConfirmDanger()}
+            >
+              {busyAction === "danger" ? "Suppression…" : "Supprimer"}
+            </button>
+          </div>
+        }
+      >
+        <p className={styles.meta} style={{ margin: 0 }}>
+          Cette action supprimera définitivement le foyer et ses données partagées (stock, favoris et notes).
+        </p>
+        {actionError ? (
+          <p className={styles.error} role="alert" style={{ marginTop: 12 }}>
+            {actionError}
           </p>
         ) : null}
       </BottomSheet>

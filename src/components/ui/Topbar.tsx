@@ -1,7 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import type { UserProfile } from "../../domain/models/household";
 import { PopoteLogoMark } from "./Icons";
-import { ProfileAvatar } from "./ProfileAvatar";
 import styles from "./Topbar.module.css";
 
 interface TopbarProps {
@@ -9,12 +8,13 @@ interface TopbarProps {
   hasUnreadWhatsNew?: boolean;
 }
 
-export function Topbar({ profile = null, hasUnreadWhatsNew = false }: TopbarProps) {
+export function Topbar({ hasUnreadWhatsNew = false }: TopbarProps) {
   const { pathname } = useLocation();
   const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
   const isHouseholdPage = pathname === "/foyer";
-  const isHouseholdSection = isHouseholdPage || pathname === "/stock";
-  const isProfileRoute = pathname === "/profil";
+  const isHouseholdSection =
+    isHouseholdPage || pathname === "/stock" || pathname.startsWith("/foyer/");
+  const isProfileRoute = pathname.startsWith("/profil");
 
   return (
     <header className={styles.topbar}>
@@ -48,13 +48,31 @@ export function Topbar({ profile = null, hasUnreadWhatsNew = false }: TopbarProp
             aria-current={isProfileRoute ? "page" : undefined}
             className={`${styles.profileLink} ${isProfileRoute ? styles.profileLinkActive : ""}`}
           >
-            <ProfileAvatar
-              avatarUrl={profile?.avatarUrl}
-              firstName={profile?.firstName}
-              size="md"
-              hasUnreadDot={hasUnreadWhatsNew}
-              className={styles.profileAvatar}
-            />
+            <span className={styles.profileIconWrap}>
+              <svg
+                className={styles.profileIcon}
+                viewBox="0 0 28 28"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <g className={styles.profileIconGroup}>
+                  <circle className={styles.profileIconFill} cx="14" cy="10" r="4.5" />
+                  <path className={styles.profileIconFill} d="M6.5 23a7.5 7.5 0 0 1 15 0" />
+                  <path
+                    className={styles.profileSmile}
+                    d="M12.3 10.7c.45.55 1 .8 1.7.8s1.25-.25 1.7-.8"
+                    strokeWidth={1.5}
+                  />
+                </g>
+              </svg>
+              {hasUnreadWhatsNew ? (
+                <span className={styles.profileUnreadDot} aria-label="Nouveautés non lues" />
+              ) : null}
+            </span>
           </Link>
         </div>
       </div>

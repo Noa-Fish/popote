@@ -281,6 +281,8 @@ export function RecipesCatalogPage() {
       <ActiveFilterChips
         filters={filters}
         ingredientCatalog={ingredientCatalog}
+        currentUserAvatarUrl={profile?.avatarUrl}
+        currentUserFirstName={profile?.firstName}
         myTastesActive={effectivePrefs.myTastesActive}
         activeMemberTastes={activeMemberTastes}
         onDisableMyTastes={toggleIgnoreMyTastes}
@@ -359,11 +361,11 @@ export function RecipesCatalogPage() {
         matchingCount={filteredRecipes.length}
         filters={filters}
         ingredientCatalog={ingredientCatalog}
+        currentUserAvatarUrl={profile?.avatarUrl}
+        currentUserFirstName={profile?.firstName}
         myTastesActive={effectivePrefs.myTastesActive}
         hasMyTastesConfigured={effectivePrefs.hasMyTastesConfigured}
         otherMembersWithTastes={effectivePrefs.otherMembersWithTastes}
-        householdExcludedUtensilsCount={excludedEquipmentCount}
-        needsHousehold={needsHousehold}
         onAddIngredient={addIngredientFilter}
         onRemoveIngredient={removeIngredientFilter}
         onAddExcludedIngredient={addExcludedIngredientFilter}

@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import { formatMemberDisplayName, type HouseholdMember } from "../../../domain/models/household";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
@@ -8,6 +9,8 @@ import styles from "./ActiveFilterChips.module.css";
 interface ActiveFilterChipsProps {
   filters: RecipeFilterState;
   ingredientCatalog: Map<string, CatalogIngredient>;
+  currentUserAvatarUrl?: string | null;
+  currentUserFirstName?: string | null;
   myTastesActive?: boolean;
   activeMemberTastes?: HouseholdMember[];
   onDisableMyTastes?: () => void;
@@ -23,6 +26,8 @@ interface ActiveFilterChipsProps {
 export function ActiveFilterChips({
   filters,
   ingredientCatalog,
+  currentUserAvatarUrl,
+  currentUserFirstName,
   myTastesActive = false,
   activeMemberTastes = [],
   onDisableMyTastes,
@@ -50,34 +55,49 @@ export function ActiveFilterChips({
     <section className={styles.bar} aria-label="Filtres actifs">
       <div className={styles.chips}>
         {myTastesActive && onDisableMyTastes ? (
-          <span className={`${styles.chip} ${styles.chipTastes}`}>
-            <span>Mes goûts</span>
-            <button
-              type="button"
-              className={styles.removeBtn}
-              onClick={onDisableMyTastes}
-              aria-label="Désactiver mes goûts"
-            >
-              ✕
-            </button>
-          </span>
+          <button
+            type="button"
+            className={styles.avatarChipBtn}
+            onClick={onDisableMyTastes}
+            title={currentUserFirstName?.trim() || "Mes goûts"}
+            aria-label="Désactiver mes goûts"
+          >
+            <ProfileAvatar
+              avatarUrl={currentUserAvatarUrl}
+              firstName={currentUserFirstName || "Moi"}
+              size="sm"
+            />
+          </button>
         ) : null}
 
         {activeMemberTastes.map((member) => {
           const name = formatMemberDisplayName(member);
-          return (
-            <span key={`member-${member.userId}`} className={`${styles.chip} ${styles.chipTastes}`}>
-              <span>Goûts : {name}</span>
-              {onRemoveMemberTastes ? (
-                <button
-                  type="button"
-                  className={styles.removeBtn}
-                  onClick={() => onRemoveMemberTastes(member.userId)}
-                  aria-label={`Retirer les goûts de ${name}`}
-                >
-                  ✕
-                </button>
-              ) : null}
+          return onRemoveMemberTastes ? (
+            <button
+              key={`member-${member.userId}`}
+              type="button"
+              className={styles.avatarChipBtn}
+              onClick={() => onRemoveMemberTastes(member.userId)}
+              title={name}
+              aria-label={`Retirer les goûts de ${name}`}
+            >
+              <ProfileAvatar
+                avatarUrl={member.avatarUrl}
+                firstName={member.firstName || name}
+                size="sm"
+              />
+            </button>
+          ) : (
+            <span
+              key={`member-${member.userId}`}
+              className={styles.avatarChipBtn}
+              title={name}
+            >
+              <ProfileAvatar
+                avatarUrl={member.avatarUrl}
+                firstName={member.firstName || name}
+                size="sm"
+              />
             </span>
           );
         })}

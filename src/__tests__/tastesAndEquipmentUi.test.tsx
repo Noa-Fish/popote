@@ -72,36 +72,33 @@ function makeRecipe(id: string, utensils: string[]): Recipe {
 }
 
 describe("ProfileTastesCard", () => {
-  it("toggles habits, adds free-text and catalog excluded ingredients, and disables controls offline", async () => {
+  it("shows diets summary link, adds free-text and catalog excluded ingredients, and disables controls offline", async () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const catalog = makeCatalog();
 
     const { rerender } = render(
-      <ProfileTastesCard
-        dietHabits={["vegetarian"]}
-        excludedIngredients={["Coriandre"]}
-        ingredientCatalog={catalog}
-        onSave={onSave}
-      />
+      <MemoryRouter>
+        <ProfileTastesCard
+          dietHabits={["vegetarian"]}
+          excludedIngredients={["Coriandre"]}
+          ingredientCatalog={catalog}
+          onSave={onSave}
+        />
+      </MemoryRouter>
     );
 
-    const vegBtn = screen.getByRole("button", { name: "Végétarien" });
-    expect(vegBtn).toHaveAttribute("aria-pressed", "true");
-
-    fireEvent.click(screen.getByRole("button", { name: "Sans gluten" }));
-    await waitFor(() => {
-      expect(onSave).toHaveBeenCalledWith({
-        dietHabits: ["vegetarian", "glutenFree"],
-        excludedIngredients: ["Coriandre"],
-      });
-    });
+    expect(screen.getByRole("link", { name: /Régimes alimentaires/i })).toHaveAttribute(
+      "href",
+      "/profil/regimes"
+    );
+    expect(screen.getByText("Végétarien")).toBeInTheDocument();
 
     const input = screen.getByLabelText(/ingrédients à éviter/i);
     fireEvent.change(input, { target: { value: "Céleri" } });
     fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => {
       expect(onSave).toHaveBeenLastCalledWith({
-        dietHabits: ["vegetarian", "glutenFree"],
+        dietHabits: ["vegetarian"],
         excludedIngredients: ["Coriandre", "Céleri"],
       });
     });
@@ -109,42 +106,46 @@ describe("ProfileTastesCard", () => {
     fireEvent.click(screen.getByRole("button", { name: /retirer coriandre/i }));
     await waitFor(() => {
       expect(onSave).toHaveBeenLastCalledWith({
-        dietHabits: ["vegetarian", "glutenFree"],
+        dietHabits: ["vegetarian"],
         excludedIngredients: ["Céleri"],
       });
     });
 
     rerender(
-      <ProfileTastesCard
-        dietHabits={["vegetarian"]}
-        excludedIngredients={["Coriandre"]}
-        ingredientCatalog={catalog}
-        disabled
-        onSave={onSave}
-      />
+      <MemoryRouter>
+        <ProfileTastesCard
+          dietHabits={["vegetarian"]}
+          excludedIngredients={["Coriandre"]}
+          ingredientCatalog={catalog}
+          disabled
+          onSave={onSave}
+        />
+      </MemoryRouter>
     );
-    expect(screen.getByRole("button", { name: "Végétarien" })).toBeDisabled();
     expect(screen.getByLabelText(/ingrédients à éviter/i)).toBeDisabled();
   });
 
   it("rolls back optimistic change and displays error when onSave rejects", async () => {
     const onSave = vi.fn().mockRejectedValue(new Error("Erreur réseau"));
     render(
-      <ProfileTastesCard
-        dietHabits={[]}
-        excludedIngredients={[]}
-        ingredientCatalog={makeCatalog()}
-        onSave={onSave}
-      />
+      <MemoryRouter>
+        <ProfileTastesCard
+          dietHabits={[]}
+          excludedIngredients={[]}
+          ingredientCatalog={makeCatalog()}
+          onSave={onSave}
+        />
+      </MemoryRouter>
     );
 
-    const veganBtn = screen.getByRole("button", { name: "Vegan" });
-    fireEvent.click(veganBtn);
+    const input = screen.getByLabelText(/ingrédients à éviter/i);
+    fireEvent.change(input, { target: { value: "Céleri" } });
+    fireEvent.keyDown(input, { key: "Enter" });
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Erreur réseau");
     });
-    expect(veganBtn).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Céleri")).not.toBeInTheDocument();
   });
 });
 
@@ -193,7 +194,7 @@ describe("FilterBottomSheet & ActiveFilterChips", () => {
     excludedIngredients: [],
   };
 
-  it("shows personal tastes, household members, read-only equipment link to /foyer without toggle, and zero nutrition controls", () => {
+  it("shows personal tastes, household members, no equipment block, and zero nutrition controls", () => {
     const onToggleIgnoreMyTastes = vi.fn();
     const onToggleMemberTastes = vi.fn();
 
@@ -208,7 +209,6 @@ describe("FilterBottomSheet & ActiveFilterChips", () => {
           myTastesActive
           hasMyTastesConfigured
           otherMembersWithTastes={[alex]}
-          householdExcludedUtensilsCount={2}
           onAddIngredient={vi.fn()}
           onRemoveIngredient={vi.fn()}
           onAddExcludedIngredient={vi.fn()}
@@ -233,18 +233,8 @@ describe("FilterBottomSheet & ActiveFilterChips", () => {
     fireEvent.click(alexBtn);
     expect(onToggleMemberTastes).toHaveBeenCalledWith("u-alex");
 
-    expect(screen.getByRole("link", { name: "Modifier dans Profil" })).toHaveAttribute(
-      "href",
-      "/profil"
-    );
-    expect(screen.getByText("2 équipements exclus automatiquement")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Modifier dans Foyer" })).toHaveAttribute(
-      "href",
-      "/foyer"
-    );
-
-    // No toggle button to disable household equipment and no nutrition controls
-    expect(screen.queryByRole("button", { name: /équipement/i })).not.toBeInTheDocument();
+    // No equipment block and no nutrition controls
+    expect(screen.queryByText(/équipements du foyer/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/kcal|protéines|calories/i)).not.toBeInTheDocument();
   });
 

@@ -12,7 +12,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   flex-wrap: wrap;
 }
 
@@ -25,23 +25,17 @@
 .inlineLink {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: 32px;
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--coral);
   text-decoration: none;
   border-radius: var(--radius-sm);
-  padding: 2px 4px;
+  padding: 0 4px;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--dur-micro) var(--ease-out),
     color var(--dur-micro) var(--ease-out);
-}
-
-@media (max-width: 767px) {
-  .inlineLink {
-    min-height: 44px;
-  }
 }
 
 @media (hover: hover) {
@@ -59,6 +53,95 @@
   margin: 0;
   font-size: 0.82rem;
   color: var(--muted);
+}
+
+.memberRow {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 10px;
+  padding: 0;
+}
+
+.memberRow::-webkit-scrollbar {
+  display: none;
+}
+
+.memberBtn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  width: 62px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-micro) var(--ease-out);
+}
+
+.memberBtn:active {
+  transform: scale(0.95);
+}
+
+.memberAvatarRing {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  opacity: 0.55;
+  transition: border-color var(--dur-micro) var(--ease-out),
+    opacity var(--dur-micro) var(--ease-out);
+}
+
+.memberBtnActive .memberAvatarRing {
+  border-color: var(--espresso);
+  opacity: 1;
+}
+
+.memberName {
+  max-width: 100%;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.memberBtnActive .memberName {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.guestAddCircle {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1.5px dashed var(--border-hover);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: 1.2rem;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out),
+    background-color var(--dur-micro) var(--ease-out);
+}
+
+.guestAddCircleActive {
+  border-style: solid;
+  border-color: var(--espresso);
+  background: var(--espresso-tint);
+  color: var(--espresso);
 }
 
 .equipmentRow {
@@ -132,6 +215,82 @@
   background: var(--espresso);
   color: #ffffff;
   border-color: var(--espresso);
+}
+
+.chipOptKale {
+  background: var(--kale);
+  color: #ffffff;
+  border-color: var(--kale);
+}
+
+.groupHeader label {
+  margin-bottom: 0;
+}
+
+.modeSwitch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.modeBtn {
+  min-height: 30px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--dur-micro) var(--ease-out),
+    color var(--dur-micro) var(--ease-out);
+}
+
+@media (max-width: 767px) {
+  .modeBtn {
+    min-height: 34px;
+    padding: 0 13px;
+  }
+}
+
+.modeBtnActive {
+  background: var(--espresso);
+  color: #ffffff;
+}
+
+.modeBtnExclude {
+  background: var(--coral-soft);
+  color: var(--danger-text);
+}
+
+.scrollChips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 -2px;
+  padding: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.scrollChips::-webkit-scrollbar {
+  display: none;
+}
+
+.scrollChips > * {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.group .scrollChips:last-child {
+  margin-top: 8px;
 }
 
 .selectedChips {

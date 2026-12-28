@@ -2,12 +2,21 @@ import type { ReleaseNote, UpcomingItem } from "../domain/models/whatsNew";
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-28-profil-gouts-equipements",
+    date: "28 déc.",
+    icon: "✨",
+    tone: "coral",
+    title: "Profil, goûts & équipements",
+    badge: "Nouveau",
+    summary:
+      "Personnalisez vos régimes, vos allergies et vos appareils de cuisine pour des recettes adaptées à votre foyer.",
+  },
+  {
     id: "2026-12-22-pwa-updates",
     date: "22 déc.",
     icon: "📲",
     tone: "coral",
     title: "Installation & espace Nouveautés",
-    badge: "Nouveau",
     summary:
       "Ajoutez Popote sur votre écran d'accueil, votez sur les prochaines idées et proposez vos envies ou bugs.",
   },
@@ -41,24 +50,6 @@ export const RELEASES: ReleaseNote[] = [
 ];
 
 export const UPCOMING_ITEMS: UpcomingItem[] = [
-  {
-    id: "profil-foyer-split",
-    icon: "👤",
-    tone: "espresso",
-    stage: "Prochainement",
-    title: "Profil, photo & gestion du foyer",
-    description:
-      "Votre profil perso (photo, prénom), la gestion des rôles du foyer et la possibilité d'inviter vos proches.",
-  },
-  {
-    id: "e4-tastes-equipment",
-    icon: "🌶️",
-    tone: "coral",
-    stage: "Bientôt",
-    title: "Goûts, équipements & nutrition",
-    description:
-      "Filtrez selon vos régimes, allergies, ustensiles de cuisine et valeurs nutritionnelles.",
-  },
   {
     id: "e5-home-carousels",
     icon: "✨",

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRightIcon } from "../../../components/ui/Icons";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import type { UserTastes } from "../../../domain/models/preferences";
@@ -25,126 +27,100 @@ export function ProfileTastesCard({
 }: ProfileTastesCardProps) {
   const [localHabits, setLocalHabits] = useState<HabitKey[]>(dietHabits);
   const [localExcluded, setLocalExcluded] = useState<string[]>(excludedIngredients);
-  const [saving, setSaving] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const savedTimerRef = useRef<number | null>(null);
+  const latestRef = useRef<UserTastes>({ dietHabits, excludedIngredients });
+  const committedRef = useRef<UserTastes>({ dietHabits, excludedIngredients });
+  const pendingRef = useRef(0);
+  const seqRef = useRef(0);
 
   const habitsKey = dietHabits.join("|");
   const excludedKey = excludedIngredients.join("|");
 
   useEffect(() => {
+    if (pendingRef.current > 0) return;
+    const synced = { dietHabits, excludedIngredients };
+    latestRef.current = synced;
+    committedRef.current = synced;
     setLocalHabits(dietHabits);
     setLocalExcluded(excludedIngredients);
     // Sync only when prop contents change to avoid reverting optimistic state on save completion.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [habitsKey, excludedKey]);
 
-  useEffect(() => {
-    return () => {
-      if (savedTimerRef.current !== null) {
-        window.clearTimeout(savedTimerRef.current);
-      }
-    };
-  }, []);
-
-  const controlsDisabled = disabled || saving;
-
   async function persist(next: UserTastes) {
-    const prevHabits = localHabits;
-    const prevExcluded = localExcluded;
+    latestRef.current = next;
     setLocalHabits(next.dietHabits);
     setLocalExcluded(next.excludedIngredients);
-    setSaving(true);
-    setSavedNotice(false);
     setError(null);
+    const seq = ++seqRef.current;
+    pendingRef.current += 1;
 
     try {
       await onSave(next);
-      setSavedNotice(true);
-      if (savedTimerRef.current !== null) {
-        window.clearTimeout(savedTimerRef.current);
+      if (seq === seqRef.current) {
+        committedRef.current = next;
       }
-      savedTimerRef.current = window.setTimeout(() => {
-        savedTimerRef.current = null;
-        setSavedNotice(false);
-      }, 2000);
     } catch (err) {
-      setLocalHabits(prevHabits);
-      setLocalExcluded(prevExcluded);
-      setError(
-        err instanceof Error ? err.message : "Impossible d'enregistrer vos goûts pour le moment."
-      );
+      if (seq === seqRef.current) {
+        latestRef.current = committedRef.current;
+        setLocalHabits(committedRef.current.dietHabits);
+        setLocalExcluded(committedRef.current.excludedIngredients);
+        setError(
+          err instanceof Error ? err.message : "Impossible d'enregistrer vos goûts pour le moment."
+        );
+      }
     } finally {
-      setSaving(false);
+      pendingRef.current -= 1;
     }
   }
 
-  function handleToggleHabit(habit: HabitKey) {
-    if (controlsDisabled) return;
-    const exists = localHabits.includes(habit);
-    const nextHabits = exists
-      ? localHabits.filter((h) => h !== habit)
-      : [...localHabits, habit];
-    void persist({ dietHabits: nextHabits, excludedIngredients: localExcluded });
-  }
-
   function handleAddExcluded(rawName: string) {
-    if (controlsDisabled) return;
+    if (disabled) return;
+    const current = latestRef.current;
     const trimmed = rawName.trim().slice(0, 80);
     const key = normalizeText(trimmed);
     if (!key) return;
-    const alreadyPresent = localExcluded.some((item) => normalizeText(item) === key);
+    const alreadyPresent = current.excludedIngredients.some((item) => normalizeText(item) === key);
     if (alreadyPresent) return;
     void persist({
-      dietHabits: localHabits,
-      excludedIngredients: [...localExcluded, trimmed],
+      dietHabits: current.dietHabits,
+      excludedIngredients: [...current.excludedIngredients, trimmed],
     });
   }
 
   function handleRemoveExcluded(target: string) {
-    if (controlsDisabled) return;
+    if (disabled) return;
+    const current = latestRef.current;
     const targetKey = normalizeText(target);
-    const nextExcluded = localExcluded.filter((item) => normalizeText(item) !== targetKey);
-    void persist({ dietHabits: localHabits, excludedIngredients: nextExcluded });
+    const nextExcluded = current.excludedIngredients.filter(
+      (item) => normalizeText(item) !== targetKey
+    );
+    void persist({ dietHabits: current.dietHabits, excludedIngredients: nextExcluded });
   }
+
+  const dietsSummary =
+    localHabits.length === 0
+      ? "Aucun régime"
+      : localHabits.map((h) => HABIT_LABELS[h]).join(", ");
 
   return (
     <section className={styles.card} aria-labelledby="profile-tastes-title">
-      <div className={styles.cardHead}>
-        <div>
-          <h2 id="profile-tastes-title" className={styles.cardTitle}>
-            Mes goûts &amp; allergies
-          </h2>
-          <p className={styles.meta}>
-            Appliqués automatiquement dans le catalogue (désactivables dans Filtres).
-          </p>
-        </div>
-        <span className={styles.statusSlot} aria-live="polite">
-          {saving ? "Enregistrement…" : savedNotice ? "Enregistré" : ""}
-        </span>
+      <div>
+        <h2 id="profile-tastes-title" className={styles.cardTitle}>
+          Mes goûts &amp; allergies
+        </h2>
+        <p className={styles.meta}>
+          Appliqués automatiquement dans le catalogue (désactivables dans Filtres).
+        </p>
       </div>
 
-      <div className={styles.section}>
-        <span className={styles.sectionLabel}>Régimes alimentaires</span>
-        <div className={styles.chipGroup}>
-          {(Object.entries(HABIT_LABELS) as [HabitKey, string][]).map(([key, label]) => {
-            const active = localHabits.includes(key);
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={active}
-                disabled={controlsDisabled}
-                className={`${styles.chip} ${active ? styles.chipActive : ""}`}
-                onClick={() => handleToggleHabit(key)}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <Link to="/profil/regimes" className={styles.shortcutRow}>
+        <span className={styles.shortcutText}>
+          <span className={styles.shortcutTitle}>Régimes alimentaires</span>
+          <span className={styles.shortcutMeta}>{dietsSummary}</span>
+        </span>
+        <ChevronRightIcon className={styles.shortcutChevron} />
+      </Link>
 
       <div className={styles.section}>
         <label htmlFor="profile-excluded-ingredient" className={styles.sectionLabel}>
@@ -153,7 +129,7 @@ export function ProfileTastesCard({
         <IngredientAutocomplete
           inputId="profile-excluded-ingredient"
           ingredientCatalog={ingredientCatalog}
-          disabled={controlsDisabled}
+          disabled={disabled}
           onSelect={(ing) => handleAddExcluded(ing.name)}
           onSubmitFreeText={handleAddExcluded}
           placeholder="Ex. Arachide, coriandre…"
@@ -177,7 +153,7 @@ export function ProfileTastesCard({
                   <button
                     type="button"
                     className={styles.removeBtn}
-                    disabled={controlsDisabled}
+                    disabled={disabled}
                     onClick={() => handleRemoveExcluded(item)}
                     aria-label={`Retirer ${ing?.name || item}`}
                   >

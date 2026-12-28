@@ -650,3 +650,37 @@
   border-radius: 12px;
   padding: 8px 12px;
 }
+
+.sheetFooterBetween {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.dangerTextLink {
+  min-height: 44px;
+  padding: 8px 4px;
+  border: none;
+  background: none;
+  color: var(--muted);
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .dangerTextLink:hover:not(:disabled) {
+    color: var(--danger-text);
+  }
+}
+
+.dangerTextLink:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

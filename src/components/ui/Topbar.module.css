@@ -73,19 +73,68 @@
   transform: scale(0.97);
 }
 
-.profileAvatar {
+.profileIconWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  transition: color var(--dur-micro) var(--ease-out);
+}
+
+.profileIcon {
+  width: 26px;
+  height: 26px;
+  overflow: visible;
+}
+
+.profileIconGroup {
+  transform-box: view-box;
+  transform-origin: 14px 20px;
+  transition: transform 180ms var(--ease-out);
+}
+
+.profileLinkActive .profileIconGroup {
+  transform: none;
+}
+
+.profileIconFill {
+  fill: transparent;
+  transition: fill 180ms var(--ease-out);
+}
+
+.profileSmile {
+  opacity: 0;
+  transition: opacity 180ms var(--ease-out);
+}
+
+.profileLinkActive .profileSmile {
+  opacity: 1;
+}
+
+.profileUnreadDot {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
-  transition: box-shadow var(--dur-micro) var(--ease-out);
+  background: var(--coral);
+  border: 2px solid var(--bg);
 }
 
 @media (hover: hover) {
-  .profileLink:hover .profileAvatar {
-    box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--border-hover);
+  .profileLink:hover .profileIconWrap {
+    color: var(--text);
   }
 }
 
-.profileLinkActive .profileAvatar {
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--coral);
+.profileLinkActive .profileIconWrap {
+  color: var(--coral);
+}
+
+.profileLinkActive .profileIconFill {
+  fill: var(--coral-soft);
 }
 
 @media (min-width: 768px) {

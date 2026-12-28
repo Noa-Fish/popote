@@ -9,13 +9,6 @@
   gap: 14px;
 }
 
-.cardHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
 .cardTitle {
   font-size: 1.05rem;
   font-weight: 800;
@@ -28,15 +21,6 @@
   color: var(--muted);
   margin: 0;
   line-height: 1.45;
-}
-
-.statusSlot {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--success-text);
-  white-space: nowrap;
-  min-height: 1.2em;
-  flex-shrink: 0;
 }
 
 .chipGroup {
@@ -107,6 +91,26 @@
   margin: 0;
   font-size: 0.82rem;
   color: var(--muted);
+}
+
+.toggleMoreBtn {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 6px 2px;
+  border: none;
+  background: transparent;
+  color: var(--coral);
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: hover) {
+  .toggleMoreBtn:hover {
+    text-decoration: underline;
+  }
 }
 
 .error {
