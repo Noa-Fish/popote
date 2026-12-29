@@ -501,3 +501,27 @@ $$;
 
 revoke execute on function public.list_household_members_details(uuid) from public, anon;
 grant execute on function public.list_household_members_details(uuid) to authenticated;
+
+-- App-level private invitation links (E3-S6)
+create table if not exists public.app_invites (
+  code text primary key,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  household_id uuid references public.households(id) on delete cascade,
+  label text not null default '' check (char_length(label) <= 60),
+  expires_at timestamptz default (now() + interval '24 hours'),
+  max_uses integer default 1 check (max_uses is null or max_uses > 0),
+  uses_count integer not null default 0 check (uses_count >= 0),
+  redeemed_emails text[] not null default '{}',
+  revoked boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_app_invites_created_by on public.app_invites(created_by);
+create index if not exists idx_app_invites_household_id on public.app_invites(household_id);
+
+alter table public.app_invites enable row level security;
+
+create policy "Users read their own app invites"
+  on public.app_invites for select
+  to authenticated
+  using ((select auth.uid()) = created_by);

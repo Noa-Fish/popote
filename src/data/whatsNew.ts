@@ -2,12 +2,21 @@ import type { ReleaseNote, UpcomingItem } from "../domain/models/whatsNew";
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2026-12-29-invitations",
+    date: "29 déc.",
+    icon: "💌",
+    tone: "coral",
+    title: "Invitez vos proches",
+    badge: "Nouveau",
+    summary:
+      "Générez un lien ou un QR code à partager pour inviter facilement vos proches sur Popote ou dans votre foyer.",
+  },
+  {
     id: "2026-12-28-profil-gouts-equipements",
     date: "28 déc.",
     icon: "✨",
     tone: "coral",
     title: "Profil, goûts & équipements",
-    badge: "Nouveau",
     summary:
       "Personnalisez vos régimes, vos allergies et vos appareils de cuisine pour des recettes adaptées à votre foyer.",
   },
@@ -37,15 +46,6 @@ export const RELEASES: ReleaseNote[] = [
     title: "Foyers partagés",
     summary:
       "Créez ou rejoignez un foyer par code d'invitation et passez d'un foyer à l'autre en un geste.",
-  },
-  {
-    id: "2026-12-20-recettes",
-    date: "20 déc.",
-    icon: "🍲",
-    tone: "warning",
-    title: "Recettes & mode hors ligne",
-    summary:
-      "Recherche par ingrédients, vidéos pas à pas, favoris, notes et consultation même sans réseau.",
   },
 ];
 

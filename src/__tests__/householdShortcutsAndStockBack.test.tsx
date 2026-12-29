@@ -1,5 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LOCAL_HOUSEHOLD } from "../domain/models/household";
@@ -11,6 +11,11 @@ const mockSetQuickFilter = vi.fn();
 const mockSetSearchQuery = vi.fn();
 const mockResetAdvancedFilters = vi.fn();
 const mockListHouseholdInvites = vi.fn();
+const mockCreateAppInviteLink = vi.fn();
+const mockListAppInvites = vi.fn();
+const mockUpdateAppInviteLimits = vi.fn();
+const mockRenameAppInvite = vi.fn();
+const mockDeleteAppInvite = vi.fn();
 
 const mockAuthState = {
   client: {} as SupabaseClient | null,
@@ -50,6 +55,14 @@ const mockHouseholdState = {
       name: "Maison",
       mode: "cloud" as const,
       role: "owner" as const,
+      excludedUtensils: [] as string[],
+    },
+    {
+      ...DEFAULT_LOCAL_HOUSEHOLD,
+      id: "hh-2",
+      name: "Vacances",
+      mode: "cloud" as const,
+      role: "member" as const,
       excludedUtensils: [] as string[],
     },
   ],
@@ -167,6 +180,11 @@ vi.mock("../storage/adapters/supabase/householdCloudService", async (importOrigi
   return {
     ...actual,
     listHouseholdInvites: (...args: unknown[]) => mockListHouseholdInvites(...args),
+    createAppInviteLink: (...args: unknown[]) => mockCreateAppInviteLink(...args),
+    listAppInvites: (...args: unknown[]) => mockListAppInvites(...args),
+    updateAppInviteLimits: (...args: unknown[]) => mockUpdateAppInviteLimits(...args),
+    renameAppInvite: (...args: unknown[]) => mockRenameAppInvite(...args),
+    deleteAppInvite: (...args: unknown[]) => mockDeleteAppInvite(...args),
   };
 });
 
@@ -178,11 +196,34 @@ function LocationEcho() {
 describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
   beforeEach(() => {
     mockSetQuickFilter.mockReset();
+    mockHouseholdState.switchHousehold = vi.fn().mockResolvedValue(undefined);
     mockHouseholdState.refreshMembers = vi.fn().mockResolvedValue(mockHouseholdState.members);
     mockHouseholdState.updateHouseholdEquipment = vi
       .fn()
       .mockImplementation(async (next: string[]) => next);
-    mockListHouseholdInvites.mockResolvedValue([]);
+    mockListHouseholdInvites.mockResolvedValue([
+      {
+        code: "POP-7K2M",
+        householdId: "hh-1",
+        expiresAt: null,
+        maxUses: null,
+        usesCount: 1,
+        revoked: false,
+      },
+    ]);
+    mockCreateAppInviteLink.mockReset();
+    mockListAppInvites.mockReset().mockResolvedValue({ isAdmin: false, invites: [] });
+    mockUpdateAppInviteLimits.mockReset();
+    mockRenameAppInvite.mockReset().mockImplementation(async (_c: unknown, code: string, label: string) => ({
+      code,
+      label,
+      expiresAt: "2027-01-04T22:00:00.000Z",
+      maxUses: 3,
+      usesCount: 1,
+      redeemedEmails: ["alex@exemple.fr"],
+      householdId: "hh-1",
+    }));
+    mockDeleteAppInvite.mockReset().mockResolvedValue(undefined);
   });
 
   it("renders Stock & Favoris shortcuts, removes Account/Application/SignOut, and triggers favs filter", async () => {
@@ -228,5 +269,101 @@ describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
 
     const backLink = screen.getByRole("link", { name: "Foyer" });
     expect(backLink).toHaveAttribute("href", "/foyer");
+  });
+
+  it("switches household immediately on click without closing modal or showing Passer à ce foyer", async () => {
+    render(
+      <MemoryRouter initialEntries={["/foyer"]}>
+        <HouseholdPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Foyer actif/i }));
+    expect(screen.getByRole("heading", { name: "Changer de foyer" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Vacances/i }));
+
+    expect(mockHouseholdState.switchHousehold).toHaveBeenCalledWith("hh-2");
+    expect(screen.queryByRole("button", { name: "Passer à ce foyer" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "+ Créer un foyer" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rejoindre un foyer" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Changer de foyer" })).toBeInTheDocument();
+  });
+
+  it("generates household invite only on QR/Share click (not on open), with admin tracking and delete", async () => {
+    mockCreateAppInviteLink.mockResolvedValueOnce({
+      code: "INV-9K2M4P",
+      expiresAt: "2027-01-04T22:00:00.000Z",
+      maxUses: 1,
+      usesCount: 0,
+      redeemedEmails: [],
+      householdId: "hh-1",
+      isAdmin: true,
+    });
+    mockListAppInvites.mockResolvedValueOnce({
+      isAdmin: true,
+      invites: [
+        {
+          code: "INV-OLD123",
+          expiresAt: "2027-01-04T22:00:00.000Z",
+          maxUses: 3,
+          usesCount: 1,
+          redeemedEmails: ["alex@exemple.fr"],
+          householdId: "hh-1",
+          createdByName: "Camille",
+          createdByEmail: "camille@example.com",
+        },
+      ],
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/foyer"]}>
+        <HouseholdPage />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Foyer actif/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Modifier Maison" }));
+    fireEvent.click(screen.getByRole("button", { name: "Inviter dans ce foyer" }));
+
+    // Opening the modal must NOT auto-create a link
+    expect(await screen.findByText("POP-7K2M")).toBeInTheDocument();
+    expect(mockCreateAppInviteLink).not.toHaveBeenCalled();
+
+    // Admin controls & history are already available
+    expect(await screen.findByLabelText("Utilisations")).toBeInTheDocument();
+    expect(screen.getByLabelText("Durée")).toBeInTheDocument();
+
+    // Clicking QR code creates the link once and shows the local QR SVG
+    fireEvent.click(screen.getByRole("button", { name: "QR code" }));
+    await waitFor(() => {
+      expect(mockCreateAppInviteLink).toHaveBeenCalledTimes(1);
+    });
+    expect((await screen.findAllByText("INV-9K2M4P")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText("QR code d'invitation Popote")).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Ouvre ce lien ou installe l'app/i)
+    ).not.toBeInTheDocument();
+
+    expect(screen.getByRole("heading", { name: "Suivi des invitations" })).toBeInTheDocument();
+    expect(screen.getByText("alex@exemple.fr")).toBeInTheDocument();
+    expect(screen.getByText(/Créé par Camille \(camille@example\.com\)/i)).toBeInTheDocument();
+
+    const renameInput = screen.getByLabelText("Renommer le lien INV-OLD123");
+    fireEvent.change(renameInput, { target: { value: "Pour Alex" } });
+    fireEvent.blur(renameInput);
+    await waitFor(() => {
+      expect(mockRenameAppInvite).toHaveBeenCalledWith(
+        mockAuthState.client,
+        "INV-OLD123",
+        "Pour Alex"
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Supprimer le lien INV-OLD123" }));
+    await waitFor(() => {
+      expect(mockDeleteAppInvite).toHaveBeenCalledWith(mockAuthState.client, "INV-OLD123");
+    });
+    expect(screen.queryByText("INV-OLD123")).not.toBeInTheDocument();
   });
 });

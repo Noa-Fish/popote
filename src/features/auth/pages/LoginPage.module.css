@@ -158,6 +158,17 @@
   padding: 10px 12px;
 }
 
+.inviteNotice {
+  margin: 0 0 16px;
+  font-size: 0.84rem;
+  color: var(--success-text);
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: 12px;
+  padding: 10px 12px;
+  line-height: 1.4;
+}
+
 .info {
   margin: 14px 0 0;
   font-size: 0.84rem;
