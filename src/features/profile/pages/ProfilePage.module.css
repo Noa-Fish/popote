@@ -377,6 +377,11 @@
   transform: scale(0.985);
 }
 
+.settingRow:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .settingLabel {
   display: inline-flex;
   align-items: center;

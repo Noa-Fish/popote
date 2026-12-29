@@ -6,7 +6,6 @@ import {
   ChevronRightIcon,
   FridgeIcon,
   HeartIcon,
-  ShareIcon,
   SlidersHorizontalIcon,
 } from "../../../components/ui/Icons";
 import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
@@ -24,16 +23,12 @@ import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../profile/ProfileContext";
 import { useRecipeFilters } from "../../recipes/context/RecipeFiltersContext";
 import { UtensilsShortcutIcon } from "../../../components/ui/PreferenceIcons";
+import { InviteUserSheet } from "../components/InviteUserSheet";
 import { useHousehold } from "../HouseholdContext";
 import styles from "./HouseholdPage.module.css";
 
 type BusyAction = "create" | "rename" | "join" | "invite" | "danger" | null;
 type SwitcherView = "list" | "create" | "join" | "edit";
-
-function formatUsesCount(count: number): string {
-  if (count <= 0) return "0 utilisation";
-  return `Utilisé ${count} fois`;
-}
 
 function formatStockCount(count: number): string {
   if (count <= 0) return "Aucun article";
@@ -72,7 +67,6 @@ export function HouseholdPage() {
 
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherView, setSwitcherView] = useState<SwitcherView>("list");
-  const [pendingHouseholdId, setPendingHouseholdId] = useState<string | null>(null);
   const [inviteSheetOpen, setInviteSheetOpen] = useState(false);
 
   const [newName, setNewName] = useState("");
@@ -163,10 +157,6 @@ export function HouseholdPage() {
   }
 
   function closeSwitcher() {
-    if (pendingHouseholdId && pendingHouseholdId !== activeHousehold.id) {
-      void switchHousehold(pendingHouseholdId);
-    }
-    setPendingHouseholdId(null);
     setSwitcherOpen(false);
     setSwitcherView("list");
     setCreateError(null);
@@ -257,7 +247,6 @@ export function HouseholdPage() {
       setConfirmDanger(null);
       setEditingName(false);
       setRenameError(null);
-      setPendingHouseholdId(null);
       if (switcherView === "edit") {
         setSwitcherView("list");
       }
@@ -499,41 +488,31 @@ export function HouseholdPage() {
         title={switcherView === "edit" ? `Gérer « ${activeHousehold.name} »` : switcherTitle}
         footer={
           switcherView === "list" ? (
-            pendingHouseholdId && pendingHouseholdId !== activeHousehold.id ? (
+            <div className={styles.sheetFooterSplit}>
               <button
                 type="button"
-                className={`${styles.primaryBtn} ${styles.fullWidthBtn}`}
-                onClick={closeSwitcher}
+                className={styles.primaryBtn}
+                disabled={mutationsDisabled}
+                onClick={() => {
+                  setCreateError(null);
+                  setSwitcherView("create");
+                }}
               >
-                Passer à ce foyer
+                + Créer un foyer
               </button>
-            ) : (
-              <div className={styles.sheetFooterSplit}>
-                <button
-                  type="button"
-                  className={styles.primaryBtn}
-                  disabled={mutationsDisabled}
-                  onClick={() => {
-                    setCreateError(null);
-                    setSwitcherView("create");
-                  }}
-                >
-                  + Créer un foyer
-                </button>
-                <button
-                  type="button"
-                  className={styles.secondaryBtn}
-                  disabled={mutationsDisabled}
-                  onClick={() => {
-                    setJoinError(null);
-                    setJoinInfo(null);
-                    setSwitcherView("join");
-                  }}
-                >
-                  Rejoindre un foyer
-                </button>
-              </div>
-            )
+              <button
+                type="button"
+                className={styles.secondaryBtn}
+                disabled={mutationsDisabled}
+                onClick={() => {
+                  setJoinError(null);
+                  setJoinInfo(null);
+                  setSwitcherView("join");
+                }}
+              >
+                Rejoindre un foyer
+              </button>
+            </div>
           ) : switcherView === "edit" && isOwner ? (
             <div className={styles.sheetFooterBetween}>
               <button
@@ -578,8 +557,7 @@ export function HouseholdPage() {
         {switcherView === "list" ? (
           <div className={styles.householdList} role="list">
             {households.map((h) => {
-              const selectedId = pendingHouseholdId ?? activeHousehold.id;
-              const isSelected = h.id === selectedId;
+              const isSelected = h.id === activeHousehold.id;
               return (
                 <div
                   key={h.id}
@@ -602,7 +580,9 @@ export function HouseholdPage() {
                       gap: 10,
                     }}
                     onClick={() => {
-                      setPendingHouseholdId(h.id);
+                      if (h.id !== activeHousehold.id) {
+                        void switchHousehold(h.id);
+                      }
                     }}
                   >
                     <div className={styles.householdOptionInfo}>
@@ -889,65 +869,22 @@ export function HouseholdPage() {
         )}
       </BottomSheet>
 
-      {/* BottomSheet : Invitation du foyer actif */}
-      <BottomSheet
+      {/* BottomSheet : Invitation directe dans le foyer actif + code POP-XXXX secondaire */}
+      <InviteUserSheet
         open={inviteSheetOpen}
         onClose={() => setInviteSheetOpen(false)}
-        title={`Inviter dans « ${activeHousehold.name} »`}
-      >
-        {activeInvite ? (
-          <div className={styles.inviteSheetBody}>
-            <div className={styles.inviteCodeCard}>
-              <span className={styles.inviteCodeLarge}>{activeInvite.code}</span>
-              <span className={styles.meta}>{formatUsesCount(activeInvite.usesCount)}</span>
-            </div>
-
-            <p className={styles.meta}>
-              Partagez ce code avec vos proches pour rejoindre ce foyer.
-            </p>
-
-            <div className={styles.invitePrimaryActions}>
-              <button
-                type="button"
-                className={`${styles.secondaryBtn} ${styles.copyBtn}`}
-                onClick={() => void handleCopyCode(activeInvite.code)}
-              >
-                {copiedState === "code" ? "Copié ✓" : "Copier"}
-              </button>
-              <button
-                type="button"
-                className={`${styles.primaryBtn} ${styles.shareBtn}`}
-                onClick={() => void handleShareInvite(activeInvite.code)}
-              >
-                <ShareIcon className={styles.shareIcon} />
-                <span>{copiedState === "share" ? "Lien copié ✓" : "Partager"}</span>
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className={styles.inviteSheetBody}>
-            <p className={styles.meta}>
-              {busyAction === "invite"
-                ? "Génération du code…"
-                : "Aucun code actif pour ce foyer."}
-            </p>
-            <button
-              type="button"
-              className={`${styles.primaryBtn} ${styles.fullWidthBtn}`}
-              disabled={mutationsDisabled}
-              onClick={() => void handleCreateInvite()}
-            >
-              {busyAction === "invite" ? "Génération…" : "Générer un code"}
-            </button>
-          </div>
-        )}
-
-        {inviteError ? (
-          <p className={styles.error} role="alert">
-            {inviteError}
-          </p>
-        ) : null}
-      </BottomSheet>
+        mode="household"
+        household={{ id: activeHousehold.id, name: activeHousehold.name }}
+        codeInvite={{
+          activeInvite,
+          busy: busyAction === "invite",
+          error: inviteError,
+          copiedState,
+          onGenerate: () => void handleCreateInvite(),
+          onCopyCode: (code) => void handleCopyCode(code),
+          onShareCode: (code) => void handleShareInvite(code),
+        }}
+      />
 
       <BottomSheet
         open={confirmDanger === "delete" && isOwner}

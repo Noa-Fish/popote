@@ -1,7 +1,13 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   generateInviteCode,
+  isValidAppInviteCode,
+  isValidInviteEmail,
+  normalizeAppInviteCode,
   normalizeInviteCode,
+  normalizeInviteEmail,
+  type AppInviteLink,
+  type AppInviteRedeemResult,
   type Household,
   type HouseholdInvite,
   type HouseholdMember,
@@ -83,7 +89,11 @@ export function translateHouseholdError(message: string): string {
   if (lower.includes("household name") || lower.includes("too short")) {
     return "Le nom du foyer doit contenir au moins 2 caractères.";
   }
-  if (lower.includes("network") || lower.includes("failed to fetch")) {
+  if (
+    lower.includes("network") ||
+    lower.includes("failed to fetch") ||
+    lower.includes("failed to send a request to the edge function")
+  ) {
     return "Connexion réseau indisponible. Réessayez dès que possible.";
   }
   return message;
@@ -434,4 +444,255 @@ export async function renewHouseholdInvite(
 ): Promise<HouseholdInvite> {
   await revokeHouseholdInvite(client, previousCode);
   return createHouseholdInvite(client, householdId, userId);
+}
+
+interface RawAppInviteResponse {
+  code?: unknown;
+  label?: unknown;
+  expiresAt?: unknown;
+  maxUses?: unknown;
+  usesCount?: unknown;
+  redeemedEmails?: unknown;
+  householdId?: unknown;
+  revoked?: unknown;
+  createdAt?: unknown;
+  createdByEmail?: unknown;
+  createdByName?: unknown;
+  canRename?: unknown;
+  isAdmin?: unknown;
+  invites?: unknown;
+  status?: unknown;
+  email?: unknown;
+  householdStatus?: unknown;
+  error?: unknown;
+  message?: unknown;
+}
+
+function mapAppInviteLink(raw: RawAppInviteResponse): AppInviteLink {
+  return {
+    code: typeof raw.code === "string" ? raw.code : "",
+    label: typeof raw.label === "string" ? raw.label : "",
+    expiresAt: typeof raw.expiresAt === "string" ? raw.expiresAt : null,
+    maxUses: typeof raw.maxUses === "number" ? raw.maxUses : null,
+    usesCount: typeof raw.usesCount === "number" ? raw.usesCount : 0,
+    redeemedEmails: Array.isArray(raw.redeemedEmails)
+      ? raw.redeemedEmails.filter((item): item is string => typeof item === "string")
+      : [],
+    householdId: typeof raw.householdId === "string" ? raw.householdId : null,
+    revoked: typeof raw.revoked === "boolean" ? raw.revoked : false,
+    createdAt: typeof raw.createdAt === "string" ? raw.createdAt : undefined,
+    createdByEmail: typeof raw.createdByEmail === "string" ? raw.createdByEmail : undefined,
+    createdByName: typeof raw.createdByName === "string" ? raw.createdByName : undefined,
+    canRename: typeof raw.canRename === "boolean" ? raw.canRename : true,
+    isAdmin: typeof raw.isAdmin === "boolean" ? raw.isAdmin : undefined,
+  };
+}
+
+function translateAppInviteError(codeOrMessage: string): string {
+  switch (codeOrMessage) {
+    case "invalid_email":
+      return "Entrez une adresse email valide.";
+    case "invalid_or_expired_invite":
+      return "Ce code d'invitation est invalide, expiré ou déjà utilisé.";
+    case "invalid_invite_limits":
+      return "Valeurs de limite ou de durée invalides.";
+    case "app_user_limit_reached":
+      return "La limite d'utilisateurs de cette instance privée est atteinte.";
+    case "inviter_limit_reached":
+      return "Vous avez atteint la limite d'invitations actives.";
+    case "forbidden_household":
+      return "Seul le propriétaire peut inviter directement dans ce foyer.";
+    case "forbidden_admin":
+      return "Seul un administrateur peut modifier ces limites.";
+    case "forbidden_rename":
+      return "Vous ne pouvez renommer que vos propres liens.";
+    case "invalid_label":
+      return "Nom du lien invalide.";
+    case "not_authenticated":
+      return "Votre session a expiré. Veuillez vous reconnecter.";
+    default:
+      return translateHouseholdError(codeOrMessage);
+  }
+}
+
+async function parseEdgeFunctionError(
+  client: SupabaseClient,
+  error: { message: string; context?: unknown },
+  signOutOn401: boolean
+): Promise<Error> {
+  let serverCode = "";
+  let serverMessage = "";
+  const ctx = error.context as
+    | {
+        clone?: () => { json: () => Promise<unknown> };
+        json?: () => Promise<unknown>;
+        status?: number;
+      }
+    | undefined;
+  if (ctx) {
+    try {
+      const payload = (ctx.clone ? await ctx.clone().json() : await ctx.json?.()) as
+        | RawAppInviteResponse
+        | undefined;
+      if (typeof payload?.error === "string") serverCode = payload.error;
+      if (typeof payload?.message === "string") serverMessage = payload.message;
+    } catch {
+      // ignore non-JSON error bodies
+    }
+    if (signOutOn401 && (ctx.status === 401 || serverCode === "not_authenticated")) {
+      void client.auth.signOut({ scope: "local" }).catch(() => {});
+      return new Error("Votre session a expiré. Veuillez vous reconnecter.");
+    }
+  }
+  if (serverCode) return new Error(translateAppInviteError(serverCode));
+  if (serverMessage) return new Error(translateAppInviteError(serverMessage));
+  if (signOutOn401 && isExpiredSessionError(error.message)) {
+    void client.auth.signOut({ scope: "local" }).catch(() => {});
+  }
+  return new Error(translateHouseholdError(error.message));
+}
+
+export async function createAppInviteLink(
+  client: SupabaseClient,
+  params: {
+    householdId?: string | null;
+    label?: string;
+    maxUses?: number | null;
+    expiresInHours?: number | null;
+  } = {}
+): Promise<AppInviteLink> {
+  await ensureActiveSession(client);
+  const body: Record<string, unknown> = { action: "create" };
+  if (params.householdId) body.householdId = params.householdId;
+  if (params.label?.trim()) body.label = params.label.trim().slice(0, 60);
+  if (params.maxUses !== undefined) body.maxUses = params.maxUses;
+  if (params.expiresInHours !== undefined) body.expiresInHours = params.expiresInHours;
+
+  const { data, error } = await client.functions.invoke<RawAppInviteResponse>("invite-app-user", {
+    body,
+  });
+  if (error) {
+    throw await parseEdgeFunctionError(client, error, true);
+  }
+  if (typeof data?.code !== "string" || !data.code) {
+    throw new Error("Impossible de générer le lien d'invitation.");
+  }
+  return mapAppInviteLink(data);
+}
+
+export async function updateAppInviteLimits(
+  client: SupabaseClient,
+  params: {
+    code: string;
+    maxUses?: number | null;
+    expiresInHours?: number | null;
+  }
+): Promise<AppInviteLink> {
+  await ensureActiveSession(client);
+  const body: Record<string, unknown> = {
+    action: "update",
+    code: normalizeAppInviteCode(params.code),
+  };
+  if (params.maxUses !== undefined) body.maxUses = params.maxUses;
+  if (params.expiresInHours !== undefined) body.expiresInHours = params.expiresInHours;
+
+  const { data, error } = await client.functions.invoke<RawAppInviteResponse>("invite-app-user", {
+    body,
+  });
+  if (error) {
+    throw await parseEdgeFunctionError(client, error, true);
+  }
+  if (typeof data?.code !== "string" || !data.code) {
+    throw new Error("Impossible de mettre à jour les limites du lien.");
+  }
+  return mapAppInviteLink(data);
+}
+
+export async function listAppInvites(
+  client: SupabaseClient,
+  params: { householdId?: string | null } = {}
+): Promise<{ isAdmin: boolean; invites: AppInviteLink[] }> {
+  await ensureActiveSession(client);
+  const body: Record<string, unknown> = { action: "list" };
+  if (params.householdId) body.householdId = params.householdId;
+
+  const { data, error } = await client.functions.invoke<RawAppInviteResponse>("invite-app-user", {
+    body,
+  });
+  if (error) {
+    throw await parseEdgeFunctionError(client, error, true);
+  }
+  const rawList = Array.isArray(data?.invites) ? (data.invites as RawAppInviteResponse[]) : [];
+  return {
+    isAdmin: Boolean(data?.isAdmin),
+    invites: rawList.map(mapAppInviteLink).filter((item) => Boolean(item.code)),
+  };
+}
+
+export async function renameAppInvite(
+  client: SupabaseClient,
+  code: string,
+  label: string
+): Promise<AppInviteLink> {
+  await ensureActiveSession(client);
+  const { data, error } = await client.functions.invoke<RawAppInviteResponse>("invite-app-user", {
+    body: {
+      action: "rename",
+      code: normalizeAppInviteCode(code),
+      label: label.trim().slice(0, 60),
+    },
+  });
+  if (error) {
+    throw await parseEdgeFunctionError(client, error, true);
+  }
+  if (typeof data?.code !== "string" || !data.code) {
+    throw new Error("Impossible de renommer ce lien.");
+  }
+  return mapAppInviteLink(data);
+}
+
+export async function deleteAppInvite(
+  client: SupabaseClient,
+  code: string
+): Promise<void> {
+  await ensureActiveSession(client);
+  const { error } = await client.functions.invoke<RawAppInviteResponse>("invite-app-user", {
+    body: { action: "delete", code: normalizeAppInviteCode(code) },
+  });
+  if (error) {
+    throw await parseEdgeFunctionError(client, error, true);
+  }
+}
+
+export async function redeemAppInvite(
+  client: SupabaseClient,
+  params: { code: string; email: string }
+): Promise<AppInviteRedeemResult> {
+  const code = normalizeAppInviteCode(params.code);
+  if (!isValidAppInviteCode(code)) {
+    throw new Error("Format attendu : INV-XXXXXX (6 caractères).");
+  }
+  const email = normalizeInviteEmail(params.email);
+  if (!isValidInviteEmail(email)) {
+    throw new Error("Entrez une adresse email valide.");
+  }
+
+  const { data, error } = await client.functions.invoke<RawAppInviteResponse>("invite-app-user", {
+    body: { action: "redeem", code, email },
+  });
+  if (error) {
+    throw await parseEdgeFunctionError(client, error, false);
+  }
+
+  const status = data?.status === "already_exists" ? "already_exists" : "created";
+  const householdStatus =
+    data?.householdStatus === "added" || data?.householdStatus === "already_member"
+      ? data.householdStatus
+      : "none";
+
+  return {
+    status,
+    email: typeof data?.email === "string" ? data.email : email,
+    householdStatus,
+  };
 }
