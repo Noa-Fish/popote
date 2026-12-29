@@ -6,15 +6,57 @@ import {
   SmartphoneIcon,
   TabletIcon,
 } from "../../../components/ui/Icons";
+import {
+  isValidAppInviteCode,
+  normalizeAppInviteCode,
+} from "../../../domain/models/household";
+import { redeemAppInvite } from "../../../storage/adapters/supabase/householdCloudService";
 import { usePwa } from "../../pwa/PwaContext";
 import { useAuth } from "../AuthContext";
 import styles from "./LoginPage.module.css";
 
+const PENDING_APP_INVITE_KEY = "popote_pending_app_invite";
+
+function readInitialInviteCode(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get("invite");
+    if (fromUrl) {
+      const normalized = normalizeAppInviteCode(fromUrl);
+      if (isValidAppInviteCode(normalized)) {
+        localStorage.setItem(PENDING_APP_INVITE_KEY, normalized);
+        params.delete("invite");
+        const nextSearch = params.toString();
+        const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ""}${window.location.hash}`;
+        window.history.replaceState({}, "", nextUrl);
+        return normalized;
+      }
+    }
+    const stored = localStorage.getItem(PENDING_APP_INVITE_KEY) ?? "";
+    const normalized = normalizeAppInviteCode(stored);
+    return isValidAppInviteCode(normalized) ? normalized : "";
+  } catch {
+    return "";
+  }
+}
+
+function clearPendingInviteCode(): void {
+  try {
+    localStorage.removeItem(PENDING_APP_INVITE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function LoginPage() {
-  const { sendOtpCode, verifyOtpCode } = useAuth();
+  const { client, sendOtpCode, verifyOtpCode } = useAuth();
   const { isStandalone, deviceKind, canNativePrompt, openInstallSheet, triggerNativeInstall } =
     usePwa();
   const isOnline = useOnlineStatus();
+  const [initialInvite] = useState<string>(() => readInitialInviteCode());
+  const [inviteCode, setInviteCode] = useState(initialInvite);
+  const [showInviteField, setShowInviteField] = useState(Boolean(initialInvite));
   const [continueInBrowser, setContinueInBrowser] = useState(false);
   const [step, setStep] = useState<"email" | "code">("email");
   const [email, setEmail] = useState("");
@@ -23,6 +65,7 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const emailInputRef = useRef<HTMLInputElement | null>(null);
+  const inviteInputRef = useRef<HTMLInputElement | null>(null);
   const codeInputRef = useRef<HTMLInputElement | null>(null);
 
   const showInstallFirst = !isStandalone && !continueInBrowser;
@@ -52,10 +95,26 @@ export function LoginPage() {
       emailInputRef.current?.focus();
       return;
     }
+
+    const trimmedInvite = inviteCode.trim();
+    if (showInviteField && trimmedInvite) {
+      if (!isValidAppInviteCode(trimmedInvite)) {
+        setError("Code d'invitation invalide (format attendu : INV-XXXXXX).");
+        inviteInputRef.current?.focus();
+        return;
+      }
+    }
+
     setBusy(true);
     setError(null);
     setInfo(null);
     try {
+      if (client && showInviteField && trimmedInvite) {
+        await redeemAppInvite(client, { code: trimmedInvite, email: cleaned });
+        clearPendingInviteCode();
+        setInviteCode("");
+        setShowInviteField(false);
+      }
       await sendOtpCode(cleaned);
       setEmail(cleaned);
       setStep("code");
@@ -101,6 +160,12 @@ export function LoginPage() {
               Installez d&apos;abord Popote sur cet appareil pour un accès direct en plein écran,
               même hors ligne, sans devoir vous reconnecter.
             </p>
+            {inviteCode ? (
+              <p className={styles.inviteNotice} role="status">
+                Invitation détectée : <strong>{inviteCode}</strong> (gardez ce code sous la main
+                après installation).
+              </p>
+            ) : null}
             <button
               type="button"
               className={`${styles.submitBtn} ${styles.installPrimaryBtn}`}
@@ -173,9 +238,48 @@ export function LoginPage() {
                 className={styles.input}
                 disabled={busy}
               />
+
+              {showInviteField ? (
+                <>
+                  <label className={styles.label} htmlFor="login-invite-code">
+                    Code d&apos;invitation
+                  </label>
+                  <input
+                    ref={inviteInputRef}
+                    id="login-invite-code"
+                    name="inviteCode"
+                    type="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={inviteCode}
+                    onChange={(e) => {
+                      setInviteCode(e.target.value.toUpperCase());
+                      if (error) setError(null);
+                    }}
+                    placeholder="INV-XXXXXX"
+                    className={styles.input}
+                    disabled={busy}
+                  />
+                </>
+              ) : null}
+
               <button type="submit" className={styles.submitBtn} disabled={busy || !isOnline}>
                 {busy ? "Envoi en cours…" : "Recevoir mon code"}
               </button>
+
+              {!showInviteField ? (
+                <button
+                  type="button"
+                  className={styles.linkBtn}
+                  disabled={busy}
+                  onClick={() => {
+                    setShowInviteField(true);
+                    setError(null);
+                  }}
+                >
+                  J&apos;ai un code d&apos;invitation
+                </button>
+              ) : null}
             </form>
           ) : (
             <form onSubmit={handleVerifyCode} className={styles.form} noValidate>

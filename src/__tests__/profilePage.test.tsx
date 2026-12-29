@@ -93,6 +93,9 @@ const SAMPLE_RECIPES: Recipe[] = [
   },
 ];
 
+const mockCreateAppInviteLink = vi.fn();
+const mockListAppInvites = vi.fn();
+
 const mockHouseholdState = {
   activeHousehold: DEFAULT_LOCAL_HOUSEHOLD,
   members: [],
@@ -105,7 +108,18 @@ const mockHouseholdState = {
   isLoading: false,
   error: null,
   toggleFavorite: vi.fn(),
+  refreshMembers: vi.fn(),
 };
+
+vi.mock("../storage/adapters/supabase/householdCloudService", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../storage/adapters/supabase/householdCloudService")>();
+  return {
+    ...actual,
+    createAppInviteLink: (...args: unknown[]) => mockCreateAppInviteLink(...args),
+    listAppInvites: (...args: unknown[]) => mockListAppInvites(...args),
+  };
+});
 
 vi.mock("../app/useOnlineStatus", () => ({
   useOnlineStatus: () => mockOnline,
@@ -158,6 +172,11 @@ describe("ProfilePage", () => {
     mockProfileState.updateAvatar = vi.fn().mockResolvedValue("https://cdn.example/new.webp");
     mockProfileState.removeAvatar = vi.fn().mockResolvedValue(undefined);
     mockProfileState.updateTastes = vi.fn().mockResolvedValue(undefined);
+    mockHouseholdState.activeHousehold = DEFAULT_LOCAL_HOUSEHOLD;
+    mockHouseholdState.needsHousehold = true;
+    mockHouseholdState.refreshMembers = vi.fn().mockResolvedValue([]);
+    mockCreateAppInviteLink.mockReset();
+    mockListAppInvites.mockReset().mockResolvedValue({ isAdmin: false, invites: [] });
   });
 
   it("renders identity, Application card, and sign-out without requiring a household", async () => {
@@ -289,5 +308,72 @@ describe("ProfilePage", () => {
 
     expect(screen.getByText("Curry de légumes")).toBeInTheDocument();
     expect(screen.getByText("Poulet rôti")).toBeInTheDocument();
+  });
+
+  it("lets authenticated users generate a ready-to-share app invite link with optional household toggle", async () => {
+    mockHouseholdState.needsHousehold = false;
+    mockHouseholdState.activeHousehold = {
+      ...DEFAULT_LOCAL_HOUSEHOLD,
+      id: "hh-1",
+      name: "Maison",
+      mode: "cloud",
+      role: "owner",
+    };
+    mockCreateAppInviteLink
+      .mockResolvedValueOnce({
+        code: "INV-APP123",
+        expiresAt: "2027-01-04T22:00:00.000Z",
+        maxUses: 1,
+        usesCount: 0,
+        redeemedEmails: [],
+        householdId: null,
+        isAdmin: false,
+      })
+      .mockResolvedValueOnce({
+        code: "INV-HH4567",
+        expiresAt: "2027-01-04T22:00:00.000Z",
+        maxUses: 1,
+        usesCount: 0,
+        redeemedEmails: [],
+        householdId: "hh-1",
+        isAdmin: false,
+      });
+
+    render(
+      <MemoryRouter>
+        <PwaProvider>
+          <ProfilePage />
+        </PwaProvider>
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Inviter un proche/i }));
+    expect(mockCreateAppInviteLink).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "QR code" }));
+    await waitFor(() => {
+      expect(mockCreateAppInviteLink).toHaveBeenCalledWith(mockAuthState.client, {
+        householdId: null,
+        label: "",
+      });
+    });
+    expect((await screen.findAllByText("INV-APP123")).length).toBeGreaterThanOrEqual(1);
+
+    const checkbox = screen.getByRole("checkbox", {
+      name: /Ajouter aussi au foyer « Maison »/i,
+    });
+    expect(checkbox).not.toBeChecked();
+    fireEvent.click(checkbox);
+    expect(mockCreateAppInviteLink).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "QR code" }));
+    await waitFor(() => {
+      expect(mockCreateAppInviteLink).toHaveBeenCalledWith(mockAuthState.client, {
+        householdId: "hh-1",
+        label: "",
+      });
+    });
+    expect((await screen.findAllByText("INV-HH4567")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByLabelText("Utilisations")).not.toBeInTheDocument();
   });
 });

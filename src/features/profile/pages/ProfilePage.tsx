@@ -11,9 +11,12 @@ import {
   SparklesIcon,
   TabletIcon,
   TrashIcon,
+  UserPlusIcon,
 } from "../../../components/ui/Icons";
 import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
 import { useAuth } from "../../auth/AuthContext";
+import { InviteUserSheet } from "../../household/components/InviteUserSheet";
+import { useHousehold } from "../../household/HouseholdContext";
 import { usePwa } from "../../pwa/PwaContext";
 import { useProfile } from "../ProfileContext";
 import styles from "./ProfilePage.module.css";
@@ -23,6 +26,7 @@ const MAX_FIRST_NAME_LENGTH = 60;
 export function ProfilePage() {
   const { client, user, signOut } = useAuth();
   const { profile, updateFirstName, updateAvatar, removeAvatar } = useProfile();
+  const { activeHousehold, needsHousehold } = useHousehold();
   const isOnline = useOnlineStatus();
   const { isStandalone, platform, deviceKind, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } =
     usePwa();
@@ -34,6 +38,12 @@ export function ProfilePage() {
   const [photoBusy, setPhotoBusy] = useState<"upload" | "remove" | null>(null);
   const [confirmRemovePhoto, setConfirmRemovePhoto] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+
+  const ownedActiveHousehold =
+    !needsHousehold && activeHousehold.mode === "cloud" && activeHousehold.role === "owner"
+      ? { id: activeHousehold.id, name: activeHousehold.name }
+      : null;
 
   const firstNameInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -291,6 +301,23 @@ export function ProfilePage() {
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Application</h2>
         <div className={styles.settingsList}>
+          {client && user ? (
+            <button
+              type="button"
+              className={styles.settingRow}
+              disabled={!isOnline}
+              onClick={() => setInviteOpen(true)}
+            >
+              <span className={styles.settingLabel}>
+                <UserPlusIcon className={styles.settingIcon} />
+                <span>Inviter un proche</span>
+              </span>
+              <span className={styles.settingHint}>
+                {isOnline ? "Lien / message" : "Hors ligne"}
+              </span>
+            </button>
+          ) : null}
+
           {!isStandalone ? (
             <button type="button" className={styles.settingRow} onClick={openInstallSheet}>
               <span className={styles.settingLabel}>
@@ -317,13 +344,22 @@ export function ProfilePage() {
       </section>
 
       {client && user ? (
-        <button
-          type="button"
-          className={styles.signOutBtn}
-          onClick={() => void signOut()}
-        >
-          Se déconnecter
-        </button>
+        <>
+          <InviteUserSheet
+            open={inviteOpen}
+            onClose={() => setInviteOpen(false)}
+            mode="app"
+            household={ownedActiveHousehold}
+          />
+
+          <button
+            type="button"
+            className={styles.signOutBtn}
+            onClick={() => void signOut()}
+          >
+            Se déconnecter
+          </button>
+        </>
       ) : null}
     </main>
   );
