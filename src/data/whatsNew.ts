@@ -2,12 +2,21 @@ import type { ReleaseNote, UpcomingItem } from "../domain/models/whatsNew";
 
 export const RELEASES: ReleaseNote[] = [
   {
+    id: "2027-01-01-accueil-carrousels",
+    date: "1 janv.",
+    icon: "🍽️",
+    tone: "coral",
+    title: "Nouvel accueil sur mesure",
+    badge: "Nouveau",
+    summary:
+      "Explorez des sélections personnalisées selon votre frigo, la saison et la météo, avec des pages dédiées par catégorie et vos favoris dans Profil.",
+  },
+  {
     id: "2026-12-29-invitations",
     date: "29 déc.",
     icon: "💌",
     tone: "coral",
     title: "Invitez vos proches",
-    badge: "Nouveau",
     summary:
       "Générez un lien ou un QR code à partager pour inviter facilement vos proches sur Popote ou dans votre foyer.",
   },
@@ -38,26 +47,17 @@ export const RELEASES: ReleaseNote[] = [
     summary:
       "Suivez ce qu'il reste dans vos placards et votre frigo avec une jauge visuelle et des alertes avant péremption.",
   },
-  {
-    id: "2026-12-22-foyer",
-    date: "22 déc.",
-    icon: "🏠",
-    tone: "espresso",
-    title: "Foyers partagés",
-    summary:
-      "Créez ou rejoignez un foyer par code d'invitation et passez d'un foyer à l'autre en un geste.",
-  },
 ];
 
 export const UPCOMING_ITEMS: UpcomingItem[] = [
   {
-    id: "e5-home-carousels",
-    icon: "✨",
-    tone: "warning",
+    id: "guest-profiles",
+    icon: "🧑‍🤝‍🧑",
+    tone: "coral",
     stage: "Bientôt",
-    title: "Accueil par thèmes & types de plat",
+    title: "Profils d'amis & invités",
     description:
-      "Sélections Rapide, Végé, Protéiné, Petit prix et filtres Apéritif, Entrée, Plat et Dessert.",
+      "Enregistrez les goûts et allergies de vos proches sans compte pour filtrer vos recettes en un clic.",
   },
   {
     id: "e6-recipe-lists",

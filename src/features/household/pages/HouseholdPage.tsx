@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { BottomSheet } from "../../../components/ui/BottomSheet";
 import {
   ChevronDownIcon,
@@ -21,7 +21,6 @@ import {
 } from "../../../storage/adapters/supabase/householdCloudService";
 import { useAuth } from "../../auth/AuthContext";
 import { useProfile } from "../../profile/ProfileContext";
-import { useRecipeFilters } from "../../recipes/context/RecipeFiltersContext";
 import { UtensilsShortcutIcon } from "../../../components/ui/PreferenceIcons";
 import { InviteUserSheet } from "../components/InviteUserSheet";
 import { useHousehold } from "../HouseholdContext";
@@ -41,10 +40,8 @@ function formatFavoritesCount(count: number): string {
 }
 
 export function HouseholdPage() {
-  const navigate = useNavigate();
   const { client, user } = useAuth();
   const { profile } = useProfile();
-  const { setQuickFilter, setSearchQuery, resetAdvancedFilters } = useRecipeFilters();
   const {
     activeHousehold,
     households,
@@ -162,13 +159,6 @@ export function HouseholdPage() {
     setCreateError(null);
     setJoinError(null);
     setJoinInfo(null);
-  }
-
-  function handleOpenFavorites() {
-    resetAdvancedFilters({ disableMyTastes: true });
-    setSearchQuery("");
-    setQuickFilter("favs");
-    navigate("/");
   }
 
   async function handleOpenInviteSheet() {
@@ -426,11 +416,7 @@ export function HouseholdPage() {
                 </span>
               </Link>
 
-              <button
-                type="button"
-                className={styles.shortcutRow}
-                onClick={handleOpenFavorites}
-              >
+              <Link to="/favoris" className={styles.shortcutRow}>
                 <span className={styles.shortcutLead}>
                   <span className={styles.shortcutIconWrap}>
                     <span className={styles.shortcutIcon}>
@@ -447,7 +433,7 @@ export function HouseholdPage() {
                 <span className={styles.shortcutTrail}>
                   <ChevronRightIcon className={styles.shortcutChevron} />
                 </span>
-              </button>
+              </Link>
 
               <Link to="/foyer/equipements" className={styles.shortcutRow}>
                 <span className={styles.shortcutLead}>

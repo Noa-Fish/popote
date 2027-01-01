@@ -94,6 +94,7 @@ export interface Recipe {
   priceLevel: number;
   priceLabel: string;
   eatingHabits: EatingHabits;
+  tags?: string[];
   image: string;
   remoteImageUrl?: string;
   video: string | null;

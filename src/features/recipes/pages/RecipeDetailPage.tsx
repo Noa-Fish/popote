@@ -22,7 +22,9 @@ import {
 } from "../../../domain/services/quantityFormatter";
 import { findMatchingStockItem } from "../../../domain/services/stockService";
 import type { StockItem } from "../../../domain/models/stock";
+import { trackUserActivity } from "../../../storage/adapters/supabase/activityCloudService";
 import { useStorage } from "../../../storage/StorageContext";
+import { useAuth } from "../../auth/AuthContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { HeroMediaStage, type HeroMediaStageHandle } from "../components/HeroMediaStage";
 import { useWakeLock } from "../hooks/useWakeLock";
@@ -45,6 +47,7 @@ export function RecipeDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const storage = useStorage();
+  const { client = null, user } = useAuth();
   const {
     activeHousehold,
     isOnline,
@@ -79,6 +82,7 @@ export function RecipeDetailPage() {
   const deductionTimerRef = useRef<number | null>(null);
   const actionToastTimerRef = useRef<number | null>(null);
   const heroStageRef = useRef<HeroMediaStageHandle | null>(null);
+  const lastTrackedRecipeIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -90,6 +94,17 @@ export function RecipeDetailPage() {
     setPlayingVideo(false);
     setActiveStepIndex(-1);
 
+    if (lastTrackedRecipeIdRef.current !== recipe.id) {
+      lastTrackedRecipeIdRef.current = recipe.id;
+      trackUserActivity(client, {
+        userId: user?.id ?? null,
+        householdId: activeHousehold.id,
+        eventType: "recipe_viewed",
+        targetId: recipe.id,
+        isOnline,
+      });
+    }
+
     let cancelled = false;
     void storage.interactions
       .getNote(activeHousehold.id, recipe.id)
@@ -100,7 +115,7 @@ export function RecipeDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [recipe, storage, activeHousehold.id]);
+  }, [recipe, storage, activeHousehold.id, client, user?.id, isOnline]);
 
   useEffect(() => {
     return () => {
@@ -546,6 +561,13 @@ export function RecipeDetailPage() {
                         : "Aucun ingrédient correspondant en stock."
                     );
                     if (count > 0) {
+                      trackUserActivity(client, {
+                        userId: user?.id ?? null,
+                        householdId: activeHousehold.id,
+                        eventType: "recipe_cooked",
+                        targetId: recipe.id,
+                        isOnline,
+                      });
                       setDeductionSnapshot(snapshot);
                       if (deductionTimerRef.current !== null) {
                         window.clearTimeout(deductionTimerRef.current);

@@ -1,8 +1,19 @@
 import type { HouseholdMember } from "../models/household";
 import type { UserTastes } from "../models/preferences";
 import type { HabitKey, Recipe } from "../models/recipe";
+import type { StockItem } from "../models/stock";
 import { isRecipeCompatibleWithEquipment } from "./equipmentService";
+import {
+  buildStockIndex,
+  classifyDishType,
+  matchesTheme,
+  scoreRecipeStockMatch,
+  type DishType,
+  type ThemeId,
+} from "./recipeThemes";
 import { normalizeText } from "./textNormalizer";
+
+import type { WeatherSnapshot } from "./weatherService";
 
 export const HABIT_LABELS: Record<HabitKey, string> = {
   vegetarian: "Végétarien",
@@ -22,6 +33,8 @@ export interface RecipeFilterState {
   selectedIngredients: string[];
   excludedIngredients: string[];
   selectedHabits: HabitKey[];
+  dishTypes: DishType[];
+  theme: ThemeId | null;
   maxTime: number | null;
   priceLevel: number | null;
   videoOnly: boolean;
@@ -34,6 +47,14 @@ export interface FilterPreferencesContext {
   activeHabits?: readonly HabitKey[];
   activeExcludedIngredients?: readonly string[];
   householdExcludedUtensils?: readonly string[];
+  householdName?: string | null;
+  stockItems?: readonly StockItem[];
+  weather?: WeatherSnapshot | null;
+  favoriteIds?: ReadonlySet<string>;
+  cookedRecipeIds?: readonly string[];
+  viewedRecipeIds?: readonly string[];
+  recentRecipeIds?: readonly string[];
+  now?: Date;
 }
 
 export interface ResolveEffectivePreferencesInput {
@@ -65,6 +86,8 @@ export const INITIAL_FILTER_STATE: RecipeFilterState = {
   selectedIngredients: [],
   excludedIngredients: [],
   selectedHabits: [],
+  dishTypes: [],
+  theme: null,
   maxTime: null,
   priceLevel: null,
   videoOnly: false,
@@ -156,11 +179,27 @@ export function countActiveAdvancedFilters(
     filters.selectedIngredients.length +
     filters.excludedIngredients.length +
     filters.selectedHabits.length +
+    filters.dishTypes.length +
+    (filters.theme ? 1 : 0) +
     (filters.maxTime ? 1 : 0) +
     (filters.priceLevel ? 1 : 0) +
     (filters.videoOnly ? 1 : 0) +
     (options?.myTastesActive ? 1 : 0) +
     memberCount
+  );
+}
+
+export function hasExplicitCatalogFilter(filters: RecipeFilterState): boolean {
+  return (
+    filters.quickFilter !== "all" ||
+    filters.sortBy !== "default" ||
+    filters.maxTime !== null ||
+    filters.priceLevel !== null ||
+    filters.videoOnly ||
+    filters.selectedIngredients.length > 0 ||
+    filters.excludedIngredients.length > 0 ||
+    filters.dishTypes.length > 0 ||
+    filters.theme !== null
   );
 }
 
@@ -193,6 +232,10 @@ export function filterAndSortRecipes(
   const requiredHabits = [...habitSet];
 
   const householdExcludedUtensils = preferencesContext?.householdExcludedUtensils ?? [];
+  const fridgeStockIndex =
+    filters.theme === "fridge"
+      ? buildStockIndex(preferencesContext?.stockItems)
+      : undefined;
 
   const filtered = recipes.filter((r) => {
     if (filters.quickFilter === "favs" && !favoriteIds.has(r.id)) return false;
@@ -228,6 +271,28 @@ export function filterAndSortRecipes(
       return false;
     }
 
+    if (filters.dishTypes.length > 0) {
+      const dishType = classifyDishType(r);
+      if (!filters.dishTypes.includes(dishType)) return false;
+    }
+    if (
+      filters.theme !== null &&
+      !matchesTheme(r, filters.theme, {
+        now: preferencesContext?.now,
+        householdName: preferencesContext?.householdName,
+        weather: preferencesContext?.weather,
+        activeHabits: requiredHabits,
+        excludedIngredients: excludedNeedles,
+        stockItems: preferencesContext?.stockItems,
+        stockIndex: fridgeStockIndex,
+        favoriteIds: preferencesContext?.favoriteIds ?? favoriteIds,
+        cookedRecipeIds: preferencesContext?.cookedRecipeIds,
+        viewedRecipeIds: preferencesContext?.viewedRecipeIds,
+        recentRecipeIds: preferencesContext?.recentRecipeIds,
+      })
+    ) {
+      return false;
+    }
     if (filters.maxTime && r.totalTime > filters.maxTime) return false;
     if (filters.priceLevel && r.priceLevel !== filters.priceLevel) return false;
     if (filters.videoOnly && !r.video) return false;
@@ -246,6 +311,19 @@ export function filterAndSortRecipes(
   }
   if (filters.sortBy === "likes") {
     return [...filtered].sort((a, b) => (b.likes || 0) - (a.likes || 0));
+  }
+  if (filters.theme === "fridge" && fridgeStockIndex) {
+    return [...filtered]
+      .map((recipe) => ({
+        recipe,
+        match: scoreRecipeStockMatch(recipe, fridgeStockIndex),
+      }))
+      .sort(
+        (a, b) =>
+          b.match.urgentCount - a.match.urgentCount ||
+          b.match.matchedCount - a.match.matchedCount
+      )
+      .map((entry) => entry.recipe);
   }
 
   return filtered;

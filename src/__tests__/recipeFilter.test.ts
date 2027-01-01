@@ -4,6 +4,7 @@ import type { Recipe } from "../domain/models/recipe";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
+  hasExplicitCatalogFilter,
   INITIAL_FILTER_STATE,
   resolveEffectivePreferences,
 } from "../domain/services/recipeFilter";
@@ -309,5 +310,44 @@ describe("recipeFilter", () => {
         { myTastesActive: true, activeSelectedMemberCount: 1 }
       )
     ).toBe(3);
+  });
+
+  it("filters by dishTypes and theme, counts them, and detects explicit catalog filters", () => {
+    const recipes: Recipe[] = [
+      makeRecipe({ id: "plat-quick", title: "Pâtes express", totalTime: 15, priceLevel: 1 }),
+      makeRecipe({ id: "entree-slow", title: "Velouté de potimarron", totalTime: 35, priceLevel: 1 }),
+      makeRecipe({ id: "dessert-1", title: "Tiramisu classique", totalTime: 20, priceLevel: 2 }),
+    ];
+
+    const onlyEntree = filterAndSortRecipes(
+      recipes,
+      { ...INITIAL_FILTER_STATE, dishTypes: ["entree"] },
+      new Set()
+    );
+    expect(onlyEntree.map((r) => r.id)).toEqual(["entree-slow"]);
+
+    const onlyQuickTheme = filterAndSortRecipes(
+      recipes,
+      { ...INITIAL_FILTER_STATE, theme: "quick" },
+      new Set()
+    );
+    expect(onlyQuickTheme.map((r) => r.id)).toEqual(["plat-quick"]);
+
+    expect(
+      countActiveAdvancedFilters({
+        ...INITIAL_FILTER_STATE,
+        dishTypes: ["entree", "plat"],
+        theme: "quick",
+      })
+    ).toBe(3);
+
+    expect(hasExplicitCatalogFilter(INITIAL_FILTER_STATE)).toBe(false);
+    expect(hasExplicitCatalogFilter({ ...INITIAL_FILTER_STATE, ignoreMyTastes: true })).toBe(false);
+    expect(hasExplicitCatalogFilter({ ...INITIAL_FILTER_STATE, selectedMemberIds: ["u-alex"] })).toBe(false);
+    expect(hasExplicitCatalogFilter({ ...INITIAL_FILTER_STATE, selectedHabits: ["vegetarian"] })).toBe(false);
+    expect(hasExplicitCatalogFilter({ ...INITIAL_FILTER_STATE, dishTypes: ["dessert"] })).toBe(true);
+    expect(hasExplicitCatalogFilter({ ...INITIAL_FILTER_STATE, theme: "protein" })).toBe(true);
+    expect(hasExplicitCatalogFilter({ ...INITIAL_FILTER_STATE, quickFilter: "favs" })).toBe(true);
+    expect(hasExplicitCatalogFilter({ ...INITIAL_FILTER_STATE, sortBy: "rating" })).toBe(true);
   });
 });

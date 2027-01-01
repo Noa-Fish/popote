@@ -1,15 +1,12 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LOCAL_HOUSEHOLD } from "../domain/models/household";
 import { offsetIsoDate } from "../domain/services/stockService";
 import { HouseholdPage } from "../features/household/pages/HouseholdPage";
 import { StockPage } from "../features/stock/pages/StockPage";
 
-const mockSetQuickFilter = vi.fn();
-const mockSetSearchQuery = vi.fn();
-const mockResetAdvancedFilters = vi.fn();
 const mockListHouseholdInvites = vi.fn();
 const mockCreateAppInviteLink = vi.fn();
 const mockListAppInvites = vi.fn();
@@ -166,14 +163,6 @@ vi.mock("../features/household/HouseholdContext", () => ({
   useHousehold: () => mockHouseholdState,
 }));
 
-vi.mock("../features/recipes/context/RecipeFiltersContext", () => ({
-  useRecipeFilters: () => ({
-    setQuickFilter: mockSetQuickFilter,
-    setSearchQuery: mockSetSearchQuery,
-    resetAdvancedFilters: mockResetAdvancedFilters,
-  }),
-}));
-
 vi.mock("../storage/adapters/supabase/householdCloudService", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("../storage/adapters/supabase/householdCloudService")>();
@@ -188,14 +177,8 @@ vi.mock("../storage/adapters/supabase/householdCloudService", async (importOrigi
   };
 });
 
-function LocationEcho() {
-  const location = useLocation();
-  return <div data-testid="location">{location.pathname}</div>;
-}
-
 describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
   beforeEach(() => {
-    mockSetQuickFilter.mockReset();
     mockHouseholdState.switchHousehold = vi.fn().mockResolvedValue(undefined);
     mockHouseholdState.refreshMembers = vi.fn().mockResolvedValue(mockHouseholdState.members);
     mockHouseholdState.updateHouseholdEquipment = vi
@@ -226,12 +209,11 @@ describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
     mockDeleteAppInvite.mockReset().mockResolvedValue(undefined);
   });
 
-  it("renders Stock & Favoris shortcuts, removes Account/Application/SignOut, and triggers favs filter", async () => {
+  it("renders Stock & Favoris shortcuts, removes Account/Application/SignOut, and links to /favoris", async () => {
     render(
       <MemoryRouter initialEntries={["/foyer"]}>
         <Routes>
           <Route path="/foyer" element={<HouseholdPage />} />
-          <Route path="/" element={<LocationEcho />} />
         </Routes>
       </MemoryRouter>
     );
@@ -252,12 +234,9 @@ describe("HouseholdPage shortcuts & StockPage back link (E3-S5)", () => {
       "/foyer/equipements"
     );
 
-    const favsBtn = screen.getByRole("button", { name: /Favoris du foyer/i });
-    expect(favsBtn).toHaveTextContent("3 recettes");
-    fireEvent.click(favsBtn);
-
-    expect(mockSetQuickFilter).toHaveBeenCalledWith("favs");
-    expect(screen.getByTestId("location")).toHaveTextContent("/");
+    const favsLink = screen.getByRole("link", { name: /Favoris du foyer/i });
+    expect(favsLink).toHaveAttribute("href", "/favoris");
+    expect(favsLink).toHaveTextContent("3 recettes");
   });
 
   it("renders a discrete back link to /foyer on StockPage", () => {

@@ -1,28 +1,57 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import type { UserTastes } from "../../../domain/models/preferences";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
+  hasExplicitCatalogFilter,
   resolveEffectivePreferences,
 } from "../../../domain/services/recipeFilter";
+import {
+  buildCravingCategoryCards,
+  buildDishTypeCategoryCards,
+  buildMoodCategoryCards,
+  buildOccasionCategoryCards,
+  buildSeasonalProduceCards,
+  buildSweetCategoryCards,
+  buildThemeCarousels,
+  buildWorldCuisineCards,
+  getThemeLabel,
+  selectHeroRecipe,
+  type CategoryCardItem,
+  type ThemeId,
+} from "../../../domain/services/recipeThemes";
+import {
+  fetchLocalWeather,
+  readCachedWeather,
+  type WeatherSnapshot,
+} from "../../../domain/services/weatherService";
+import {
+  fetchRecentUserActivity,
+  readCachedActivity,
+  trackUserActivity,
+  type UserActivitySnapshot,
+} from "../../../storage/adapters/supabase/activityCloudService";
 import { useAuth } from "../../auth/AuthContext";
 import { useHousehold } from "../../household/HouseholdContext";
 import { useOptionalProfile } from "../../profile/ProfileContext";
 import { PwaInstallBanner } from "../../pwa/components/PwaInstallBanner";
 import { ActiveFilterChips } from "../components/ActiveFilterChips";
+import { CategoryCardsRow } from "../components/CategoryCardsRow";
 import { EmptyCatalogState } from "../components/EmptyCatalogState";
 import { FilterBottomSheet } from "../components/FilterBottomSheet";
+import { HomeHeroCard } from "../components/HomeHeroCard";
 import { RecipeCard } from "../components/RecipeCard";
 import { RecipeSearchBar } from "../components/RecipeSearchBar";
-import { RecipeToolbar } from "../components/RecipeToolbar";
+import { ThemeCarouselRow } from "../components/ThemeCarouselRow";
 import { CATALOG_PAGE_SIZE, useRecipeFilters } from "../context/RecipeFiltersContext";
 import styles from "./RecipesCatalogPage.module.css";
 
 const SKELETON_COUNT = 10;
 
 export function RecipesCatalogPage() {
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { client = null, user } = useAuth();
   const profileContext = useOptionalProfile();
   const profile = profileContext?.profile ?? null;
   const {
@@ -30,6 +59,7 @@ export function RecipesCatalogPage() {
     members,
     needsHousehold,
     recipes,
+    stockItems = [],
     ingredientCatalog,
     favoriteIds,
     isOnline,
@@ -44,6 +74,7 @@ export function RecipesCatalogPage() {
     setVisibleCount,
     lastViewedRecipeId,
     rememberViewedRecipe,
+    rememberCatalogScroll,
     peekPendingScroll,
     consumePendingScroll,
     setQuickFilter,
@@ -53,17 +84,55 @@ export function RecipesCatalogPage() {
     addExcludedIngredientFilter,
     removeExcludedIngredientFilter,
     toggleHabitFilter,
+    toggleDishType,
+    setThemeFilter,
     toggleMaxTimeFilter,
     togglePriceFilter,
     toggleVideoOnlyFilter,
     toggleIgnoreMyTastes,
     toggleMemberTastesFilter,
-    setSortBy,
     resetAdvancedFilters,
   } = useRecipeFilters();
 
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [activitySnapshot, setActivitySnapshot] = useState<UserActivitySnapshot>(() =>
+    readCachedActivity(user?.id)
+  );
+  const [weather, setWeather] = useState<WeatherSnapshot | null>(() => readCachedWeather());
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setActivitySnapshot(readCachedActivity(user?.id));
+    if (!client || !user || !isOnline) return;
+    let cancelled = false;
+    void fetchRecentUserActivity(client, user.id).then((snap) => {
+      if (!cancelled) {
+        setActivitySnapshot(snap);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, user, isOnline]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchLocalWeather(isOnline).then((snap) => {
+      if (!cancelled && snap) {
+        setWeather(snap);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnline]);
+
+  const effectiveStockItems = useMemo(
+    () => (needsHousehold ? [] : stockItems),
+    [needsHousehold, stockItems]
+  );
+
+  const householdName = needsHousehold ? null : activeHousehold.name;
 
   const myTastes = useMemo<UserTastes | null>(() => {
     if (!user) return null;
@@ -119,8 +188,26 @@ export function RecipesCatalogPage() {
         activeHabits: effectivePrefs.activeHabits,
         activeExcludedIngredients: effectivePrefs.activeExcludedIngredients,
         householdExcludedUtensils: effectivePrefs.householdExcludedUtensils,
+        householdName,
+        stockItems: effectiveStockItems,
+        weather,
+        favoriteIds,
+        cookedRecipeIds: activitySnapshot.cookedRecipeIds,
+        viewedRecipeIds: activitySnapshot.viewedRecipeIds,
+        recentRecipeIds: activitySnapshot.recentRecipeIds,
       }),
-    [recipes, filters, favoriteIds, effectivePrefs]
+    [
+      recipes,
+      filters,
+      favoriteIds,
+      effectivePrefs,
+      householdName,
+      effectiveStockItems,
+      weather,
+      activitySnapshot.cookedRecipeIds,
+      activitySnapshot.viewedRecipeIds,
+      activitySnapshot.recentRecipeIds,
+    ]
   );
 
   const activeAdvancedCount = useMemo(
@@ -133,10 +220,214 @@ export function RecipesCatalogPage() {
   );
 
   const handleResetAdvanced = () => {
-    resetAdvancedFilters({ disableMyTastes: effectivePrefs.hasMyTastesConfigured });
+    resetAdvancedFilters();
   };
 
-  const hasMore = visibleCount < filteredRecipes.length;
+  const combinedActiveHabits = useMemo(
+    () => Array.from(new Set([...effectivePrefs.activeHabits, ...filters.selectedHabits])),
+    [effectivePrefs.activeHabits, filters.selectedHabits]
+  );
+
+  const showCarousels = !hasExplicitCatalogFilter(filters) && filters.searchQuery.trim() === "";
+
+  const heroPick = useMemo(
+    () =>
+      showCarousels
+        ? selectHeroRecipe(filteredRecipes, {
+            userId: user?.id ?? null,
+            householdName,
+            activeHabits: combinedActiveHabits,
+            excludedIngredients: effectivePrefs.activeExcludedIngredients,
+            excludedUtensils: effectivePrefs.householdExcludedUtensils,
+            favoriteIds,
+            stockItems: effectiveStockItems,
+            weather,
+          })
+        : null,
+    [
+      showCarousels,
+      filteredRecipes,
+      user?.id,
+      householdName,
+      combinedActiveHabits,
+      effectivePrefs.activeExcludedIngredients,
+      effectivePrefs.householdExcludedUtensils,
+      favoriteIds,
+      effectiveStockItems,
+      weather,
+    ]
+  );
+
+  const carousels = useMemo(
+    () =>
+      showCarousels
+        ? buildThemeCarousels(filteredRecipes, {
+            limit: 12,
+            minCount: 5,
+            maxCarousels: 20,
+            excludeIds: heroPick ? new Set([heroPick.recipe.id]) : undefined,
+            signals: {
+              userId: user?.id ?? null,
+              householdName,
+              activeHabits: combinedActiveHabits,
+              excludedIngredients: effectivePrefs.activeExcludedIngredients,
+              excludedUtensils: effectivePrefs.householdExcludedUtensils,
+              favoriteIds,
+              stockItems: effectiveStockItems,
+              recentRecipeIds: activitySnapshot.recentRecipeIds,
+              recentThemeIds: activitySnapshot.recentThemeIds,
+              cookedRecipeIds: activitySnapshot.cookedRecipeIds,
+              viewedRecipeIds: activitySnapshot.viewedRecipeIds,
+              themeClickCounts: activitySnapshot.themeClickCounts,
+              weather,
+            },
+          })
+        : [],
+    [
+      showCarousels,
+      filteredRecipes,
+      heroPick,
+      user?.id,
+      householdName,
+      combinedActiveHabits,
+      effectivePrefs.activeExcludedIngredients,
+      effectivePrefs.householdExcludedUtensils,
+      favoriteIds,
+      effectiveStockItems,
+      activitySnapshot.recentRecipeIds,
+      activitySnapshot.recentThemeIds,
+      activitySnapshot.cookedRecipeIds,
+      activitySnapshot.viewedRecipeIds,
+      activitySnapshot.themeClickCounts,
+      weather,
+    ]
+  );
+
+  const seasonalCards = useMemo(
+    () =>
+      showCarousels
+        ? buildSeasonalProduceCards(filteredRecipes, {
+            excludedIngredients: effectivePrefs.activeExcludedIngredients,
+          })
+        : [],
+    [showCarousels, filteredRecipes, effectivePrefs.activeExcludedIngredients]
+  );
+
+  const moodCards = useMemo(
+    () =>
+      showCarousels
+        ? buildMoodCategoryCards(filteredRecipes, {
+            excludedUtensils: effectivePrefs.householdExcludedUtensils,
+          })
+        : [],
+    [showCarousels, filteredRecipes, effectivePrefs.householdExcludedUtensils]
+  );
+
+  const worldCards = useMemo(
+    () => (showCarousels ? buildWorldCuisineCards(filteredRecipes) : []),
+    [showCarousels, filteredRecipes]
+  );
+
+  const sweetCards = useMemo(
+    () => (showCarousels ? buildSweetCategoryCards(filteredRecipes) : []),
+    [showCarousels, filteredRecipes]
+  );
+
+  const dishTypeCards = useMemo(
+    () => (showCarousels ? buildDishTypeCategoryCards(filteredRecipes) : []),
+    [showCarousels, filteredRecipes]
+  );
+
+  const occasionCards = useMemo(
+    () => (showCarousels ? buildOccasionCategoryCards(filteredRecipes) : []),
+    [showCarousels, filteredRecipes]
+  );
+
+  const cravingCards = useMemo(
+    () =>
+      showCarousels
+        ? buildCravingCategoryCards(filteredRecipes, {
+            activeHabits: combinedActiveHabits,
+            excludedUtensils: effectivePrefs.householdExcludedUtensils,
+          })
+        : [],
+    [
+      showCarousels,
+      filteredRecipes,
+      combinedActiveHabits,
+      effectivePrefs.householdExcludedUtensils,
+    ]
+  );
+
+  const handleSelectCategoryCard = (item: CategoryCardItem) => {
+    if (item.action.kind === "theme") {
+      handleSeeAllTheme(item.action.themeId, item.title);
+    } else if (item.action.kind === "dishType") {
+      rememberCatalogScroll();
+      navigate(`/explorer/plat/${encodeURIComponent(item.action.dishType)}`, {
+        state: { title: item.title },
+      });
+    } else {
+      rememberCatalogScroll();
+      navigate(`/explorer/ingredient/${encodeURIComponent(item.action.ingredientName)}`, {
+        state: { title: item.title },
+      });
+    }
+  };
+
+  const activeThemeLabel = useMemo(() => {
+    if (filters.theme === null) return undefined;
+    return getThemeLabel(filters.theme, {
+      householdName,
+      weather,
+      activeHabits: combinedActiveHabits,
+      excludedIngredients: effectivePrefs.activeExcludedIngredients,
+    });
+  }, [
+    filters.theme,
+    householdName,
+    weather,
+    combinedActiveHabits,
+    effectivePrefs.activeExcludedIngredients,
+  ]);
+
+  const handleToggleFavorite = (id: string) => {
+    const isAdding = !favoriteIds.has(id);
+    void toggleFavorite(id)
+      .then(() => {
+        if (isAdding) {
+          setActivitySnapshot(
+            trackUserActivity(client, {
+              userId: user?.id ?? null,
+              householdId: needsHousehold ? null : activeHousehold.id,
+              eventType: "recipe_favorited",
+              targetId: id,
+              isOnline,
+            })
+          );
+        }
+      })
+      .catch(() => {});
+  };
+
+  const handleSeeAllTheme = (themeId: ThemeId, customTitle?: string) => {
+    setActivitySnapshot(
+      trackUserActivity(client, {
+        userId: user?.id ?? null,
+        householdId: needsHousehold ? null : activeHousehold.id,
+        eventType: "theme_opened",
+        targetId: themeId,
+        isOnline,
+      })
+    );
+    rememberCatalogScroll();
+    navigate(
+      `/explorer/theme/${encodeURIComponent(themeId)}`,
+      customTitle ? { state: { title: customTitle } } : undefined
+    );
+  };
+
+  const hasMore = !showCarousels && visibleCount < filteredRecipes.length;
 
   useEffect(() => {
     if (!hasMore || typeof IntersectionObserver === "undefined") return;
@@ -228,7 +519,7 @@ export function RecipesCatalogPage() {
         <section className={styles.grid} aria-busy="true" aria-label="Chargement des recettes">
           {Array.from({ length: SKELETON_COUNT }, (_, idx) => (
             <div key={idx} className={styles.skeletonCard} aria-hidden="true">
-              <div className={styles.skeletonAvatar} />
+              <div className={styles.skeletonTile} />
               <div className={styles.skeletonLine} />
               <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
             </div>
@@ -257,6 +548,8 @@ export function RecipesCatalogPage() {
 
   const remainingCount = filteredRecipes.length - visibleRecipes.length;
   const excludedEquipmentCount = effectivePrefs.householdExcludedUtensils.length;
+  const fridgeFirst = carousels[0]?.id === "fridge" ? carousels[0] : null;
+  const remainingCarousels = fridgeFirst ? carousels.slice(1) : carousels;
 
   return (
     <main id="main-content" className="container">
@@ -271,13 +564,6 @@ export function RecipesCatalogPage() {
         onOpenFilters={() => setFilterSheetOpen(true)}
       />
 
-      <RecipeToolbar
-        quickFilter={filters.quickFilter}
-        onQuickFilterChange={setQuickFilter}
-        sortBy={filters.sortBy}
-        onSortChange={setSortBy}
-      />
-
       <ActiveFilterChips
         filters={filters}
         ingredientCatalog={ingredientCatalog}
@@ -290,12 +576,190 @@ export function RecipesCatalogPage() {
         onRemoveIngredient={removeIngredientFilter}
         onRemoveExcludedIngredient={removeExcludedIngredientFilter}
         onRemoveHabit={toggleHabitFilter}
+        onToggleDishType={toggleDishType}
+        themeLabel={activeThemeLabel}
+        onClearTheme={() => setThemeFilter(null)}
         onClearMaxTime={() => filters.maxTime && toggleMaxTimeFilter(filters.maxTime)}
         onClearPrice={() => filters.priceLevel && togglePriceFilter(filters.priceLevel)}
         onClearVideoOnly={toggleVideoOnlyFilter}
       />
 
-      {filteredRecipes.length > 0 ? (
+      {showCarousels && carousels.length > 0 ? (
+        <div className={styles.carousels} aria-live="polite">
+          {fridgeFirst ? (
+            <ThemeCarouselRow
+              key={fridgeFirst.id}
+              carousel={fridgeFirst}
+              priority
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ) : null}
+
+          {heroPick ? (
+            <HomeHeroCard hero={heroPick} onOpenRecipe={rememberViewedRecipe} />
+          ) : null}
+
+          {remainingCarousels.slice(0, 2).map((carousel, idx) => (
+            <ThemeCarouselRow
+              key={carousel.id}
+              carousel={carousel}
+              priority={!fridgeFirst && idx === 0}
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ))}
+
+          <CategoryCardsRow
+            id="seasonal"
+            title="C'est de saison !"
+            subtitle="Les produits du moment à cuisiner maintenant"
+            items={seasonalCards}
+            layout="pill"
+            onSelect={handleSelectCategoryCard}
+          />
+
+          {remainingCarousels.slice(2, 5).map((carousel) => (
+            <ThemeCarouselRow
+              key={carousel.id}
+              carousel={carousel}
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ))}
+
+          <CategoryCardsRow
+            id="moods"
+            title="Des idées selon vos envies"
+            subtitle="Explorer en un geste"
+            items={moodCards}
+            layout="editorial"
+            onSelect={handleSelectCategoryCard}
+          />
+
+          {remainingCarousels.slice(5, 8).map((carousel) => (
+            <ThemeCarouselRow
+              key={carousel.id}
+              carousel={carousel}
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ))}
+
+          <CategoryCardsRow
+            id="dish-types"
+            title="Par type de plat"
+            subtitle="De l'apéro jusqu'au dessert"
+            items={dishTypeCards}
+            layout="pill"
+            onSelect={handleSelectCategoryCard}
+          />
+
+          {remainingCarousels.slice(8, 11).map((carousel) => (
+            <ThemeCarouselRow
+              key={carousel.id}
+              carousel={carousel}
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ))}
+
+          <CategoryCardsRow
+            id="world"
+            title="Tour du monde"
+            subtitle="Voyagez sans quitter votre cuisine"
+            items={worldCards}
+            layout="pill"
+            onSelect={handleSelectCategoryCard}
+          />
+
+          {remainingCarousels.slice(11, 14).map((carousel) => (
+            <ThemeCarouselRow
+              key={carousel.id}
+              carousel={carousel}
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ))}
+
+          <CategoryCardsRow
+            id="occasions"
+            title="Selon le moment"
+            subtitle="Du brunch du dimanche à la lunchbox"
+            items={occasionCards}
+            layout="editorial"
+            onSelect={handleSelectCategoryCard}
+          />
+
+          {remainingCarousels.slice(14, 17).map((carousel) => (
+            <ThemeCarouselRow
+              key={carousel.id}
+              carousel={carousel}
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ))}
+
+          <CategoryCardsRow
+            id="sweet"
+            title="Envies sucrées & goûter"
+            subtitle="Desserts, gâteaux, crêpes & chocolat"
+            items={sweetCards}
+            layout="pill"
+            onSelect={handleSelectCategoryCard}
+          />
+
+          {remainingCarousels.slice(17).map((carousel) => (
+            <ThemeCarouselRow
+              key={carousel.id}
+              carousel={carousel}
+              isFavorite={(id) => favoriteIds.has(id)}
+              favoriteDisabled={!isOnline}
+              lastViewedRecipeId={lastViewedRecipeId}
+              onOpenRecipe={rememberViewedRecipe}
+              onToggleFavorite={handleToggleFavorite}
+              onSeeAll={handleSeeAllTheme}
+            />
+          ))}
+
+          <CategoryCardsRow
+            id="cravings"
+            title="Par envie gourmande"
+            subtitle="Pâtes, gratins, soupes & réconfort"
+            items={cravingCards}
+            layout="pill"
+            onSelect={handleSelectCategoryCard}
+          />
+        </div>
+      ) : filteredRecipes.length > 0 ? (
         <>
           <section className={styles.grid} aria-live="polite">
             {visibleRecipes.map((recipe, idx) => (
@@ -307,7 +771,7 @@ export function RecipesCatalogPage() {
                 favoriteDisabled={!isOnline}
                 isLastViewed={recipe.id === lastViewedRecipeId}
                 onOpenRecipe={rememberViewedRecipe}
-                onToggleFavorite={(id) => void toggleFavorite(id).catch(() => {})}
+                onToggleFavorite={handleToggleFavorite}
               />
             ))}
           </section>
@@ -380,6 +844,7 @@ export function RecipesCatalogPage() {
         onToggleIgnoreMyTastes={toggleIgnoreMyTastes}
         onToggleMemberTastes={toggleMemberTastesFilter}
         onToggleHabit={toggleHabitFilter}
+        onToggleDishType={toggleDishType}
         onToggleMaxTime={toggleMaxTimeFilter}
         onTogglePrice={togglePriceFilter}
         onToggleVideoOnly={toggleVideoOnlyFilter}

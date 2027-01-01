@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { RecipeCollectionPage } from "../features/recipes/pages/RecipeCollectionPage";
 import { RecipesCatalogPage } from "../features/recipes/pages/RecipesCatalogPage";
 
 const RecipeDetailPage = lazy(() =>
@@ -50,6 +51,13 @@ export function AppRouter() {
     <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={<RecipesCatalogPage />} />
+        <Route path="/favoris" element={<RecipeCollectionPage mode="favorites" />} />
+        <Route path="/explorer/theme/:themeId" element={<RecipeCollectionPage mode="theme" />} />
+        <Route path="/explorer/plat/:dishType" element={<RecipeCollectionPage mode="dishType" />} />
+        <Route
+          path="/explorer/ingredient/:ingredient"
+          element={<RecipeCollectionPage mode="ingredient" />}
+        />
         <Route path="/recettes/:slug" element={<RecipeDetailPage />} />
         <Route path="/stock" element={<StockPage />} />
         <Route path="/foyer" element={<HouseholdPage />} />

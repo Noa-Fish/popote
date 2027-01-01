@@ -525,3 +525,33 @@ create policy "Users read their own app invites"
   on public.app_invites for select
   to authenticated
   using ((select auth.uid()) = created_by);
+
+-- Generic append-only user activity events for personalization & analytics (E5-S1)
+create table if not exists public.user_activity_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  household_id uuid references public.households(id) on delete set null,
+  event_type text not null check (event_type in ('recipe_viewed', 'theme_opened', 'recipe_favorited', 'recipe_cooked')),
+  target_id text not null check (char_length(target_id) between 1 and 120),
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_user_activity_events_user_created
+  on public.user_activity_events(user_id, created_at desc);
+create index if not exists idx_user_activity_events_household_id
+  on public.user_activity_events(household_id);
+create index if not exists idx_user_activity_events_type_created
+  on public.user_activity_events(event_type, created_at desc);
+
+alter table public.user_activity_events enable row level security;
+
+create policy "Users read their own activity events"
+  on public.user_activity_events for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "Users insert their own activity events"
+  on public.user_activity_events for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);

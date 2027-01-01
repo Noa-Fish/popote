@@ -26,7 +26,7 @@ const MAX_FIRST_NAME_LENGTH = 60;
 export function ProfilePage() {
   const { client, user, signOut } = useAuth();
   const { profile, updateFirstName, updateAvatar, removeAvatar } = useProfile();
-  const { activeHousehold, needsHousehold } = useHousehold();
+  const { activeHousehold, needsHousehold, favoriteIds = new Set<string>() } = useHousehold();
   const isOnline = useOnlineStatus();
   const { isStandalone, platform, deviceKind, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } =
     usePwa();
@@ -297,6 +297,28 @@ export function ProfilePage() {
           </p>
         </section>
       )}
+
+      <section className={styles.card}>
+        <h2 className={styles.cardTitle}>Mes recettes</h2>
+        <Link to="/favoris" className={styles.shortcutRow}>
+          <span className={styles.shortcutLead}>
+            <span className={`${styles.shortcutIconWrap} ${styles.shortcutIconWrapFav}`}>
+              <span className={`${styles.shortcutIcon} ${styles.shortcutIconFav}`}>
+                <HeartIcon filled />
+              </span>
+            </span>
+            <span className={styles.shortcutText}>
+              <span className={styles.shortcutTitle}>Mes favoris</span>
+              <span className={styles.shortcutMeta}>
+                {favoriteIds.size === 0
+                  ? "Aucune recette enregistrée"
+                  : `${favoriteIds.size} recette${favoriteIds.size > 1 ? "s" : ""} enregistrée${favoriteIds.size > 1 ? "s" : ""}`}
+              </span>
+            </span>
+          </span>
+          <ChevronRightIcon className={styles.shortcutChevron} />
+        </Link>
+      </section>
 
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Application</h2>

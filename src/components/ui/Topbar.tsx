@@ -10,11 +10,14 @@ interface TopbarProps {
 
 export function Topbar({ hasUnreadWhatsNew = false }: TopbarProps) {
   const { pathname } = useLocation();
-  const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
+  const isRecipesRoute =
+    pathname === "/" ||
+    pathname.startsWith("/recettes/") ||
+    pathname.startsWith("/explorer/");
   const isHouseholdPage = pathname === "/foyer";
   const isHouseholdSection =
     isHouseholdPage || pathname === "/stock" || pathname.startsWith("/foyer/");
-  const isProfileRoute = pathname.startsWith("/profil");
+  const isProfileRoute = pathname.startsWith("/profil") || pathname === "/favoris";
 
   return (
     <header className={styles.topbar}>

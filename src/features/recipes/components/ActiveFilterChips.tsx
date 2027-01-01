@@ -4,6 +4,11 @@ import { formatMemberDisplayName, type HouseholdMember } from "../../../domain/m
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import type { HabitKey } from "../../../domain/models/recipe";
 import { HABIT_LABELS, type RecipeFilterState } from "../../../domain/services/recipeFilter";
+import {
+  DISH_TYPE_LABELS,
+  getThemeLabel,
+  type DishType,
+} from "../../../domain/services/recipeThemes";
 import styles from "./ActiveFilterChips.module.css";
 
 interface ActiveFilterChipsProps {
@@ -18,6 +23,9 @@ interface ActiveFilterChipsProps {
   onRemoveIngredient: (nameLower: string) => void;
   onRemoveExcludedIngredient?: (nameLower: string) => void;
   onRemoveHabit: (habit: HabitKey) => void;
+  onToggleDishType?: (type: DishType) => void;
+  themeLabel?: string;
+  onClearTheme?: () => void;
   onClearMaxTime: () => void;
   onClearPrice: () => void;
   onClearVideoOnly: () => void;
@@ -35,6 +43,9 @@ export function ActiveFilterChips({
   onRemoveIngredient,
   onRemoveExcludedIngredient,
   onRemoveHabit,
+  onToggleDishType,
+  themeLabel,
+  onClearTheme,
   onClearMaxTime,
   onClearPrice,
   onClearVideoOnly,
@@ -45,6 +56,8 @@ export function ActiveFilterChips({
     filters.selectedIngredients.length > 0 ||
     filters.excludedIngredients.length > 0 ||
     filters.selectedHabits.length > 0 ||
+    filters.dishTypes.length > 0 ||
+    filters.theme !== null ||
     filters.maxTime !== null ||
     filters.priceLevel !== null ||
     filters.videoOnly;
@@ -165,6 +178,38 @@ export function ActiveFilterChips({
             >
               ✕
             </button>
+          </span>
+        ))}
+
+        {filters.theme !== null ? (
+          <span className={styles.chip}>
+            <span>{themeLabel ?? getThemeLabel(filters.theme)}</span>
+            {onClearTheme ? (
+              <button
+                type="button"
+                className={styles.removeBtn}
+                onClick={onClearTheme}
+                aria-label={`Retirer le thème ${themeLabel ?? getThemeLabel(filters.theme)}`}
+              >
+                ✕
+              </button>
+            ) : null}
+          </span>
+        ) : null}
+
+        {filters.dishTypes.map((type) => (
+          <span key={`dish-${type}`} className={styles.chip}>
+            <span>{DISH_TYPE_LABELS[type]}</span>
+            {onToggleDishType ? (
+              <button
+                type="button"
+                className={styles.removeBtn}
+                onClick={() => onToggleDishType(type)}
+                aria-label={`Retirer ${DISH_TYPE_LABELS[type]}`}
+              >
+                ✕
+              </button>
+            ) : null}
           </span>
         ))}
 

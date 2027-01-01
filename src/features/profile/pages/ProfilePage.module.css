@@ -216,6 +216,14 @@
   display: inline-flex;
 }
 
+.shortcutIconWrapFav {
+  background: var(--coral-soft);
+}
+
+.shortcutIconFav {
+  color: var(--coral);
+}
+
 .shortcutText {
   display: flex;
   flex-direction: column;
