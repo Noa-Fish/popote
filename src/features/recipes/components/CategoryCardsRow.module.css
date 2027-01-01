@@ -1,0 +1,285 @@
+.section {
+  margin-bottom: 16px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 220px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: var(--font-display-weight);
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.subtitle {
+  font-size: 0.8rem;
+  color: var(--muted);
+  line-height: 1.25;
+}
+
+@media (min-width: 640px) {
+  .section {
+    margin-bottom: 20px;
+  }
+
+  .title {
+    font-size: 1.36rem;
+  }
+}
+
+.track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  margin-left: calc(-1 * max(12px, env(safe-area-inset-left)));
+  margin-right: calc(-1 * max(12px, env(safe-area-inset-right)));
+  margin-top: -8px;
+  padding-top: 8px;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+  padding-bottom: 14px;
+  scroll-padding-left: max(12px, env(safe-area-inset-left));
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .track {
+    margin-left: calc(-1 * max(20px, env(safe-area-inset-left)));
+    margin-right: calc(-1 * max(20px, env(safe-area-inset-right)));
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+    scroll-padding-left: max(20px, env(safe-area-inset-left));
+  }
+}
+
+.card {
+  position: relative;
+  border: none;
+  border-radius: 22px;
+  padding: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+  scroll-snap-align: start;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--dur-short) var(--ease-out),
+    box-shadow var(--dur-short) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 14px 26px rgba(45, 25, 10, 0.16);
+  }
+}
+
+.cardPill {
+  width: 224px;
+  height: 138px;
+}
+
+.cardEditorial {
+  width: 256px;
+  height: 148px;
+}
+
+.card:active {
+  transform: scale(0.975);
+}
+
+.toneKale {
+  background: var(--poster-kale);
+  color: #ffffff;
+}
+
+.toneCoral {
+  background: var(--poster-coral);
+  color: #ffffff;
+}
+
+.toneYolk {
+  background: var(--poster-yolk);
+  color: #2d160c;
+}
+
+.tonePowder {
+  background: var(--poster-powder);
+  color: #2d160c;
+}
+
+.toneRadish {
+  background: var(--poster-radish);
+  color: #2d160c;
+}
+
+.toneSage {
+  background: var(--poster-sage);
+  color: #2d160c;
+}
+
+.plateFront {
+  position: absolute;
+  right: -18px;
+  bottom: -22px;
+  width: 122px;
+  height: 122px;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.24));
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.plateBack {
+  position: absolute;
+  right: 22px;
+  top: -28px;
+  width: 90px;
+  height: 90px;
+  object-fit: contain;
+  pointer-events: none;
+  opacity: 0.94;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.18));
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .card:hover .plateFront {
+    transform: scale(1.08) rotate(4deg) translate(-3px, -3px);
+  }
+
+  .card:hover .plateBack {
+    transform: rotate(-14deg) scale(1.07) translate(-2px, -3px);
+  }
+
+  .card:hover .pillCopy {
+    transform: translateY(-2px);
+  }
+
+  .card:hover .editorialBadge {
+    transform: translateY(-1px);
+  }
+}
+
+.pillCopy {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  background: var(--brand-cream);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 9px 14px;
+  box-shadow: 0 4px 12px rgba(31, 26, 23, 0.14);
+  max-width: 146px;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+.pillTitle {
+  font-family: var(--font-display);
+  font-size: 1.04rem;
+  font-weight: var(--font-display-weight);
+  line-height: 1.12;
+}
+
+.pillSub {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.editorialCopy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 132px;
+}
+
+.editorialTitle {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: var(--font-display-weight);
+  line-height: 1.1;
+}
+
+.editorialBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  border: 1.5px solid currentColor;
+  background: rgba(255, 255, 255, 0.22);
+  white-space: nowrap;
+  transition: transform var(--dur-short) var(--ease-out);
+}
+
+@media (min-width: 640px) {
+  .cardPill {
+    width: 256px;
+    height: 156px;
+  }
+
+  .cardEditorial {
+    width: 282px;
+    height: 162px;
+  }
+
+  .plateFront {
+    width: 138px;
+    height: 138px;
+  }
+
+  .plateBack {
+    width: 108px;
+    height: 108px;
+    right: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .plateFront,
+  .plateBack,
+  .pillCopy,
+  .editorialBadge {
+    transition: none;
+  }
+
+  .card:hover,
+  .card:active,
+  .card:hover .plateFront,
+  .card:hover .plateBack,
+  .card:hover .pillCopy,
+  .card:hover .editorialBadge {
+    transform: none;
+    box-shadow: none;
+  }
+}

@@ -12,6 +12,7 @@ interface RecipeSearchBarProps {
   onSelectIngredient: (nameLower: string) => void;
   activeFiltersCount?: number;
   onOpenFilters?: () => void;
+  placeholder?: string;
 }
 
 export function RecipeSearchBar({
@@ -21,6 +22,7 @@ export function RecipeSearchBar({
   onSelectIngredient,
   activeFiltersCount = 0,
   onOpenFilters,
+  placeholder = "Recette ou ingrédient…",
 }: RecipeSearchBarProps) {
   const [focused, setFocused] = useState(false);
 
@@ -55,8 +57,12 @@ export function RecipeSearchBar({
             onChange={(e) => onQueryChange(e.target.value)}
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 150)}
-            placeholder="Recette ou ingrédient…"
-            aria-label="Rechercher une recette ou un ingrédient"
+            placeholder={placeholder}
+            aria-label={
+              placeholder === "Recette ou ingrédient…"
+                ? "Rechercher une recette ou un ingrédient"
+                : placeholder
+            }
             autoComplete="off"
           />
         </div>

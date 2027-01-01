@@ -36,6 +36,17 @@
   --warning-text: #92400e;
   --expired-bg: #fde8e8;
   --expired-text: #b91c1c;
+  --band-fridge: #f4e6d6;
+  --band-star: #fce8a6;
+  --band-powder: #dff1f8;
+  --band-radish: #fbe4e2;
+  --band-sage: #e2efe6;
+  --poster-yolk: #ffd366;
+  --poster-kale: #075526;
+  --poster-powder: #c6eaf6;
+  --poster-radish: #fcb2b0;
+  --poster-coral: #c83e23;
+  --poster-sage: #d5ebd9;
   --shadow: 0 6px 20px rgba(45, 25, 10, 0.06);
   --radius-sm: 8px;
   --radius-md: 16px;

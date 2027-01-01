@@ -174,6 +174,7 @@ describe("ProfilePage", () => {
     mockProfileState.updateTastes = vi.fn().mockResolvedValue(undefined);
     mockHouseholdState.activeHousehold = DEFAULT_LOCAL_HOUSEHOLD;
     mockHouseholdState.needsHousehold = true;
+    mockHouseholdState.favoriteIds = new Set<string>(["rec-veg", "rec-meat"]);
     mockHouseholdState.refreshMembers = vi.fn().mockResolvedValue([]);
     mockCreateAppInviteLink.mockReset();
     mockListAppInvites.mockReset().mockResolvedValue({ isAdmin: false, invites: [] });
@@ -210,6 +211,9 @@ describe("ProfilePage", () => {
       "href",
       "/profil/regimes"
     );
+    const favsLink = screen.getByRole("link", { name: /Mes favoris/i });
+    expect(favsLink).toHaveAttribute("href", "/favoris");
+    expect(favsLink).toHaveTextContent("2 recettes enregistrées");
     expect(screen.getByRole("button", { name: /Installer l'application/i })).toBeInTheDocument();
     expect(screen.getByText("Nouveau")).toBeInTheDocument();
 
@@ -308,6 +312,33 @@ describe("ProfilePage", () => {
 
     expect(screen.getByText("Curry de légumes")).toBeInTheDocument();
     expect(screen.getByText("Poulet rôti")).toBeInTheDocument();
+  });
+
+  it("omits the paused tastes banner on /?tastes=0 and lets users re-enable tastes inside FilterBottomSheet", () => {
+    mockProfileState.profile = {
+      ...mockProfileState.profile,
+      dietHabits: ["vegetarian"],
+      excludedIngredients: [],
+    };
+
+    render(
+      <PwaProvider>
+        <MemoryRouter initialEntries={["/?tastes=0"]}>
+          <RecipeFiltersProvider>
+            <RecipesCatalogPage />
+          </RecipeFiltersProvider>
+        </MemoryRouter>
+      </PwaProvider>
+    );
+
+    expect(screen.getByText("Poulet rôti")).toBeInTheDocument();
+    expect(screen.queryByText(/Mes goûts sont en pause/i)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Filtres" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mes goûts" }));
+
+    expect(screen.queryByText("Poulet rôti")).not.toBeInTheDocument();
+    expect(screen.getByText("Curry de légumes")).toBeInTheDocument();
   });
 
   it("lets authenticated users generate a ready-to-share app invite link with optional household toggle", async () => {
