@@ -127,6 +127,36 @@ describe("Topbar & BottomNav separation (E3-S5)", () => {
     const foyerTab = screen.getByRole("link", { name: "Foyer" });
     expect(foyerTab).toHaveAttribute("aria-current", "page");
   });
+
+  it("highlights Recettes on /explorer/* and Mon profil on /favoris", () => {
+    const first = render(
+      <MemoryRouter initialEntries={["/explorer/theme/quick"]}>
+        <Topbar profile={{ firstName: "Camille", avatarUrl: "" }} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("link", { name: "Recettes" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Mon profil" })).not.toHaveAttribute("aria-current");
+    first.unmount();
+
+    const second = render(
+      <MemoryRouter initialEntries={["/favoris"]}>
+        <Topbar profile={{ firstName: "Camille", avatarUrl: "" }} />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("link", { name: "Mon profil" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Recettes" })).not.toHaveAttribute("aria-current");
+    second.unmount();
+
+    render(
+      <MemoryRouter initialEntries={["/explorer/ingredient/poireau"]}>
+        <BottomNav />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByRole("link", { name: "Recettes" })).toHaveAttribute("aria-current", "page");
+  });
 });
 
 describe("householdCloudService shared contract (E3-S5 / E4-S1)", () => {

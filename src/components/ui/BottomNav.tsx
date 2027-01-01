@@ -3,7 +3,10 @@ import styles from "./BottomNav.module.css";
 
 export function BottomNav() {
   const { pathname } = useLocation();
-  const isRecipesRoute = pathname === "/" || pathname.startsWith("/recettes/");
+  const isRecipesRoute =
+    pathname === "/" ||
+    pathname.startsWith("/recettes/") ||
+    pathname.startsWith("/explorer/");
   const isHouseholdPage = pathname === "/foyer";
   const isHouseholdSection = isHouseholdPage || pathname === "/stock";
 

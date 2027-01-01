@@ -6,6 +6,11 @@ import { formatMemberDisplayName, type HouseholdMember } from "../../../domain/m
 import type { CatalogIngredient } from "../../../domain/models/ingredient";
 import type { HabitKey } from "../../../domain/models/recipe";
 import { HABIT_LABELS, type RecipeFilterState } from "../../../domain/services/recipeFilter";
+import {
+  DISH_TYPE_LABELS,
+  DISH_TYPE_ORDER,
+  type DishType,
+} from "../../../domain/services/recipeThemes";
 import { IngredientAutocomplete } from "./IngredientAutocomplete";
 import styles from "./FilterBottomSheet.module.css";
 
@@ -35,6 +40,7 @@ interface FilterBottomSheetProps {
   onToggleIgnoreMyTastes: () => void;
   onToggleMemberTastes: (userId: string) => void;
   onToggleHabit: (habit: HabitKey) => void;
+  onToggleDishType?: (type: DishType) => void;
   onToggleMaxTime: (minutes: number) => void;
   onTogglePrice: (level: number) => void;
   onToggleVideoOnly: () => void;
@@ -59,6 +65,7 @@ export function FilterBottomSheet({
   onToggleIgnoreMyTastes,
   onToggleMemberTastes,
   onToggleHabit,
+  onToggleDishType,
   onToggleMaxTime,
   onTogglePrice,
   onToggleVideoOnly,
@@ -264,6 +271,28 @@ export function FilterBottomSheet({
           </div>
         ) : null}
       </div>
+
+      {onToggleDishType ? (
+        <div className={styles.group}>
+          <span className={styles.groupLabelBlock}>Type de plat</span>
+          <div className={styles.scrollChips}>
+            {DISH_TYPE_ORDER.map((type) => {
+              const active = filters.dishTypes.includes(type);
+              return (
+                <button
+                  key={type}
+                  type="button"
+                  aria-pressed={active}
+                  className={`${styles.chipOpt} ${active ? styles.chipOptActive : ""}`}
+                  onClick={() => onToggleDishType(type)}
+                >
+                  {DISH_TYPE_LABELS[type]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.group}>
         <span className={styles.groupLabelBlock}>Temps, budget &amp; vidéo</span>

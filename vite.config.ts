@@ -7,6 +7,50 @@ import { VitePWA } from "vite-plugin-pwa";
 function popoteLocalOverrides(): Plugin {
   return {
     name: "popote-local-overrides",
+    configureServer(server) {
+      let cachedBody: string | null = null;
+      let cachedAt = 0;
+      const cacheTtlMs = 30 * 60 * 1000;
+
+      server.middlewares.use("/api/weather", async (req, res, next) => {
+        if (req.method !== "GET") {
+          next();
+          return;
+        }
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        if (cachedBody && Date.now() - cachedAt < cacheTtlMs) {
+          res.end(cachedBody);
+          return;
+        }
+        try {
+          const url =
+            "https://api.open-meteo.com/v1/forecast?latitude=48.85&longitude=2.35&current=temperature_2m,weather_code&timezone=auto";
+          const response = await fetch(url, { signal: AbortSignal.timeout(3500) });
+          if (!response.ok) {
+            res.end(JSON.stringify({ available: false }));
+            return;
+          }
+          const data = (await response.json()) as {
+            current?: { temperature_2m?: number; weather_code?: number };
+          };
+          const rawTemp = data.current?.temperature_2m;
+          if (typeof rawTemp !== "number" || !Number.isFinite(rawTemp)) {
+            res.end(JSON.stringify({ available: false }));
+            return;
+          }
+          const tempC = Math.round(rawTemp);
+          const weatherCode =
+            typeof data.current?.weather_code === "number" ? data.current.weather_code : 0;
+          const isRainy = weatherCode >= 51 && weatherCode <= 99;
+          const mood = tempC <= 13 || isRainy ? "cold" : tempC >= 24 ? "hot" : "mild";
+          cachedBody = JSON.stringify({ available: true, tempC, weatherCode, isRainy, mood });
+          cachedAt = Date.now();
+          res.end(cachedBody);
+        } catch {
+          res.end(JSON.stringify({ available: false }));
+        }
+      });
+    },
     transformIndexHtml() {
       const tags: HtmlTagDescriptor[] = [];
 
@@ -91,6 +135,7 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         globIgnores: ["data/local/media/**"],
         navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*\.(?:png|jpg|jpeg|webp|svg)$/i,

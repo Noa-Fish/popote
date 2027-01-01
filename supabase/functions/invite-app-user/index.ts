@@ -40,6 +40,15 @@ interface CreatorInfo {
   firstName: string;
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function jsonResponse(body: Record<string, unknown>, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -520,6 +529,51 @@ Deno.serve(async (req: Request) => {
       }
       targetUserId = created.user.id;
       status = "created";
+
+      // Best-effort admin email notification via existing Resend secrets (never blocks signup).
+      const resendApiKey = Deno.env.get("RESEND_API_KEY") ?? "";
+      const notifyEmail = Deno.env.get("FEEDBACK_NOTIFY_EMAIL") ?? "";
+      const fromEmail = Deno.env.get("RESEND_FROM_EMAIL") ?? "Popote <onboarding@resend.dev>";
+      if (resendApiKey && notifyEmail) {
+        const inviter = users.find((u) => u.id === invite.created_by);
+        const inviterLabel = inviter?.email || invite.created_by;
+        const inviteLabel = (invite.label ?? "").trim();
+        const safeEmail = escapeHtml(email);
+        const safeCode = escapeHtml(invite.code);
+        const safeInviter = escapeHtml(inviterLabel);
+        const safeLabelLine = inviteLabel
+          ? `<p style="margin: 0 0 8px; font-size: 14px; color: #6e655f;">Nom du lien : <strong>${escapeHtml(inviteLabel)}</strong></p>`
+          : "";
+        const html = `
+          <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #1f1a17; background: #faf2ea; padding: 24px;">
+            <div style="max-width: 520px; margin: 0 auto; background: #ffffff; border: 1px solid #e9e2da; border-radius: 16px; padding: 20px;">
+              <p style="margin: 0 0 6px; font-size: 13px; font-weight: 700; color: #c83e23;">Popote · Nouveau compte</p>
+              <h2 style="margin: 0 0 12px; font-size: 18px;">Un nouvel utilisateur a rejoint Popote</h2>
+              <p style="margin: 0 0 8px; font-size: 15px;">Email : <strong>${safeEmail}</strong></p>
+              <p style="margin: 0 0 8px; font-size: 14px; color: #6e655f;">Lien utilisé : <strong>${safeCode}</strong></p>
+              ${safeLabelLine}
+              <p style="margin: 0; font-size: 13px; color: #6e655f;">Invité par : ${safeInviter}</p>
+            </div>
+          </div>
+        `;
+        try {
+          await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${resendApiKey}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              from: fromEmail,
+              to: [notifyEmail],
+              subject: `[Popote] 👋 Nouvel inscrit : ${email}`,
+              html,
+            }),
+          });
+        } catch {
+          // Ignore notification failures so user creation always succeeds
+        }
+      }
     }
 
     let householdStatus: "none" | "added" | "already_member" = "none";

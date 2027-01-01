@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom";
 import { FavoriteHeart } from "../../../components/ui/FavoriteHeart";
-import { ClockIcon } from "../../../components/ui/Icons";
 import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { Recipe } from "../../../domain/models/recipe";
@@ -12,6 +11,8 @@ interface RecipeCardProps {
   isFavorite: boolean;
   favoriteDisabled?: boolean;
   isLastViewed?: boolean;
+  badgeLabel?: string;
+  badgeTone?: "urgent" | "stock";
   priority?: boolean;
   onOpenRecipe?: (recipeId: string) => void;
   onToggleFavorite: (recipeId: string) => void;
@@ -22,52 +23,49 @@ export function RecipeCard({
   isFavorite,
   favoriteDisabled = false,
   isLastViewed = false,
+  badgeLabel,
+  badgeTone = "stock",
   priority = false,
   onOpenRecipe,
   onToggleFavorite,
 }: RecipeCardProps) {
   const detailPath = `/recettes/${encodeURIComponent(recipe.slug)}`;
+  const isOpaqueImage = Boolean(recipe.tags?.includes("media:opaque"));
 
   return (
     <article
       data-recipe-id={recipe.id}
       className={`${styles.card} ${isLastViewed ? styles.cardLastViewed : ""}`}
     >
-      {isLastViewed ? (
-        <span className={styles.lastViewedBadge}>Vue à l&apos;instant</span>
-      ) : null}
-
-      <button
-        type="button"
-        className={`${styles.favBtn} ${isFavorite ? styles.favBtnActive : ""}`}
-        aria-label={isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
-        disabled={favoriteDisabled}
-        onClick={(e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          onToggleFavorite(recipe.id);
-        }}
-      >
-        <FavoriteHeart filled={isFavorite} />
-      </button>
-
       <Link
         to={detailPath}
         className={styles.cardLink}
         onClick={() => onOpenRecipe?.(recipe.id)}
       >
-        <div className={styles.imageWrap}>
+        <div className={styles.plateWrap}>
           <SmartImage
             src={recipe.image}
             fallbackSrc={recipe.remoteImageUrl}
             alt={recipe.title}
-            className={styles.image}
+            className={`${styles.image} ${isOpaqueImage ? styles.imageOpaque : ""}`}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
           />
         </div>
 
-        <h2 className={styles.title}>{recipe.title}</h2>
+        {isLastViewed ? (
+          <span className={`${styles.badge} ${styles.badgeLastViewed}`}>Vue à l&apos;instant</span>
+        ) : badgeLabel ? (
+          <span
+            className={`${styles.badge} ${
+              badgeTone === "urgent" ? styles.badgeUrgent : styles.badgeStock
+            }`}
+          >
+            {badgeLabel}
+          </span>
+        ) : null}
+
+        <h3 className={styles.title}>{recipe.title}</h3>
 
         <div className={styles.meta}>
           <span className={styles.metaItem}>
@@ -76,13 +74,29 @@ export function RecipeCard({
             </span>{" "}
             {formatRating(recipe.rating)}
           </span>
-          <span className={styles.metaItem}>
-            <ClockIcon className={styles.clockIcon} /> {formatDuration(recipe.totalTime)}
-          </span>
+          {recipe.totalTime > 0 ? (
+            <span className={styles.metaItem}>· {formatDuration(recipe.totalTime)}</span>
+          ) : null}
         </div>
-
-        <PriceBadge level={recipe.priceLevel} className={styles.priceWrap} />
       </Link>
+
+      <div className={styles.footer}>
+        <button
+          type="button"
+          className={`${styles.favBtn} ${isFavorite ? styles.favBtnActive : ""}`}
+          aria-label={isFavorite ? "Retirer des favoris" : "Ajouter aux favoris"}
+          disabled={favoriteDisabled}
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            onToggleFavorite(recipe.id);
+          }}
+        >
+          <FavoriteHeart filled={isFavorite} />
+        </button>
+
+        <PriceBadge level={recipe.priceLevel} className={styles.priceBadge} />
+      </div>
     </article>
   );
 }

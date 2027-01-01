@@ -19,10 +19,17 @@ import {
   type RecipeFilterState,
   type RecipeSortOption,
 } from "../../../domain/services/recipeFilter";
+import {
+  DISH_TYPE_ORDER,
+  THEME_LABELS,
+  type DishType,
+  type ThemeId,
+} from "../../../domain/services/recipeThemes";
 
 export const CATALOG_PAGE_SIZE = 30;
 
 const VALID_HABITS = Object.keys(HABIT_LABELS) as HabitKey[];
+const VALID_THEME_IDS = Object.keys(THEME_LABELS) as ThemeId[];
 
 const VALID_SORTS: readonly RecipeSortOption[] = ["default", "rating", "time", "likes"];
 const VALID_TIMES: readonly number[] = [20, 35];
@@ -54,6 +61,15 @@ function parseFiltersFromSearch(search: string): RecipeFilterState {
         .map((s) => s.trim() as HabitKey)
         .filter((h) => VALID_HABITS.includes(h))
     : [];
+  const typeRaw = params.get("type") ?? "";
+  const dishTypes = typeRaw
+    ? typeRaw
+        .split(",")
+        .map((s) => s.trim() as DishType)
+        .filter((t, idx, arr) => DISH_TYPE_ORDER.includes(t) && arr.indexOf(t) === idx)
+    : [];
+  const themeRaw = params.get("theme") as ThemeId | null;
+  const theme = themeRaw && VALID_THEME_IDS.includes(themeRaw) ? themeRaw : null;
   const tNum = Number(params.get("t"));
   const maxTime = VALID_TIMES.includes(tNum) ? tNum : null;
   const pNum = Number(params.get("p"));
@@ -70,6 +86,8 @@ function parseFiltersFromSearch(search: string): RecipeFilterState {
     selectedIngredients,
     excludedIngredients,
     selectedHabits,
+    dishTypes,
+    theme,
     maxTime,
     priceLevel,
     videoOnly,
@@ -91,6 +109,12 @@ function serializeFiltersToParams(filters: RecipeFilterState): URLSearchParams {
   }
   if (filters.selectedHabits.length > 0) {
     params.set("h", filters.selectedHabits.join(","));
+  }
+  if (filters.dishTypes.length > 0) {
+    params.set("type", filters.dishTypes.join(","));
+  }
+  if (filters.theme !== null) {
+    params.set("theme", filters.theme);
   }
   if (filters.maxTime !== null) params.set("t", String(filters.maxTime));
   if (filters.priceLevel !== null) params.set("p", String(filters.priceLevel));
@@ -114,6 +138,7 @@ interface RecipeFiltersContextValue {
   setVisibleCount: Dispatch<SetStateAction<number>>;
   lastViewedRecipeId: string | null;
   rememberViewedRecipe: (recipeId: string) => void;
+  rememberCatalogScroll: () => void;
   peekPendingScroll: () => PendingScrollState | null;
   consumePendingScroll: () => PendingScrollState | null;
   setQuickFilter: (mode: QuickFilterMode) => void;
@@ -123,6 +148,9 @@ interface RecipeFiltersContextValue {
   addExcludedIngredientFilter: (nameLower: string) => void;
   removeExcludedIngredientFilter: (nameLower: string) => void;
   toggleHabitFilter: (habit: HabitKey) => void;
+  toggleDishType: (type: DishType) => void;
+  setThemeFilter: (theme: ThemeId | null) => void;
+  applyThemeShortcut: (theme: ThemeId) => void;
   toggleMaxTimeFilter: (minutes: number) => void;
   togglePriceFilter: (level: number) => void;
   toggleVideoOnlyFilter: () => void;
@@ -203,6 +231,12 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     }
     setLastViewedRecipeId(recipeId);
     pendingScrollRef.current = { scrollY, cardOffsetTop };
+  }, []);
+
+  const rememberCatalogScroll = useCallback(() => {
+    const scrollY = typeof window !== "undefined" ? window.scrollY : 0;
+    setLastViewedRecipeId(null);
+    pendingScrollRef.current = { scrollY, cardOffsetTop: null };
   }, []);
 
   const peekPendingScroll = useCallback((): PendingScrollState | null => {
@@ -301,6 +335,45 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     [resetScrollContext]
   );
 
+  const toggleDishType = useCallback(
+    (type: DishType) => {
+      resetScrollContext();
+      setFilters((prev) => {
+        const exists = prev.dishTypes.includes(type);
+        return {
+          ...prev,
+          dishTypes: exists
+            ? prev.dishTypes.filter((t) => t !== type)
+            : [...prev.dishTypes, type],
+        };
+      });
+    },
+    [resetScrollContext]
+  );
+
+  const setThemeFilter = useCallback(
+    (theme: ThemeId | null) => {
+      resetScrollContext();
+      setFilters((prev) => ({
+        ...prev,
+        theme,
+      }));
+    },
+    [resetScrollContext]
+  );
+
+  const applyThemeShortcut = useCallback(
+    (theme: ThemeId) => {
+      resetScrollContext();
+      setFilters((prev) => ({
+        ...prev,
+        quickFilter: "all",
+        theme,
+      }));
+    },
+    [resetScrollContext]
+  );
+
   const toggleMaxTimeFilter = useCallback(
     (minutes: number) => {
       resetScrollContext();
@@ -373,6 +446,8 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
         selectedIngredients: [],
         excludedIngredients: [],
         selectedHabits: [],
+        dishTypes: [],
+        theme: null,
         maxTime: null,
         priceLevel: null,
         videoOnly: false,
@@ -390,6 +465,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       setVisibleCount,
       lastViewedRecipeId,
       rememberViewedRecipe,
+      rememberCatalogScroll,
       peekPendingScroll,
       consumePendingScroll,
       setQuickFilter,
@@ -399,6 +475,9 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       addExcludedIngredientFilter,
       removeExcludedIngredientFilter,
       toggleHabitFilter,
+      toggleDishType,
+      setThemeFilter,
+      applyThemeShortcut,
       toggleMaxTimeFilter,
       togglePriceFilter,
       toggleVideoOnlyFilter,
@@ -412,6 +491,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       visibleCount,
       lastViewedRecipeId,
       rememberViewedRecipe,
+      rememberCatalogScroll,
       peekPendingScroll,
       consumePendingScroll,
       setQuickFilter,
@@ -421,6 +501,9 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       addExcludedIngredientFilter,
       removeExcludedIngredientFilter,
       toggleHabitFilter,
+      toggleDishType,
+      setThemeFilter,
+      applyThemeShortcut,
       toggleMaxTimeFilter,
       togglePriceFilter,
       toggleVideoOnlyFilter,
