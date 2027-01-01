@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
+import { AppBootSkeleton } from "../components/ui/Skeleton";
 import { RecipeCollectionPage } from "../features/recipes/pages/RecipeCollectionPage";
 import { RecipesCatalogPage } from "../features/recipes/pages/RecipesCatalogPage";
 
@@ -35,15 +36,7 @@ const ProfileDietsPage = lazy(() =>
 );
 
 function RouteFallback() {
-  return (
-    <main
-      id="main-content"
-      className="container"
-      style={{ padding: "48px 16px", textAlign: "center", color: "var(--muted)" }}
-    >
-      Chargement…
-    </main>
-  );
+  return <AppBootSkeleton label="Chargement de la page" />;
 }
 
 export function AppRouter() {

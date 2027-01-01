@@ -573,6 +573,7 @@ export const HeroMediaStage = forwardRef<HeroMediaStageHandle, HeroMediaStagePro
                 alt={recipe.title}
                 className={styles.heroCircle}
                 loading="eager"
+                skeletonShape="circle"
               />
               {hasVideo ? (
                 <button

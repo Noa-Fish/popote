@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeftIcon } from "../../../components/ui/Icons";
+import { RecipeGridSkeleton } from "../../../components/ui/Skeleton";
 import type { UserTastes } from "../../../domain/models/preferences";
 import type { HabitKey } from "../../../domain/models/recipe";
 import {
@@ -566,22 +567,12 @@ export function RecipeCollectionPage({ mode }: RecipeCollectionPageProps) {
       />
 
       {isLoading || isInitialSyncing ? (
-        <>
-          <p className={styles.loadingBanner}>
-            {isInitialSyncing
-              ? "Synchronisation du catalogue de recettes…"
-              : "Chargement de vos recettes…"}
-          </p>
-          <section className={styles.grid} aria-busy="true" aria-label="Chargement des recettes">
-            {Array.from({ length: SKELETON_COUNT }, (_, idx) => (
-              <div key={idx} className={styles.skeletonCard} aria-hidden="true">
-                <div className={styles.skeletonTile} />
-                <div className={styles.skeletonLine} />
-                <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-              </div>
-            ))}
-          </section>
-        </>
+        <RecipeGridSkeleton
+          count={SKELETON_COUNT}
+          syncMessage={
+            isInitialSyncing ? "Synchronisation du catalogue de recettes…" : undefined
+          }
+        />
       ) : error ? (
         <p className={styles.emptyState}>{error}</p>
       ) : recipes.length === 0 ? (

@@ -1,4 +1,5 @@
 import { SmartImage } from "../../../components/ui/SmartImage";
+import { resolveCardRecipeImage } from "../../../domain/services/recipeMedia";
 import type { CategoryCardItem, CategoryCardTone } from "../../../domain/services/recipeThemes";
 import styles from "./CategoryCardsRow.module.css";
 
@@ -53,22 +54,34 @@ export function CategoryCardsRow({
             }
             onClick={() => onSelect(item)}
           >
-            {item.images[1] ? (
-              <SmartImage
-                src={item.images[1]}
-                alt=""
-                className={styles.plateBack}
-                loading="lazy"
-              />
-            ) : null}
-            {item.images[0] ? (
-              <SmartImage
-                src={item.images[0]}
-                alt=""
-                className={styles.plateFront}
-                loading="lazy"
-              />
-            ) : null}
+            {item.images[1] ? (() => {
+              const backImg = resolveCardRecipeImage(item.images[1]);
+              return (
+                <SmartImage
+                  src={backImg.src}
+                  fallbackSrc={backImg.fallbackSrc}
+                  alt=""
+                  className={styles.plateBack}
+                  loading="lazy"
+                  skeletonShape="circle"
+                  skeletonTone="onColor"
+                />
+              );
+            })() : null}
+            {item.images[0] ? (() => {
+              const frontImg = resolveCardRecipeImage(item.images[0]);
+              return (
+                <SmartImage
+                  src={frontImg.src}
+                  fallbackSrc={frontImg.fallbackSrc}
+                  alt=""
+                  className={styles.plateFront}
+                  loading="lazy"
+                  skeletonShape="circle"
+                  skeletonTone="onColor"
+                />
+              );
+            })() : null}
 
             {layout === "editorial" ? (
               <div className={styles.editorialCopy}>
