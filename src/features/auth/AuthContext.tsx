@@ -85,7 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [offlineUser, setOfflineUser] = useState<CachedAuthUser | null>(() =>
     readCachedAuthUser()
   );
-  const [isLoading, setIsLoading] = useState<boolean>(isAuthRequired);
+  const [isLoading, setIsLoading] = useState<boolean>(() =>
+    Boolean(isAuthRequired && !readCachedAuthUser())
+  );
   const isOnlineRef = useRef(isOnline);
   isOnlineRef.current = isOnline;
 
@@ -103,6 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (nextSession?.user) {
         writeCachedAuthUser(nextSession.user);
         setOfflineUser({ id: nextSession.user.id, email: nextSession.user.email ?? "" });
+      } else if (isOnlineRef.current) {
+        writeCachedAuthUser(null);
+        setOfflineUser(null);
       }
       setIsLoading(false);
     });
@@ -185,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
   }, [client]);
 
-  const fallbackUser = !session && !isOnline && offlineUser ? (offlineUser as unknown as User) : null;
+  const fallbackUser = !session && offlineUser ? (offlineUser as unknown as User) : null;
   const user = session?.user ?? fallbackUser;
   const isAuthenticated = Boolean(session || fallbackUser);
 

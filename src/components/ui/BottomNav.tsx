@@ -1,8 +1,11 @@
+import type { MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useOptionalRecipeFilters } from "../../features/recipes/context/RecipeFiltersContext";
 import styles from "./BottomNav.module.css";
 
 export function BottomNav() {
   const { pathname } = useLocation();
+  const recipeFilters = useOptionalRecipeFilters();
   const isRecipesRoute =
     pathname === "/" ||
     pathname.startsWith("/recettes/") ||
@@ -10,10 +13,24 @@ export function BottomNav() {
   const isHouseholdPage = pathname === "/foyer";
   const isHouseholdSection = isHouseholdPage || pathname === "/stock";
 
+  const handleRecipesClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    recipeFilters?.consumePendingScroll();
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (pathname === "/") {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  };
+
   return (
     <nav className={styles.bottomNav} aria-label="Navigation principale mobile">
       <Link
         to="/"
+        onClick={handleRecipesClick}
         aria-current={isRecipesRoute ? "page" : undefined}
         className={`${styles.tab} ${isRecipesRoute ? styles.tabActive : ""}`}
       >

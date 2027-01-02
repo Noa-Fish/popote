@@ -176,8 +176,13 @@ export function createCloudFirstSupabaseAdapter(
 
     catalogRefreshInFlight = (async () => {
       const catalogHouseholdId = SHARED_CATALOG_HOUSEHOLD_ID;
-      const localRecipes = await local.recipes.listRecipes(catalogHouseholdId);
-      if (catalogChecked && localRecipes.length > 0) return false;
+      const db = await dbPromise;
+      const localRecipeCount = await db.countFromIndex(
+        "household_recipes",
+        "by_household",
+        catalogHouseholdId
+      );
+      if (catalogChecked && localRecipeCount > 0) return false;
 
       // Lightweight check: fetch only the latest updated_at timestamp before downloading the catalog.
       const { data: latestRows, error: latestError } = await client
@@ -194,7 +199,7 @@ export function createCloudFirstSupabaseAdapter(
       const localFingerprint = readCatalogFingerprint();
 
       if (
-        localRecipes.length > 0 &&
+        localRecipeCount > 0 &&
         remoteUpdatedAt &&
         localFingerprint === remoteUpdatedAt
       ) {
@@ -221,7 +226,6 @@ export function createCloudFirstSupabaseAdapter(
         ),
       ]);
 
-      const db = await dbPromise;
       const tx = db.transaction(["household_recipes", "household_ingredients"], "readwrite");
 
       if (remoteRecipes.length > 0) {

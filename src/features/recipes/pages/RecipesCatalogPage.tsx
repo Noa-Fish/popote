@@ -6,12 +6,14 @@ import {
   HomeFeedSkeleton,
 } from "../../../components/ui/Skeleton";
 import type { UserTastes } from "../../../domain/models/preferences";
+import { preloadImageUrls } from "../../../domain/services/imagePreloader";
 import {
   countActiveAdvancedFilters,
   filterAndSortRecipes,
   hasExplicitCatalogFilter,
   resolveEffectivePreferences,
 } from "../../../domain/services/recipeFilter";
+import { resolveCardRecipeImage } from "../../../domain/services/recipeMedia";
 import {
   buildCravingCategoryCards,
   buildDishTypeCategoryCards,
@@ -537,22 +539,28 @@ export function RecipesCatalogPage() {
   const fridgeFirst = carousels[0]?.id === "fridge" ? carousels[0] : null;
   const remainingCarousels = fridgeFirst ? carousels.slice(1) : carousels;
 
-  const homeBlocks: ReactNode[] = [];
+  const homeBlockEntries: Array<{ node: ReactNode; imageUrls: string[] }> = [];
   if (showCarousels && carousels.length > 0) {
     const pushCarousel = (carousel: (typeof carousels)[number], priority = false) => {
-      homeBlocks.push(
-        <ThemeCarouselRow
-          key={carousel.id}
-          carousel={carousel}
-          priority={priority}
-          isFavorite={(id) => favoriteIds.has(id)}
-          favoriteDisabled={!isOnline}
-          lastViewedRecipeId={lastViewedRecipeId}
-          onOpenRecipe={rememberViewedRecipe}
-          onToggleFavorite={handleToggleFavorite}
-          onSeeAll={handleSeeAllTheme}
-        />
-      );
+      const imageUrls = carousel.recipes
+        .map((r) => resolveCardRecipeImage(r.image, r.remoteImageUrl).src)
+        .filter(Boolean);
+      homeBlockEntries.push({
+        node: (
+          <ThemeCarouselRow
+            key={carousel.id}
+            carousel={carousel}
+            priority={priority}
+            isFavorite={(id) => favoriteIds.has(id)}
+            favoriteDisabled={!isOnline}
+            lastViewedRecipeId={lastViewedRecipeId}
+            onOpenRecipe={rememberViewedRecipe}
+            onToggleFavorite={handleToggleFavorite}
+            onSeeAll={handleSeeAllTheme}
+          />
+        ),
+        imageUrls,
+      });
     };
     const pushCategoryRow = (
       id: string,
@@ -562,24 +570,33 @@ export function RecipesCatalogPage() {
       layout: "pill" | "editorial"
     ) => {
       if (items.length < 2) return;
-      homeBlocks.push(
-        <CategoryCardsRow
-          key={`cat-${id}`}
-          id={id}
-          title={title}
-          subtitle={subtitle}
-          items={items}
-          layout={layout}
-          onSelect={handleSelectCategoryCard}
-        />
-      );
+      const imageUrls = items
+        .flatMap((item) => item.images.slice(0, 2))
+        .map((img) => resolveCardRecipeImage(img).src)
+        .filter(Boolean);
+      homeBlockEntries.push({
+        node: (
+          <CategoryCardsRow
+            key={`cat-${id}`}
+            id={id}
+            title={title}
+            subtitle={subtitle}
+            items={items}
+            layout={layout}
+            onSelect={handleSelectCategoryCard}
+          />
+        ),
+        imageUrls,
+      });
     };
 
     if (fridgeFirst) pushCarousel(fridgeFirst, true);
     if (heroPick) {
-      homeBlocks.push(
-        <HomeHeroCard key="hero" hero={heroPick} onOpenRecipe={rememberViewedRecipe} />
-      );
+      const heroUrl = heroPick.recipe.image || heroPick.recipe.remoteImageUrl || "";
+      homeBlockEntries.push({
+        node: <HomeHeroCard key="hero" hero={heroPick} onOpenRecipe={rememberViewedRecipe} />,
+        imageUrls: heroUrl ? [heroUrl] : [],
+      });
     }
     remainingCarousels.slice(0, 2).forEach((c, idx) => pushCarousel(c, !fridgeFirst && idx === 0));
     pushCategoryRow(
@@ -639,13 +656,30 @@ export function RecipesCatalogPage() {
     );
   }
 
-  const totalHomeBlocks = homeBlocks.length;
+  const totalHomeBlocks = homeBlockEntries.length;
   const hasMoreHomeBlocks =
     !isLoading &&
     !isInitialSyncing &&
     showCarousels &&
     totalHomeBlocks > 0 &&
     visibleHomeBlocks < totalHomeBlocks;
+
+  const preloadUrls =
+    !isLoading && !isInitialSyncing && showCarousels && totalHomeBlocks > 0
+      ? homeBlockEntries
+          .slice(0, Math.min(totalHomeBlocks, visibleHomeBlocks + HOME_BLOCKS_STEP))
+          .flatMap((entry) => entry.imageUrls)
+      : [];
+  const preloadSignature = preloadUrls.join("|");
+
+  useEffect(() => {
+    if (!preloadSignature) return;
+    return preloadImageUrls(preloadSignature.split("|"), {
+      concurrency: 4,
+      delayMs: 150,
+      isOnline,
+    });
+  }, [preloadSignature, isOnline]);
 
   useEffect(() => {
     if (!hasMoreHomeBlocks || typeof IntersectionObserver === "undefined") return;
@@ -658,7 +692,7 @@ export function RecipesCatalogPage() {
           setVisibleHomeBlocks((prev) => Math.min(prev + HOME_BLOCKS_STEP, totalHomeBlocks));
         }
       },
-      { rootMargin: "350px" }
+      { rootMargin: "1200px" }
     );
     observer.observe(node);
     return () => observer.disconnect();
@@ -730,7 +764,7 @@ export function RecipesCatalogPage() {
 
       {showCarousels && carousels.length > 0 ? (
         <div className={styles.carousels} aria-live="polite">
-          {homeBlocks.slice(0, visibleHomeBlocks)}
+          {homeBlockEntries.slice(0, visibleHomeBlocks).map((entry) => entry.node)}
           {hasMoreHomeBlocks ? (
             <div ref={loadMoreBlocksRef} data-testid="home-blocks-sentinel">
               <CarouselSentinelSkeleton />

@@ -10,6 +10,10 @@ export function getRecipeThumbUrl(url: string | null | undefined): string {
   return url.replace(RECIPES_PATH_SEGMENT, RECIPES_THUMB_SEGMENT);
 }
 
+export function isPopoteMediaUrl(url: string | null | undefined): boolean {
+  return Boolean(url && url.includes(".supabase.co/storage/v1/object/public/popote-media/"));
+}
+
 export function resolveCardRecipeImage(
   url: string | null | undefined,
   fallback?: string | null

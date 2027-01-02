@@ -86,7 +86,7 @@ export function ThemeCarouselRow({
                 recipe={recipe}
                 badgeLabel={badgeLabel}
                 badgeTone={badgeTone}
-                priority={priority && idx < 2}
+                priority={priority && idx < 4}
                 isFavorite={isFavorite(recipe.id)}
                 favoriteDisabled={favoriteDisabled}
                 isLastViewed={recipe.id === lastViewedRecipeId}
