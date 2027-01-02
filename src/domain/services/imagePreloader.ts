@@ -1,5 +1,3 @@
-import { isPopoteMediaUrl } from "./recipeMedia";
-
 const preloadedUrls = new Set<string>();
 
 interface ConnectionInfoLike {
@@ -51,9 +49,6 @@ export function preloadImageUrls(
       preloadedUrls.add(url);
       const img = new Image();
       img.decoding = "async";
-      if (isPopoteMediaUrl(url)) {
-        img.crossOrigin = "anonymous";
-      }
       const done = () => {
         img.onload = null;
         img.onerror = null;
