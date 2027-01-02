@@ -54,7 +54,7 @@ describe("imagePreloader", () => {
     expect(shouldPreloadImages(true)).toBe(false);
   });
 
-  it("deduplicates URLs, sets crossOrigin for popote-media, and respects concurrency", async () => {
+  it("deduplicates URLs, keeps no-cors mode for Workbox cache compatibility, and respects concurrency", async () => {
     const media1 =
       "https://nnuinqwpztoarstpwltk.supabase.co/storage/v1/object/public/popote-media/recipes/a.webp";
     const media2 =
@@ -66,9 +66,9 @@ describe("imagePreloader", () => {
 
     vi.advanceTimersByTime(150);
     expect(CREATED_IMAGES).toHaveLength(2);
-    expect(CREATED_IMAGES[0].crossOrigin).toBe("anonymous");
+    expect(CREATED_IMAGES[0].crossOrigin).toBeNull();
     expect(CREATED_IMAGES[0].decoding).toBe("async");
-    expect(CREATED_IMAGES[1].crossOrigin).toBe("anonymous");
+    expect(CREATED_IMAGES[1].crossOrigin).toBeNull();
 
     CREATED_IMAGES[0].onload?.();
     await Promise.resolve();

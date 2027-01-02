@@ -24,6 +24,7 @@ describe("SmartImage shimmer & loading behavior", () => {
     );
     const img = screen.getByRole("img", { name: "Bol repas" });
     expect(img).toHaveAttribute("decoding", "async");
+    expect(img).not.toHaveAttribute("crossorigin");
     expect(img.className).toMatch(/imgLoading/);
     expect(img.className).toMatch(/imgLoadingCircle/);
 
