@@ -2,6 +2,61 @@
   padding-top: 8px;
 }
 
+.floatingBar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(53px + env(safe-area-inset-top));
+  z-index: 25;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 6px 16px rgba(45, 25, 10, 0.06);
+  animation: floatingBarIn 180ms var(--ease-out);
+}
+
+@media (min-width: 768px) {
+  .floatingBar {
+    top: calc(59px + env(safe-area-inset-top));
+  }
+}
+
+.floatingBarInner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-block: 8px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.floatingSearchWrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.floatingSearchWrap > div {
+  margin-bottom: 0;
+}
+
+@keyframes floatingBarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floatingBar {
+    animation: none;
+  }
+}
+
 .header {
   display: flex;
   align-items: center;

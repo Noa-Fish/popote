@@ -526,6 +526,10 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
   return <RecipeFiltersContext.Provider value={value}>{children}</RecipeFiltersContext.Provider>;
 }
 
+export function useOptionalRecipeFilters(): RecipeFiltersContextValue | null {
+  return useContext(RecipeFiltersContext);
+}
+
 export function useRecipeFilters(): RecipeFiltersContextValue {
   const ctx = useContext(RecipeFiltersContext);
   if (!ctx) {

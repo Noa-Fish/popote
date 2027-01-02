@@ -1,5 +1,7 @@
+import type { MouseEvent } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { UserProfile } from "../../domain/models/household";
+import { useOptionalRecipeFilters } from "../../features/recipes/context/RecipeFiltersContext";
 import { PopoteLogoMark } from "./Icons";
 import styles from "./Topbar.module.css";
 
@@ -10,6 +12,7 @@ interface TopbarProps {
 
 export function Topbar({ hasUnreadWhatsNew = false }: TopbarProps) {
   const { pathname } = useLocation();
+  const recipeFilters = useOptionalRecipeFilters();
   const isRecipesRoute =
     pathname === "/" ||
     pathname.startsWith("/recettes/") ||
@@ -19,10 +22,28 @@ export function Topbar({ hasUnreadWhatsNew = false }: TopbarProps) {
     isHouseholdPage || pathname === "/stock" || pathname.startsWith("/foyer/");
   const isProfileRoute = pathname.startsWith("/profil") || pathname === "/favoris";
 
+  const handleRecipesClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    recipeFilters?.consumePendingScroll();
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (pathname === "/") {
+      e.preventDefault();
+      window.scrollTo({ top: 0, behavior: prefersReduced ? "auto" : "smooth" });
+    } else {
+      window.scrollTo(0, 0);
+    }
+  };
+
   return (
     <header className={styles.topbar}>
       <div className={styles.inner}>
-        <Link to="/" className={styles.brand} aria-label="Accueil Popote">
+        <Link
+          to="/"
+          onClick={handleRecipesClick}
+          className={styles.brand}
+          aria-label="Accueil Popote"
+        >
           <PopoteLogoMark className={styles.brandIcon} width={28} height={28} />
           <span className={styles.brandWordmark}>popote</span>
         </Link>
@@ -31,6 +52,7 @@ export function Topbar({ hasUnreadWhatsNew = false }: TopbarProps) {
           <nav className={styles.navTabs} aria-label="Navigation principale">
             <Link
               to="/"
+              onClick={handleRecipesClick}
               aria-current={isRecipesRoute ? "page" : undefined}
               className={`${styles.navTab} ${isRecipesRoute ? styles.navTabActive : ""}`}
             >

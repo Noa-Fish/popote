@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { isPopoteMediaUrl } from "../../domain/services/recipeMedia";
 import styles from "./SmartImage.module.css";
 
 interface SmartImageProps {
@@ -80,6 +81,7 @@ export function SmartImage({
       className={imgClasses}
       loading={loading}
       decoding="async"
+      crossOrigin={isPopoteMediaUrl(currentSrc) ? "anonymous" : undefined}
       fetchPriority={fetchPriority}
       width={width}
       height={height}

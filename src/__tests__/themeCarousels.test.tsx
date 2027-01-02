@@ -604,4 +604,61 @@ describe("RecipesCatalogPage carousels", () => {
       globalThis.IntersectionObserver = originalIO;
     }
   });
+
+  it("shows floating back+search+filter bar on upward scroll in RecipeCollectionPage and hides at top", () => {
+    mockRecipes = Array.from({ length: 12 }, (_, i) =>
+      makeRecipe(`col-${i}`, { title: `Plat rapides ${i}`, totalTime: 15 })
+    );
+    const originalScrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+    let currentY = 0;
+    Object.defineProperty(window, "scrollY", {
+      configurable: true,
+      get: () => currentY,
+    });
+
+    try {
+      render(
+        <MemoryRouter initialEntries={["/explorer/theme/quick"]}>
+          <RecipeFiltersProvider>
+            <Routes>
+              <Route
+                path="/explorer/theme/:themeId"
+                element={<RecipeCollectionPage mode="theme" />}
+              />
+            </Routes>
+          </RecipeFiltersProvider>
+        </MemoryRouter>
+      );
+
+      expect(screen.queryByTestId("collection-sticky-bar")).not.toBeInTheDocument();
+
+      act(() => {
+        currentY = 420;
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(screen.queryByTestId("collection-sticky-bar")).not.toBeInTheDocument();
+
+      act(() => {
+        currentY = 390;
+        window.dispatchEvent(new Event("scroll"));
+      });
+      const bar = screen.getByTestId("collection-sticky-bar");
+      expect(bar).toBeInTheDocument();
+      expect(bar.querySelector('button[aria-label="Retour"]')).not.toBeNull();
+      expect(bar.querySelector('button[aria-label^="Filtres"]')).not.toBeNull();
+      expect(bar.querySelector('input[type="search"]')).not.toBeNull();
+
+      act(() => {
+        currentY = 40;
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(screen.queryByTestId("collection-sticky-bar")).not.toBeInTheDocument();
+    } finally {
+      if (originalScrollY) {
+        Object.defineProperty(window, "scrollY", originalScrollY);
+      } else {
+        Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+      }
+    }
+  });
 });
