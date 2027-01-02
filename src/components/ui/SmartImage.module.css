@@ -8,6 +8,10 @@
   color: #c7b8aa;
 }
 
+.placeholderCircle {
+  border-radius: 50%;
+}
+
 .placeholder svg {
   width: 52%;
   height: 52%;

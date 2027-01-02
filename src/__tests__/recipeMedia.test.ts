@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   getRecipeThumbUrl,
-  isPopoteMediaUrl,
   resolveCardRecipeImage,
   USE_RECIPE_THUMBS,
 } from "../domain/services/recipeMedia";
@@ -31,11 +30,5 @@ describe("recipeMedia", () => {
       src: SAMPLE_URL,
       fallbackSrc: "https://fallback.example/a.webp",
     });
-  });
-
-  it("detects popote-media Supabase Storage URLs", () => {
-    expect(isPopoteMediaUrl(SAMPLE_URL)).toBe(true);
-    expect(isPopoteMediaUrl("https://cdn.example.com/other.webp")).toBe(false);
-    expect(isPopoteMediaUrl(null)).toBe(false);
   });
 });

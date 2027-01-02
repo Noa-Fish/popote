@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { isPopoteMediaUrl } from "../../domain/services/recipeMedia";
 import styles from "./SmartImage.module.css";
 
 interface SmartImageProps {
@@ -53,7 +52,12 @@ export function SmartImage({
 
   if (failed || !currentSrc) {
     return (
-      <div className={`${styles.placeholder} ${className ?? ""}`} aria-hidden={alt === ""}>
+      <div
+        className={`${styles.placeholder} ${
+          skeletonShape === "circle" ? styles.placeholderCircle : ""
+        } ${className ?? ""}`}
+        aria-hidden={alt === ""}
+      >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6}>
           <circle cx="12" cy="12" r="8" />
           <circle cx="12" cy="12" r="4.5" strokeDasharray="2 2" />
@@ -81,7 +85,6 @@ export function SmartImage({
       className={imgClasses}
       loading={loading}
       decoding="async"
-      crossOrigin={isPopoteMediaUrl(currentSrc) ? "anonymous" : undefined}
       fetchPriority={fetchPriority}
       width={width}
       height={height}
