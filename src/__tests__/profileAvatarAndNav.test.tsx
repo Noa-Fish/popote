@@ -157,6 +157,33 @@ describe("Topbar & BottomNav separation (E3-S5)", () => {
 
     expect(screen.getByRole("link", { name: "Recettes" })).toHaveAttribute("aria-current", "page");
   });
+
+  it("scrolls to top when clicking Recettes or brand link on Home", () => {
+    const scrollToSpy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const navRender = render(
+      <MemoryRouter initialEntries={["/"]}>
+        <BottomNav />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "Recettes" }));
+    expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    navRender.unmount();
+
+    scrollToSpy.mockClear();
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Topbar profile={{ firstName: "Camille", avatarUrl: "" }} />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole("link", { name: "Recettes" }));
+    expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    scrollToSpy.mockClear();
+    fireEvent.click(screen.getByRole("link", { name: "Accueil Popote" }));
+    expect(scrollToSpy).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
+    scrollToSpy.mockRestore();
+  });
 });
 
 describe("householdCloudService shared contract (E3-S5 / E4-S1)", () => {

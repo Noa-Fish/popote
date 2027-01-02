@@ -353,20 +353,26 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
         }
 
         let chosen: Household | null = defaultHousehold;
+        let cachedHouseholdId: string | null = null;
+        let usedCachedHousehold = false;
+
         if (client && user) {
           chosen = null;
-          const cachedId = readCachedHouseholdId();
+          cachedHouseholdId = readCachedHouseholdId();
           const cachedList = readCachedHouseholds();
-          const cachedMatch = cachedList.find((h) => h.id === cachedId) ?? cachedList[0] ?? null;
-          if (cachedMatch) chosen = cachedMatch;
+          const cachedMatch =
+            cachedList.find((h) => h.id === cachedHouseholdId) ?? cachedList[0] ?? null;
 
-          if (isOnlineRef.current) {
+          if (cachedMatch) {
+            chosen = cachedMatch;
+            usedCachedHousehold = true;
+          } else if (isOnlineRef.current) {
             try {
               const remote = await listUserHouseholds(client, user.id);
               if (!cancelled) {
                 setHouseholds(remote);
                 writeCachedHouseholds(remote);
-                chosen = remote.find((h) => h.id === cachedId) ?? remote[0] ?? null;
+                chosen = remote.find((h) => h.id === cachedHouseholdId) ?? remote[0] ?? null;
               }
             } catch {
               // Offline / transient failure: keep cached households
@@ -436,7 +442,42 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
               })()
             : Promise.resolve();
 
-          void Promise.all([catalogTask, refreshActiveHousehold(chosen.id)]);
+          const householdsBgTask =
+            client && user && usedCachedHousehold
+              ? listUserHouseholds(client, user.id)
+                  .then(async (remote) => {
+                    if (cancelled) return;
+                    setHouseholds(remote);
+                    writeCachedHouseholds(remote);
+                    if (remote.length === 0) {
+                      setNeedsHousehold(true);
+                      setActiveHousehold(DEFAULT_LOCAL_HOUSEHOLD);
+                      setFavoriteIds(new Set());
+                      setStockItems([]);
+                      return;
+                    }
+                    const nextChosen =
+                      remote.find((h) => h.id === cachedHouseholdId) ?? remote[0];
+                    if (nextChosen.id !== chosen.id) {
+                      setActiveHousehold(nextChosen);
+                      writeCachedHouseholdId(nextChosen.id);
+                      await loadHouseholdData(nextChosen.id);
+                      await refreshActiveHousehold(nextChosen.id);
+                    } else if (
+                      nextChosen.name !== chosen.name ||
+                      nextChosen.role !== chosen.role ||
+                      JSON.stringify(nextChosen.excludedUtensils ?? []) !==
+                        JSON.stringify(chosen.excludedUtensils ?? [])
+                    ) {
+                      setActiveHousehold(nextChosen);
+                    }
+                  })
+                  .catch(() => {
+                    // Keep cached households when offline or network fails transiently
+                  })
+              : Promise.resolve();
+
+          void Promise.all([catalogTask, refreshActiveHousehold(chosen.id), householdsBgTask]);
         }
       } catch (err) {
         if (!cancelled) {

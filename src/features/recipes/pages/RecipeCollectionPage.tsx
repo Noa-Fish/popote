@@ -125,11 +125,63 @@ export function RecipeCollectionPage({ mode }: RecipeCollectionPageProps) {
 
   const [visibleCount, setVisibleCount] = useState(CATALOG_PAGE_SIZE);
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [floatingBarVisible, setFloatingBarVisible] = useState(false);
   const [activitySnapshot, setActivitySnapshot] = useState<UserActivitySnapshot>(() =>
     readCachedActivity(user?.id)
   );
   const [weather, setWeather] = useState<WeatherSnapshot | null>(() => readCachedWeather());
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const floatingBarRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setFloatingBarVisible(false);
+    if (typeof window === "undefined") return;
+    let lastY = Math.max(0, window.scrollY || 0);
+    let upAccum = 0;
+    let downAccum = 0;
+
+    const onScroll = () => {
+      const y = window.scrollY || 0;
+      const docEl = document.documentElement;
+      const maxScroll = Math.max(0, docEl.scrollHeight - window.innerHeight);
+
+      if (y <= 0 || y < 110) {
+        setFloatingBarVisible(false);
+        upAccum = 0;
+        downAccum = 0;
+        lastY = Math.max(0, y);
+        return;
+      }
+
+      if (maxScroll > 0 && y >= maxScroll - 4) {
+        lastY = y;
+        return;
+      }
+
+      const delta = y - lastY;
+      lastY = y;
+
+      if (delta < 0) {
+        upAccum += -delta;
+        downAccum = 0;
+        if (upAccum >= 12) {
+          setFloatingBarVisible(true);
+        }
+      } else if (delta > 0) {
+        downAccum += delta;
+        upAccum = 0;
+        if (
+          downAccum >= 16 &&
+          !floatingBarRef.current?.contains(document.activeElement)
+        ) {
+          setFloatingBarVisible(false);
+        }
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [collectionKey]);
 
   useEffect(() => {
     setLocalQuery("");
@@ -516,6 +568,39 @@ export function RecipeCollectionPage({ mode }: RecipeCollectionPageProps) {
 
   return (
     <main id="main-content" className={`container ${styles.page}`}>
+      {floatingBarVisible ? (
+        <div
+          ref={floatingBarRef}
+          className={styles.floatingBar}
+          data-testid="collection-sticky-bar"
+        >
+          <div className={styles.floatingBarInner}>
+            <button
+              type="button"
+              className={styles.backBtn}
+              aria-label="Retour"
+              onClick={handleBack}
+            >
+              <ChevronLeftIcon className={styles.backIcon} />
+            </button>
+            <div className={styles.floatingSearchWrap}>
+              <RecipeSearchBar
+                query={localQuery}
+                onQueryChange={(next) => {
+                  setVisibleCount(CATALOG_PAGE_SIZE);
+                  setLocalQuery(next);
+                }}
+                ingredientCatalog={ingredientCatalog}
+                onSelectIngredient={addLocalIngredient}
+                activeFiltersCount={activeFiltersCount}
+                onOpenFilters={() => setFilterSheetOpen(true)}
+                placeholder={`Rechercher dans ${pageTitle}…`}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <header className={styles.header}>
         <button
           type="button"
