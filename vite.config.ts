@@ -143,7 +143,7 @@ export default defineConfig({
             options: {
               cacheName: "popote-remote-images",
               expiration: {
-                maxEntries: 600,
+                maxEntries: 2000,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {

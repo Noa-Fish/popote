@@ -4,6 +4,7 @@ import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { Recipe } from "../../../domain/models/recipe";
 import { formatDuration, formatRating } from "../../../domain/services/quantityFormatter";
+import { resolveCardRecipeImage } from "../../../domain/services/recipeMedia";
 import styles from "./RecipeCard.module.css";
 
 interface RecipeCardProps {
@@ -31,6 +32,7 @@ export function RecipeCard({
 }: RecipeCardProps) {
   const detailPath = `/recettes/${encodeURIComponent(recipe.slug)}`;
   const isOpaqueImage = Boolean(recipe.tags?.includes("media:opaque"));
+  const cardImg = resolveCardRecipeImage(recipe.image, recipe.remoteImageUrl);
 
   return (
     <article
@@ -44,12 +46,13 @@ export function RecipeCard({
       >
         <div className={styles.plateWrap}>
           <SmartImage
-            src={recipe.image}
-            fallbackSrc={recipe.remoteImageUrl}
+            src={cardImg.src}
+            fallbackSrc={cardImg.fallbackSrc}
             alt={recipe.title}
             className={`${styles.image} ${isOpaqueImage ? styles.imageOpaque : ""}`}
             loading={priority ? "eager" : "lazy"}
             fetchPriority={priority ? "high" : undefined}
+            skeletonShape="circle"
           />
         </div>
 

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useOnlineStatus } from "../../../app/useOnlineStatus";
 import { ChevronLeftIcon } from "../../../components/ui/Icons";
 import { DietPreferenceIcon } from "../../../components/ui/PreferenceIcons";
+import { PreferenceTilesSkeleton } from "../../../components/ui/Skeleton";
 import styles from "../../../components/ui/PreferenceTilePage.module.css";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import type { UserTastes } from "../../../domain/models/preferences";
@@ -25,7 +26,7 @@ const DIET_ORDER: HabitKey[] = [
 
 export function ProfileDietsPage() {
   const { user } = useAuth();
-  const { profile, updateTastes } = useProfile();
+  const { profile, isProfileLoading = false, updateTastes } = useProfile();
   const { ingredientCatalog } = useHousehold();
   const isOnline = useOnlineStatus();
 
@@ -132,6 +133,9 @@ export function ProfileDietsPage() {
 
       <section className={styles.groupSection} aria-label="Régimes alimentaires">
         <h2 className={styles.groupTitle}>Régimes alimentaires</h2>
+        {user && isProfileLoading && !profile ? (
+          <PreferenceTilesSkeleton />
+        ) : (
         <div className={styles.tileGrid}>
           {DIET_ORDER.map((key) => {
             const active = localHabits.includes(key);
@@ -150,6 +154,7 @@ export function ProfileDietsPage() {
             );
           })}
         </div>
+        )}
       </section>
 
       <section className={styles.groupSection} aria-label="Ingrédients à éviter et allergies">

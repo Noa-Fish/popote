@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { HouseholdMember } from "../domain/models/household";
@@ -531,5 +531,77 @@ describe("RecipesCatalogPage carousels", () => {
     expect(onSelect).toHaveBeenCalledWith(
       expect.objectContaining({ action: { kind: "ingredient", ingredientName: "poireau" } })
     );
+  });
+
+  it("renders only the initial batch of home blocks and reveals more via IntersectionObserver", () => {
+    const callbacks: IntersectionObserverCallback[] = [];
+    const originalIO = globalThis.IntersectionObserver;
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = "";
+      readonly thresholds = [];
+      constructor(cb: IntersectionObserverCallback) {
+        callbacks.push(cb);
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    }
+    globalThis.IntersectionObserver = MockIntersectionObserver;
+
+    try {
+      const recipes: Recipe[] = [];
+      for (let i = 0; i < 40; i++) {
+        recipes.push(
+          makeRecipe(`prog-${i}`, {
+            title: `Recette prog ${i}`,
+            totalTime: i % 2 === 0 ? 15 : 25,
+            priceLevel: 1,
+            calories: 350,
+            likes: 100 + i,
+            eatingHabits: { vegetarian: i % 2 === 0, glutenFree: i % 3 === 0 },
+            tags:
+              i % 4 === 0
+                ? ["dish:plat", "cuisine:italienne", "mood:comfort", "temp:warm"]
+                : i % 4 === 1
+                  ? ["dish:dessert", "mood:brunch"]
+                  : i % 4 === 2
+                    ? ["dish:plat", "cuisine:asiatique", "method:one_pot", "temp:warm"]
+                    : ["dish:aperitif", "mood:apero", "temp:fresh"],
+          })
+        );
+      }
+      mockRecipes = recipes;
+
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <RecipeFiltersProvider>
+            <RecipesCatalogPage />
+          </RecipeFiltersProvider>
+        </MemoryRouter>
+      );
+
+      const initialHeadings = screen.getAllByRole("heading", { level: 2 });
+      expect(initialHeadings.length).toBeLessThanOrEqual(5);
+      const sentinel = screen.getByTestId("home-blocks-sentinel");
+      expect(sentinel).toBeInTheDocument();
+
+      act(() => {
+        callbacks.forEach((cb) =>
+          cb(
+            [{ isIntersecting: true, target: sentinel } as unknown as IntersectionObserverEntry],
+            {} as IntersectionObserver
+          )
+        );
+      });
+
+      const expandedHeadings = screen.getAllByRole("heading", { level: 2 });
+      expect(expandedHeadings.length).toBeGreaterThan(initialHeadings.length);
+    } finally {
+      globalThis.IntersectionObserver = originalIO;
+    }
   });
 });

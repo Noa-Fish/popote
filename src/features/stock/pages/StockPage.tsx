@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeftIcon, PlusIcon } from "../../../components/ui/Icons";
+import { StockListSkeleton } from "../../../components/ui/Skeleton";
 import { UndoToast } from "../../../components/ui/UndoToast";
 import { STOCK_ZONES, type StockItem, type StockZone } from "../../../domain/models/stock";
 import {
@@ -208,7 +209,7 @@ export function StockPage() {
       ) : null}
 
       {isLoading ? (
-        <div className={styles.emptyCard}>Chargement du stock…</div>
+        <StockListSkeleton />
       ) : stockItems.length === 0 ? (
         <div className={styles.emptyCard}>
           <h2>Votre garde-manger est vide</h2>

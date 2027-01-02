@@ -12,6 +12,7 @@ import {
 } from "../../../components/ui/Icons";
 import { PriceBadge } from "../../../components/ui/PriceBadge";
 import { ScoreBadge } from "../../../components/ui/ScoreBadge";
+import { RecipeDetailSkeleton } from "../../../components/ui/Skeleton";
 import { SmartImage } from "../../../components/ui/SmartImage";
 import {
   formatDuration,
@@ -157,7 +158,7 @@ export function RecipeDetailPage() {
   if (isLoading) {
     return (
       <main id="main-content" className={styles.detailView}>
-        <div className={styles.notFound}>Chargement de la recette…</div>
+        <RecipeDetailSkeleton />
       </main>
     );
   }

@@ -1,5 +1,10 @@
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  CarouselSentinelSkeleton,
+  HomeFeedSkeleton,
+} from "../../../components/ui/Skeleton";
 import type { UserTastes } from "../../../domain/models/preferences";
 import {
   countActiveAdvancedFilters,
@@ -44,10 +49,22 @@ import { HomeHeroCard } from "../components/HomeHeroCard";
 import { RecipeCard } from "../components/RecipeCard";
 import { RecipeSearchBar } from "../components/RecipeSearchBar";
 import { ThemeCarouselRow } from "../components/ThemeCarouselRow";
-import { CATALOG_PAGE_SIZE, useRecipeFilters } from "../context/RecipeFiltersContext";
+import {
+  CATALOG_PAGE_SIZE,
+  HOME_BLOCKS_STEP,
+  useRecipeFilters,
+} from "../context/RecipeFiltersContext";
 import styles from "./RecipesCatalogPage.module.css";
 
-const SKELETON_COUNT = 10;
+function areActivitySnapshotsEqual(a: UserActivitySnapshot, b: UserActivitySnapshot): boolean {
+  return (
+    JSON.stringify(a.recentRecipeIds) === JSON.stringify(b.recentRecipeIds) &&
+    JSON.stringify(a.recentThemeIds) === JSON.stringify(b.recentThemeIds) &&
+    JSON.stringify(a.cookedRecipeIds) === JSON.stringify(b.cookedRecipeIds) &&
+    JSON.stringify(a.viewedRecipeIds) === JSON.stringify(b.viewedRecipeIds) &&
+    JSON.stringify(a.themeClickCounts) === JSON.stringify(b.themeClickCounts)
+  );
+}
 
 export function RecipesCatalogPage() {
   const navigate = useNavigate();
@@ -72,6 +89,8 @@ export function RecipesCatalogPage() {
     filters,
     visibleCount,
     setVisibleCount,
+    visibleHomeBlocks,
+    setVisibleHomeBlocks,
     lastViewedRecipeId,
     rememberViewedRecipe,
     rememberCatalogScroll,
@@ -100,6 +119,7 @@ export function RecipesCatalogPage() {
   );
   const [weather, setWeather] = useState<WeatherSnapshot | null>(() => readCachedWeather());
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const loadMoreBlocksRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setActivitySnapshot(readCachedActivity(user?.id));
@@ -107,7 +127,7 @@ export function RecipesCatalogPage() {
     let cancelled = false;
     void fetchRecentUserActivity(client, user.id).then((snap) => {
       if (!cancelled) {
-        setActivitySnapshot(snap);
+        setActivitySnapshot((prev) => (areActivitySnapshotsEqual(prev, snap) ? prev : snap));
       }
     });
     return () => {
@@ -119,7 +139,14 @@ export function RecipesCatalogPage() {
     let cancelled = false;
     void fetchLocalWeather(isOnline).then((snap) => {
       if (!cancelled && snap) {
-        setWeather(snap);
+        setWeather((prev) =>
+          prev &&
+          prev.mood === snap.mood &&
+          prev.tempC === snap.tempC &&
+          prev.isRainy === snap.isRainy
+            ? prev
+            : snap
+        );
       }
     });
     return () => {
@@ -507,24 +534,143 @@ export function RecipesCatalogPage() {
 
   const isInitialSyncing = recipes.length === 0 && isSyncingCatalog;
 
+  const fridgeFirst = carousels[0]?.id === "fridge" ? carousels[0] : null;
+  const remainingCarousels = fridgeFirst ? carousels.slice(1) : carousels;
+
+  const homeBlocks: ReactNode[] = [];
+  if (showCarousels && carousels.length > 0) {
+    const pushCarousel = (carousel: (typeof carousels)[number], priority = false) => {
+      homeBlocks.push(
+        <ThemeCarouselRow
+          key={carousel.id}
+          carousel={carousel}
+          priority={priority}
+          isFavorite={(id) => favoriteIds.has(id)}
+          favoriteDisabled={!isOnline}
+          lastViewedRecipeId={lastViewedRecipeId}
+          onOpenRecipe={rememberViewedRecipe}
+          onToggleFavorite={handleToggleFavorite}
+          onSeeAll={handleSeeAllTheme}
+        />
+      );
+    };
+    const pushCategoryRow = (
+      id: string,
+      title: string,
+      subtitle: string,
+      items: readonly CategoryCardItem[],
+      layout: "pill" | "editorial"
+    ) => {
+      if (items.length < 2) return;
+      homeBlocks.push(
+        <CategoryCardsRow
+          key={`cat-${id}`}
+          id={id}
+          title={title}
+          subtitle={subtitle}
+          items={items}
+          layout={layout}
+          onSelect={handleSelectCategoryCard}
+        />
+      );
+    };
+
+    if (fridgeFirst) pushCarousel(fridgeFirst, true);
+    if (heroPick) {
+      homeBlocks.push(
+        <HomeHeroCard key="hero" hero={heroPick} onOpenRecipe={rememberViewedRecipe} />
+      );
+    }
+    remainingCarousels.slice(0, 2).forEach((c, idx) => pushCarousel(c, !fridgeFirst && idx === 0));
+    pushCategoryRow(
+      "seasonal",
+      "C'est de saison !",
+      "Les produits du moment à cuisiner maintenant",
+      seasonalCards,
+      "pill"
+    );
+    remainingCarousels.slice(2, 5).forEach((c) => pushCarousel(c));
+    pushCategoryRow(
+      "moods",
+      "Des idées selon vos envies",
+      "Explorer en un geste",
+      moodCards,
+      "editorial"
+    );
+    remainingCarousels.slice(5, 8).forEach((c) => pushCarousel(c));
+    pushCategoryRow(
+      "dish-types",
+      "Par type de plat",
+      "De l'apéro jusqu'au dessert",
+      dishTypeCards,
+      "pill"
+    );
+    remainingCarousels.slice(8, 11).forEach((c) => pushCarousel(c));
+    pushCategoryRow(
+      "world",
+      "Tour du monde",
+      "Voyagez sans quitter votre cuisine",
+      worldCards,
+      "pill"
+    );
+    remainingCarousels.slice(11, 14).forEach((c) => pushCarousel(c));
+    pushCategoryRow(
+      "occasions",
+      "Selon le moment",
+      "Du brunch du dimanche à la lunchbox",
+      occasionCards,
+      "editorial"
+    );
+    remainingCarousels.slice(14, 17).forEach((c) => pushCarousel(c));
+    pushCategoryRow(
+      "sweet",
+      "Envies sucrées & goûter",
+      "Desserts, gâteaux, crêpes & chocolat",
+      sweetCards,
+      "pill"
+    );
+    remainingCarousels.slice(17).forEach((c) => pushCarousel(c));
+    pushCategoryRow(
+      "cravings",
+      "Par envie gourmande",
+      "Pâtes, gratins, soupes & réconfort",
+      cravingCards,
+      "pill"
+    );
+  }
+
+  const totalHomeBlocks = homeBlocks.length;
+  const hasMoreHomeBlocks =
+    !isLoading &&
+    !isInitialSyncing &&
+    showCarousels &&
+    totalHomeBlocks > 0 &&
+    visibleHomeBlocks < totalHomeBlocks;
+
+  useEffect(() => {
+    if (!hasMoreHomeBlocks || typeof IntersectionObserver === "undefined") return;
+    const node = loadMoreBlocksRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleHomeBlocks((prev) => Math.min(prev + HOME_BLOCKS_STEP, totalHomeBlocks));
+        }
+      },
+      { rootMargin: "350px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMoreHomeBlocks, totalHomeBlocks, setVisibleHomeBlocks]);
+
   if (isLoading || isInitialSyncing) {
     return (
       <main id="main-content" className="container">
         <h1 className="sr-only">Catalogue des recettes</h1>
-        <p className={styles.loadingBanner}>
-          {isInitialSyncing
-            ? "Synchronisation du catalogue de recettes…"
-            : "Chargement de vos recettes…"}
-        </p>
-        <section className={styles.grid} aria-busy="true" aria-label="Chargement des recettes">
-          {Array.from({ length: SKELETON_COUNT }, (_, idx) => (
-            <div key={idx} className={styles.skeletonCard} aria-hidden="true">
-              <div className={styles.skeletonTile} />
-              <div className={styles.skeletonLine} />
-              <div className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-            </div>
-          ))}
-        </section>
+        <HomeFeedSkeleton
+          syncMessage={isInitialSyncing ? "Synchronisation du catalogue de recettes…" : undefined}
+        />
       </main>
     );
   }
@@ -548,8 +694,6 @@ export function RecipesCatalogPage() {
 
   const remainingCount = filteredRecipes.length - visibleRecipes.length;
   const excludedEquipmentCount = effectivePrefs.householdExcludedUtensils.length;
-  const fridgeFirst = carousels[0]?.id === "fridge" ? carousels[0] : null;
-  const remainingCarousels = fridgeFirst ? carousels.slice(1) : carousels;
 
   return (
     <main id="main-content" className="container">
@@ -586,178 +730,12 @@ export function RecipesCatalogPage() {
 
       {showCarousels && carousels.length > 0 ? (
         <div className={styles.carousels} aria-live="polite">
-          {fridgeFirst ? (
-            <ThemeCarouselRow
-              key={fridgeFirst.id}
-              carousel={fridgeFirst}
-              priority
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
+          {homeBlocks.slice(0, visibleHomeBlocks)}
+          {hasMoreHomeBlocks ? (
+            <div ref={loadMoreBlocksRef} data-testid="home-blocks-sentinel">
+              <CarouselSentinelSkeleton />
+            </div>
           ) : null}
-
-          {heroPick ? (
-            <HomeHeroCard hero={heroPick} onOpenRecipe={rememberViewedRecipe} />
-          ) : null}
-
-          {remainingCarousels.slice(0, 2).map((carousel, idx) => (
-            <ThemeCarouselRow
-              key={carousel.id}
-              carousel={carousel}
-              priority={!fridgeFirst && idx === 0}
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
-          ))}
-
-          <CategoryCardsRow
-            id="seasonal"
-            title="C'est de saison !"
-            subtitle="Les produits du moment à cuisiner maintenant"
-            items={seasonalCards}
-            layout="pill"
-            onSelect={handleSelectCategoryCard}
-          />
-
-          {remainingCarousels.slice(2, 5).map((carousel) => (
-            <ThemeCarouselRow
-              key={carousel.id}
-              carousel={carousel}
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
-          ))}
-
-          <CategoryCardsRow
-            id="moods"
-            title="Des idées selon vos envies"
-            subtitle="Explorer en un geste"
-            items={moodCards}
-            layout="editorial"
-            onSelect={handleSelectCategoryCard}
-          />
-
-          {remainingCarousels.slice(5, 8).map((carousel) => (
-            <ThemeCarouselRow
-              key={carousel.id}
-              carousel={carousel}
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
-          ))}
-
-          <CategoryCardsRow
-            id="dish-types"
-            title="Par type de plat"
-            subtitle="De l'apéro jusqu'au dessert"
-            items={dishTypeCards}
-            layout="pill"
-            onSelect={handleSelectCategoryCard}
-          />
-
-          {remainingCarousels.slice(8, 11).map((carousel) => (
-            <ThemeCarouselRow
-              key={carousel.id}
-              carousel={carousel}
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
-          ))}
-
-          <CategoryCardsRow
-            id="world"
-            title="Tour du monde"
-            subtitle="Voyagez sans quitter votre cuisine"
-            items={worldCards}
-            layout="pill"
-            onSelect={handleSelectCategoryCard}
-          />
-
-          {remainingCarousels.slice(11, 14).map((carousel) => (
-            <ThemeCarouselRow
-              key={carousel.id}
-              carousel={carousel}
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
-          ))}
-
-          <CategoryCardsRow
-            id="occasions"
-            title="Selon le moment"
-            subtitle="Du brunch du dimanche à la lunchbox"
-            items={occasionCards}
-            layout="editorial"
-            onSelect={handleSelectCategoryCard}
-          />
-
-          {remainingCarousels.slice(14, 17).map((carousel) => (
-            <ThemeCarouselRow
-              key={carousel.id}
-              carousel={carousel}
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
-          ))}
-
-          <CategoryCardsRow
-            id="sweet"
-            title="Envies sucrées & goûter"
-            subtitle="Desserts, gâteaux, crêpes & chocolat"
-            items={sweetCards}
-            layout="pill"
-            onSelect={handleSelectCategoryCard}
-          />
-
-          {remainingCarousels.slice(17).map((carousel) => (
-            <ThemeCarouselRow
-              key={carousel.id}
-              carousel={carousel}
-              isFavorite={(id) => favoriteIds.has(id)}
-              favoriteDisabled={!isOnline}
-              lastViewedRecipeId={lastViewedRecipeId}
-              onOpenRecipe={rememberViewedRecipe}
-              onToggleFavorite={handleToggleFavorite}
-              onSeeAll={handleSeeAllTheme}
-            />
-          ))}
-
-          <CategoryCardsRow
-            id="cravings"
-            title="Par envie gourmande"
-            subtitle="Pâtes, gratins, soupes & réconfort"
-            items={cravingCards}
-            layout="pill"
-            onSelect={handleSelectCategoryCard}
-          />
         </div>
       ) : filteredRecipes.length > 0 ? (
         <>
