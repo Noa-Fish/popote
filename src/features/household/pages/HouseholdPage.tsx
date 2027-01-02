@@ -9,6 +9,7 @@ import {
   SlidersHorizontalIcon,
 } from "../../../components/ui/Icons";
 import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
+import { MembersSkeleton } from "../../../components/ui/Skeleton";
 import {
   formatMemberDisplayName,
   isValidInviteCode,
@@ -710,13 +711,13 @@ export function HouseholdPage() {
                     );
                   })}
                 </ul>
+              ) : membersLoading && isOnline ? (
+                <MembersSkeleton />
               ) : (
                 <p className={styles.meta}>
-                  {membersLoading && isOnline
-                    ? "Chargement des membres…"
-                    : !isOnline
-                      ? "Membres indisponibles hors ligne."
-                      : "Aucun membre à afficher."}
+                  {!isOnline
+                    ? "Membres indisponibles hors ligne."
+                    : "Aucun membre à afficher."}
                 </p>
               )}
 

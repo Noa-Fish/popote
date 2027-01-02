@@ -39,6 +39,8 @@ export function HomeHeroCard({ hero, onOpenRecipe }: HomeHeroCardProps) {
             className={styles.plate}
             loading="eager"
             fetchPriority="high"
+            skeletonShape="circle"
+            skeletonTone="onColor"
           />
         </div>
       </Link>

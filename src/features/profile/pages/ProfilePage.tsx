@@ -14,6 +14,7 @@ import {
   UserPlusIcon,
 } from "../../../components/ui/Icons";
 import { ProfileAvatar } from "../../../components/ui/ProfileAvatar";
+import { ProfilePageSkeleton } from "../../../components/ui/Skeleton";
 import { useAuth } from "../../auth/AuthContext";
 import { InviteUserSheet } from "../../household/components/InviteUserSheet";
 import { useHousehold } from "../../household/HouseholdContext";
@@ -25,7 +26,13 @@ const MAX_FIRST_NAME_LENGTH = 60;
 
 export function ProfilePage() {
   const { client, user, signOut } = useAuth();
-  const { profile, updateFirstName, updateAvatar, removeAvatar } = useProfile();
+  const {
+    profile,
+    isProfileLoading = false,
+    updateFirstName,
+    updateAvatar,
+    removeAvatar,
+  } = useProfile();
   const { activeHousehold, needsHousehold, favoriteIds = new Set<string>() } = useHousehold();
   const isOnline = useOnlineStatus();
   const { isStandalone, platform, deviceKind, hasUnreadWhatsNew, openInstallSheet, openWhatsNew } =
@@ -143,7 +150,9 @@ export function ProfilePage() {
     <main id="main-content" className={`container ${styles.page}`}>
       <h1 className={styles.title}>Profil</h1>
 
-      {client && user ? (
+      {client && user && isProfileLoading && !profile ? (
+        <ProfilePageSkeleton />
+      ) : client && user ? (
         <>
           <section className={styles.card} aria-labelledby="profile-identity-heading">
             <h2 id="profile-identity-heading" className="sr-only">
@@ -323,7 +332,9 @@ export function ProfilePage() {
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Application</h2>
         <div className={styles.settingsList}>
-          {client && user ? (
+          {client && user && isProfileLoading && !profile ? (
+        <ProfilePageSkeleton />
+      ) : client && user ? (
             <button
               type="button"
               className={styles.settingRow}
@@ -365,7 +376,9 @@ export function ProfilePage() {
         </div>
       </section>
 
-      {client && user ? (
+      {client && user && isProfileLoading && !profile ? (
+        <ProfilePageSkeleton />
+      ) : client && user ? (
         <>
           <InviteUserSheet
             open={inviteOpen}

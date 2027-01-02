@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BrowserRouter } from "react-router-dom";
+import { AppBootSkeleton } from "../components/ui/Skeleton";
 import { AuthProvider, useAuth } from "../features/auth/AuthContext";
 import { LoginPage } from "../features/auth/pages/LoginPage";
 import { HouseholdProvider } from "../features/household/HouseholdContext";
@@ -14,14 +15,7 @@ function AuthGate({ children }: { children: ReactNode }) {
   const { isAuthRequired, isLoading, isAuthenticated } = useAuth();
 
   if (isAuthRequired && isLoading) {
-    return (
-      <main
-        className="container"
-        style={{ padding: "48px 16px", textAlign: "center", color: "var(--muted)" }}
-      >
-        Chargement de votre session…
-      </main>
-    );
+    return <AppBootSkeleton label="Chargement de votre session" />;
   }
 
   if (isAuthRequired && !isAuthenticated) {

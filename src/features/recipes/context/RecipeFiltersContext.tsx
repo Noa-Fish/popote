@@ -27,6 +27,8 @@ import {
 } from "../../../domain/services/recipeThemes";
 
 export const CATALOG_PAGE_SIZE = 30;
+export const HOME_BLOCKS_INITIAL = 5;
+export const HOME_BLOCKS_STEP = 4;
 
 const VALID_HABITS = Object.keys(HABIT_LABELS) as HabitKey[];
 const VALID_THEME_IDS = Object.keys(THEME_LABELS) as ThemeId[];
@@ -136,6 +138,8 @@ interface RecipeFiltersContextValue {
   filters: RecipeFilterState;
   visibleCount: number;
   setVisibleCount: Dispatch<SetStateAction<number>>;
+  visibleHomeBlocks: number;
+  setVisibleHomeBlocks: Dispatch<SetStateAction<number>>;
   lastViewedRecipeId: string | null;
   rememberViewedRecipe: (recipeId: string) => void;
   rememberCatalogScroll: () => void;
@@ -169,6 +173,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     location.pathname === "/" ? parseFiltersFromSearch(location.search) : INITIAL_FILTER_STATE
   );
   const [visibleCount, setVisibleCount] = useState<number>(CATALOG_PAGE_SIZE);
+  const [visibleHomeBlocks, setVisibleHomeBlocks] = useState<number>(HOME_BLOCKS_INITIAL);
   const [lastViewedRecipeId, setLastViewedRecipeId] = useState<string | null>(null);
   const pendingScrollRef = useRef<PendingScrollState | null>(null);
 
@@ -182,6 +187,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
 
   const resetScrollContext = useCallback(() => {
     setVisibleCount(CATALOG_PAGE_SIZE);
+    setVisibleHomeBlocks(HOME_BLOCKS_INITIAL);
     setLastViewedRecipeId(null);
     pendingScrollRef.current = null;
   }, []);
@@ -463,6 +469,8 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
       filters,
       visibleCount,
       setVisibleCount,
+      visibleHomeBlocks,
+      setVisibleHomeBlocks,
       lastViewedRecipeId,
       rememberViewedRecipe,
       rememberCatalogScroll,
@@ -489,6 +497,7 @@ export function RecipeFiltersProvider({ children }: { children: ReactNode }) {
     [
       filters,
       visibleCount,
+      visibleHomeBlocks,
       lastViewedRecipeId,
       rememberViewedRecipe,
       rememberCatalogScroll,

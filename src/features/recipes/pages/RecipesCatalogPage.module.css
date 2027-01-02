@@ -31,57 +31,6 @@
   }
 }
 
-.loadingBanner {
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.92rem;
-  font-weight: 600;
-  margin: 16px 0 24px;
-}
-
-.skeletonCard {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 0 12px 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.skeletonTile {
-  width: 112px;
-  height: 112px;
-  margin-top: -32px;
-  border-radius: 50%;
-  background: var(--placeholder-bg);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-.skeletonLine {
-  width: 82%;
-  height: 14px;
-  border-radius: 999px;
-  background: var(--placeholder-bg);
-  animation: pulse 1.4s ease-in-out infinite;
-}
-
-.skeletonLineShort {
-  width: 54%;
-  height: 12px;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
 .loadMoreWrap {
   display: flex;
   justify-content: center;

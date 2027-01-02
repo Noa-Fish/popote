@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CheckIcon, ChevronLeftIcon } from "../../../components/ui/Icons";
 import { EquipmentPreferenceIcon } from "../../../components/ui/PreferenceIcons";
+import { PreferenceTilesSkeleton } from "../../../components/ui/Skeleton";
 import styles from "../../../components/ui/PreferenceTilePage.module.css";
 import {
   extractConfigurableEquipment,
@@ -29,6 +30,7 @@ export function HouseholdEquipmentPage() {
     recipes,
     needsHousehold,
     isOnline,
+    isLoading = false,
     updateHouseholdEquipment,
   } = useHousehold();
 
@@ -129,7 +131,9 @@ export function HouseholdEquipmentPage() {
         </p>
       </header>
 
-      {options.length > 0 ? (
+      {isLoading && recipes.length === 0 ? (
+        <PreferenceTilesSkeleton />
+      ) : options.length > 0 ? (
         <>
           <section className={styles.groupSection} aria-label="Appareils principaux">
             <h2 className={styles.groupTitle}>Appareils principaux</h2>

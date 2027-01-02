@@ -12,3 +12,68 @@
   width: 52%;
   height: 52%;
 }
+
+.imgLoading {
+  color: transparent;
+  background: linear-gradient(
+    110deg,
+    var(--placeholder-bg) 25%,
+    var(--track-bg) 50%,
+    var(--placeholder-bg) 75%
+  );
+  background-size: 220% 100%;
+  animation: smartImgShimmer 1.35s ease-in-out infinite;
+  filter: none !important;
+}
+
+.imgLoadingCircle {
+  border-radius: 50%;
+}
+
+.imgLoadingRounded {
+  border-radius: 12px;
+}
+
+.imgLoadingOnColor {
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.16) 25%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.16) 75%
+  );
+  background-size: 220% 100%;
+}
+
+.imgLoaded {
+  animation: smartImgReveal 160ms var(--ease-out);
+}
+
+@keyframes smartImgShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -20% 0;
+  }
+}
+
+@keyframes smartImgReveal {
+  from {
+    opacity: 0.01;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .imgLoading {
+    animation: none;
+    background: var(--placeholder-bg);
+  }
+
+  .imgLoadingOnColor {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .imgLoaded {
+    animation: none;
+  }
+}

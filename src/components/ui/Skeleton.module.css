@@ -1,0 +1,315 @@
+.skeleton {
+  display: block;
+  border-radius: 12px;
+  background: linear-gradient(
+    110deg,
+    var(--placeholder-bg) 25%,
+    var(--track-bg) 50%,
+    var(--placeholder-bg) 75%
+  );
+  background-size: 220% 100%;
+  animation: popoteShimmer 1.4s ease-in-out infinite;
+}
+
+.circle {
+  border-radius: 50%;
+}
+
+.onColor {
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.16) 25%,
+    rgba(255, 255, 255, 0.3) 50%,
+    rgba(255, 255, 255, 0.16) 75%
+  );
+  background-size: 220% 100%;
+}
+
+@keyframes popoteShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -20% 0;
+  }
+}
+
+.syncBanner {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin: 12px 0 18px;
+}
+
+.homeWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding-top: 8px;
+}
+
+.searchBarSkel {
+  height: 48px;
+  border-radius: 999px;
+}
+
+.heroSkel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px;
+  gap: 14px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 18px 16px;
+}
+
+.heroCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.heroPlate {
+  width: 128px;
+  height: 128px;
+  justify-self: end;
+}
+
+.carouselGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.carouselHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.carouselTrack {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 168px;
+  gap: 12px;
+  overflow: hidden;
+  padding-top: 40px;
+}
+
+.cardSkel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 0 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.cardPlate {
+  width: 112px;
+  height: 112px;
+  margin-top: -36px;
+}
+
+.cardMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 60px 12px;
+  padding-top: 56px;
+}
+
+@media (min-width: 640px) {
+  .heroSkel {
+    grid-template-columns: minmax(0, 1fr) 172px;
+    padding: 22px 24px;
+  }
+
+  .heroPlate {
+    width: 164px;
+    height: 164px;
+  }
+
+  .carouselTrack {
+    grid-auto-columns: 196px;
+    gap: 16px;
+  }
+
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 70px 18px;
+    padding-top: 66px;
+  }
+}
+
+@media (min-width: 960px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1180px) {
+  .grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.sentinelWrap {
+  padding: 4px 0 16px;
+}
+
+.detailWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 12px 0 32px;
+}
+
+.detailTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.detailHero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 0 12px;
+}
+
+.detailMetaRow {
+  display: flex;
+  gap: 10px;
+}
+
+.detailCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.detailIngRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stockWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stockRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 12px;
+}
+
+.stockCopy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.membersWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.memberRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.memberCopy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tilesGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+@media (min-width: 640px) {
+  .tilesGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tileCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.profileWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.profileCard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profileHead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background: var(--placeholder-bg);
+  }
+
+  .onColor {
+    background: rgba(255, 255, 255, 0.22);
+  }
+}
